@@ -178,6 +178,15 @@ const factsOf = ({ owner, name, defaultBranch, description }: RepoInfo | RepoRow
   description,
 })
 
+type CommitOutcome = { kind: 'commit'; commit: string } | { kind: 'gone' } | { kind: 'failed'; failure: GitHubFailure }
+
+function refreshedCommit(head: GitHubResult<string>, tracksDefault: boolean): CommitOutcome {
+  if (head.ok) return { kind: 'commit', commit: head.value }
+  if (head.problem === 'empty' && tracksDefault) return { kind: 'commit', commit: EMPTY_COMMIT }
+  if (head.problem === 'not-found' || head.problem === 'empty') return { kind: 'gone' }
+  return { kind: 'failed', failure: head }
+}
+
 async function refreshRepo(
   db: Pool,
   request: Request,
@@ -203,11 +212,10 @@ async function refreshRepo(
     facts = factsOf(info.value)
   }
   const head = await resolveRef(facts.owner, facts.name, refToResolve(row, facts.defaultBranch), options)
-  let commit: string
-  if (head.ok) commit = head.value
-  else if (head.problem === 'empty' && row.ref === null) commit = EMPTY_COMMIT
-  else if (head.problem === 'not-found' || head.problem === 'empty') return gone()
-  else return failed(head)
+  const outcome = refreshedCommit(head, row.ref === null)
+  if (outcome.kind === 'gone') return gone()
+  if (outcome.kind === 'failed') return failed(outcome.failure)
+  const { commit } = outcome
   const changed = commit !== row.commitSha
   const updated = (await markChecked(db, userId, row.id, { ...facts, commitSha: commit })) ?? row
   await taken.settle({ changed })
@@ -351,6 +359,18 @@ async function foldersAlong(
   return folders
 }
 
+async function refreshIfStale(
+  db: Pool,
+  request: Request,
+  userId: number,
+  row: RepoRow,
+  options: GitHubOptions,
+): Promise<{ row: RepoRow; refreshed: { changed: boolean } | null }> {
+  if (Date.now() - row.checkedAt.getTime() <= STALE_MS) return { row, refreshed: null }
+  const result = await refreshRepo(db, request, userId, row, options)
+  return result.ok ? { row: result.row, refreshed: { changed: result.changed } } : { row, refreshed: null }
+}
+
 export function repoViewState(
   request: Request,
   id: string,
@@ -361,16 +381,8 @@ export function repoViewState(
   return signedInRead(request, 'repo view', async ({ session, db }): Promise<RepoViewState> => {
     const opened = await openRepo(db, session.userId, id)
     if (!opened.ok) return opened.state
-    let { row } = opened
-    await markOpened(db, session.userId, row.id)
-    let refreshed: { changed: boolean } | null = null
-    if (Date.now() - row.checkedAt.getTime() > STALE_MS) {
-      const result = await refreshRepo(db, request, session.userId, row, options)
-      if (result.ok) {
-        row = result.row
-        refreshed = { changed: result.changed }
-      }
-    }
+    await markOpened(db, session.userId, opened.row.id)
+    const { row, refreshed } = await refreshIfStale(db, request, session.userId, opened.row, options)
     const repo = toRepoView(row)
     const path = parsePath(rawPath)
     if (path === null) return { state: 'not_found' }

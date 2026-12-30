@@ -27,6 +27,55 @@ function dosDateTime(when: Date): { date: number; time: number } {
   }
 }
 
+interface EntryMeta {
+  method: number
+  time: number
+  date: number
+  crc: number
+  compressedSize: number
+  uncompressedSize: number
+  nameLength: number
+}
+
+/** Writes the 24 bytes of version, flags, method, timestamps, CRC, sizes and name length shared by local and directory headers. */
+function writeEntryMeta(target: Buffer, start: number, meta: EntryMeta): void {
+  target.writeUInt16LE(VERSION, start)
+  target.writeUInt16LE(UTF8_NAMES, start + 2)
+  target.writeUInt16LE(meta.method, start + 4)
+  target.writeUInt16LE(meta.time, start + 6)
+  target.writeUInt16LE(meta.date, start + 8)
+  target.writeUInt32LE(meta.crc, start + 10)
+  target.writeUInt32LE(meta.compressedSize, start + 14)
+  target.writeUInt32LE(meta.uncompressedSize, start + 18)
+  target.writeUInt16LE(meta.nameLength, start + 22)
+}
+
+function localHeader(meta: EntryMeta): Buffer {
+  const header = Buffer.alloc(30)
+  header.writeUInt32LE(LOCAL_HEADER, 0)
+  writeEntryMeta(header, 4, meta)
+  return header
+}
+
+function directoryRecord(meta: EntryMeta, offset: number): Buffer {
+  const record = Buffer.alloc(46)
+  record.writeUInt32LE(DIRECTORY_ENTRY, 0)
+  record.writeUInt16LE(VERSION, 4)
+  writeEntryMeta(record, 6, meta)
+  record.writeUInt32LE(offset, 42)
+  return record
+}
+
+function endOfDirectory(count: number, directorySize: number, offset: number): Buffer {
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(END_OF_DIRECTORY, 0)
+  end.writeUInt16LE(count, 8)
+  end.writeUInt16LE(count, 10)
+  end.writeUInt32LE(directorySize, 12)
+  end.writeUInt32LE(offset, 16)
+  return end
+}
+
 /**
  * The parts of an archive as its entries come: each entry's local header, name and body to write, and its directory
  * record kept for the end. UTF-8 names, no extra fields, every entry dated `modified`, and no ZIP64, so it throws at
@@ -48,36 +97,17 @@ function zipWriter(modified: Date) {
           : Buffer.from(content.buffer, content.byteOffset, content.byteLength)
       const body = store ? data : deflateRawSync(data)
       const name = Buffer.from(entryName, 'utf8')
-      const method = store ? 0 : 8
-      const crc = crc32(data)
-
-      const header = Buffer.alloc(30)
-      header.writeUInt32LE(LOCAL_HEADER, 0)
-      header.writeUInt16LE(VERSION, 4)
-      header.writeUInt16LE(UTF8_NAMES, 6)
-      header.writeUInt16LE(method, 8)
-      header.writeUInt16LE(time, 10)
-      header.writeUInt16LE(date, 12)
-      header.writeUInt32LE(crc, 14)
-      header.writeUInt32LE(body.length, 18)
-      header.writeUInt32LE(data.length, 22)
-      header.writeUInt16LE(name.length, 26)
-
-      const record = Buffer.alloc(46)
-      record.writeUInt32LE(DIRECTORY_ENTRY, 0)
-      record.writeUInt16LE(VERSION, 4)
-      record.writeUInt16LE(VERSION, 6)
-      record.writeUInt16LE(UTF8_NAMES, 8)
-      record.writeUInt16LE(method, 10)
-      record.writeUInt16LE(time, 12)
-      record.writeUInt16LE(date, 14)
-      record.writeUInt32LE(crc, 16)
-      record.writeUInt32LE(body.length, 20)
-      record.writeUInt32LE(data.length, 24)
-      record.writeUInt16LE(name.length, 28)
-      record.writeUInt32LE(offset, 42)
-
-      central.push(record, name)
+      const meta: EntryMeta = {
+        method: store ? 0 : 8,
+        time,
+        date,
+        crc: crc32(data),
+        compressedSize: body.length,
+        uncompressedSize: data.length,
+        nameLength: name.length,
+      }
+      const header = localHeader(meta)
+      central.push(directoryRecord(meta, offset), name)
       offset += header.length + name.length + body.length
       if (offset >= ZIP64_OFFSET || data.length >= ZIP64_OFFSET)
         throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
@@ -86,13 +116,7 @@ function zipWriter(modified: Date) {
     end(): Buffer[] {
       const directory = Buffer.concat(central)
       if (offset + directory.length >= ZIP64_OFFSET) throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
-      const end = Buffer.alloc(22)
-      end.writeUInt32LE(END_OF_DIRECTORY, 0)
-      end.writeUInt16LE(count, 8)
-      end.writeUInt16LE(count, 10)
-      end.writeUInt32LE(directory.length, 12)
-      end.writeUInt32LE(offset, 16)
-      return [directory, end]
+      return [directory, endOfDirectory(count, directory.length, offset)]
     },
   }
 }

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { createHash, randomUUID } from 'node:crypto'
+import type { AskErrorCode } from '../../shared/ask/events.ts'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import {
   BATCH_MAX,
@@ -13,7 +14,15 @@ import {
   type PressPlan,
 } from '../../shared/organise/contract.ts'
 import { isUuid } from '../../shared/uuid.ts'
-import { type AiCallOptions, type AiTarget, askOnce, modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
+import {
+  type AiAnswer,
+  type AiCallOptions,
+  type AiTarget,
+  askOnce,
+  modelOf,
+  readerAiTarget,
+  withTargetKey,
+} from '../ai-call.ts'
 import { CHARS_PER_TOKEN, cut } from '../ask/context.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import { ownsBook } from '../books/book.ts'
@@ -397,6 +406,26 @@ async function mayAsk(db: Db, userId: number, runId: string): Promise<AiTarget |
 /** What came of a request: the names, why its answer couldn't be read, or why the run stops here. */
 type Asked = { names: Map<number, readonly unknown[]> } | { unreadable: string } | { stop: OrganiseProblem | 'lost' }
 
+type OrganiseCallAnswer = { halt: Halt } | AiAnswer | { error: AskErrorCode }
+
+function interpretOrganiseAnswer(answer: OrganiseCallAnswer, itemCount: number): { asked: Asked; outcome: object } {
+  if ('halt' in answer) {
+    const { halt } = answer
+    const error = halt === 'lost' ? 'stopped' : halt
+    return { asked: { stop: halt }, outcome: { error, inputTokens: 0, outputTokens: 0 } }
+  }
+  if ('error' in answer) {
+    const { error } = answer
+    const asked: Asked = error === 'too_long' ? { unreadable: error } : { stop: error }
+    return { asked, outcome: { error, inputTokens: 0, outputTokens: 0 } }
+  }
+  const { text, inputTokens, outputTokens } = answer
+  const found = text === null ? null : readSuggestions(parseStudyAnswer(text), itemCount)
+  if (found) return { asked: { names: found }, outcome: { inputTokens, outputTokens } }
+  const error = text === null ? 'declined' : 'bad_format'
+  return { asked: { unreadable: error }, outcome: { error, inputTokens, outputTokens } }
+}
+
 /**
  * Asks the model about one batch, spending a unit of the hour's requests first. Reading the batch can take a while, so
  * whether the run may still ask is checked last, with the key already read: a reader who stopped it or changed their
@@ -433,24 +462,26 @@ async function askAbout(
     logError('organise', error)
     return { error: 'failed' as const }
   })
+  const { asked, outcome } = interpretOrganiseAnswer(answer, items.length)
   /** Whether or not the audit can be written, what came of the request stands: the reader has paid for it. */
-  const settling = (outcome: object) => () =>
-    taken.settle(outcome).catch((error: unknown) => logError('organise audit', error))
-  if ('halt' in answer) {
-    const { halt } = answer
-    const error = halt === 'lost' ? 'stopped' : halt
-    return { asked: { stop: halt }, settle: settling({ error, inputTokens: 0, outputTokens: 0 }) }
-  }
-  if ('error' in answer) {
-    const { error } = answer
-    const asked = error === 'too_long' ? { unreadable: error } : { stop: error }
-    return { asked, settle: settling({ error, inputTokens: 0, outputTokens: 0 }) }
-  }
-  const { text, inputTokens, outputTokens } = answer
-  const found = text === null ? null : readSuggestions(parseStudyAnswer(text), items.length)
-  if (found) return { asked: { names: found }, settle: settling({ inputTokens, outputTokens }) }
-  const error = text === null ? 'declined' : 'bad_format'
-  return { asked: { unreadable: error }, settle: settling({ error, inputTokens, outputTokens }) }
+  const settle = () => taken.settle(outcome).catch((error: unknown) => logError('organise audit', error))
+  return { asked, settle }
+}
+
+/** Marks items whose content can no longer be read as settled with no names; returns false if the run is no longer held. */
+async function settleUnreadable(
+  db: Pool,
+  userId: number,
+  runId: string,
+  unreadableIds: readonly string[],
+): Promise<boolean> {
+  if (unreadableIds.length === 0) return true
+  return storeNames(
+    db,
+    userId,
+    runId,
+    unreadableIds.map((id) => ({ id, names: [] })),
+  )
 }
 
 /** The run's steps, batch by batch, until nothing waits, it has to pause, or it isn't its own any more. */
@@ -472,10 +503,7 @@ async function goThrough(
     const retryAt = await quotaRetryAt(db, userId, 'organise')
     if (retryAt) return pause(db, userId, runId, 'limited', retryAt)
     const batch = await nextBatch(db, userId, target, kind)
-    if (batch.unreadable.length > 0) {
-      const nothing = batch.unreadable.map((id) => ({ id, names: [] }))
-      if (!(await storeNames(db, userId, runId, nothing))) return
-    }
+    if (!(await settleUnreadable(db, userId, runId, batch.unreadable))) return
     if (batch.items.length === 0) continue
     const call = await askAbout(db, userId, runId, target, batch, options)
     if ('retryAt' in call) return pause(db, userId, runId, 'limited', call.retryAt)

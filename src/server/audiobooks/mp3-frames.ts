@@ -86,24 +86,41 @@ interface Mp3Index {
 
 type Read = (at: number, length: number) => Promise<Uint8Array<ArrayBuffer>>
 
+/** A sliding window of bytes over an MP3 file, refilled on demand as frames are walked. */
+function frameWindow(read: Read, size: number) {
+  let chunk = new Uint8Array(0)
+  let chunkAt = 0
+  return {
+    async ensure(at: number): Promise<{ chunk: Uint8Array; here: number }> {
+      if (at < chunkAt || (at + LOOK_BYTES > chunkAt + chunk.length && chunkAt + chunk.length < size)) {
+        chunk = await read(at, READ_BYTES)
+        chunkAt = at
+      }
+      return { chunk, here: at - chunkAt }
+    },
+    /** Whether a frame like `frame` starts at `next`, or the file ends there. */
+    async startsFrame(next: number, frame: Frame): Promise<boolean> {
+      if (next === size) return true
+      const inChunk = next + 4 <= chunkAt + chunk.length
+      const following = inChunk ? frameAt(chunk, next - chunkAt) : frameAt(await read(next, 4), 0)
+      return following !== null && following.rate === frame.rate && following.mpeg1 === frame.mpeg1
+    },
+  }
+}
+
 /**
  * Walks every frame of the file once, from header to header. Between frames it skips a tag, and past anything else it
  * looks for two frames in a row, as a lone header may be chance. A last frame that was cut short is left out.
  */
 async function indexFrames(read: Read, size: number): Promise<Mp3Index> {
   const index: Mp3Index = { offsets: [], timesMs: [], end: 0 }
-  let chunk = new Uint8Array(0)
-  let chunkAt = 0
+  const window = frameWindow(read, size)
   let timeMs = 0
   let at = 0
   let lost = true
   let first = true
   while (at + 4 <= size) {
-    if (at < chunkAt || (at + LOOK_BYTES > chunkAt + chunk.length && chunkAt + chunk.length < size)) {
-      chunk = await read(at, READ_BYTES)
-      chunkAt = at
-    }
-    const here = at - chunkAt
+    const { chunk, here } = await window.ensure(at)
     const tag = tagBytes(chunk, here)
     if (tag && at + tag <= size) {
       at += tag
@@ -112,17 +129,18 @@ async function indexFrames(read: Read, size: number): Promise<Mp3Index> {
     }
     const frame = frameAt(chunk, here)
     const next = frame ? at + frame.bytes : 0
-    if (!frame || next > size || (lost && !(await startsFrame(next, frame)))) {
+    if (!frame || next > size || (lost && !(await window.startsFrame(next, frame)))) {
       at++
       lost = true
       continue
     }
     lost = false
-    const isFirst = first
-    first = false
-    if (isFirst && isNotes(chunk, here, frame)) {
-      at = next
-      continue
+    if (first) {
+      first = false
+      if (isNotes(chunk, here, frame)) {
+        at = next
+        continue
+      }
     }
     const endsMs = timeMs + (frame.samples * 1000) / frame.rate
     while (index.offsets.length * 1000 < endsMs) {
@@ -134,14 +152,6 @@ async function indexFrames(read: Read, size: number): Promise<Mp3Index> {
     index.end = next
   }
   return index
-
-  /** Whether a frame like `frame` starts at `next`, or the file ends there. */
-  async function startsFrame(next: number, frame: Frame): Promise<boolean> {
-    if (next === size) return true
-    const inChunk = next + 4 <= chunkAt + chunk.length
-    const following = inChunk ? frameAt(chunk, next - chunkAt) : frameAt(await read(next, 4), 0)
-    return following !== null && following.rate === frame.rate && following.mpeg1 === frame.mpeg1
-  }
 }
 
 /** Reads up to `length` bytes starting at `at`, looping over short reads until full or EOF. */

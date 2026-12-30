@@ -356,6 +356,36 @@ export type Capped<Row> = { row: Row; created: boolean } | 'missing' | 'limit-bo
 /** `'taken'` can only come back when the caller chose the row's id. */
 export type CappedWithId<Row, I extends string | undefined> = Capped<Row> | ([I] extends [undefined] ? never : 'taken')
 
+interface CappedExistingQuery<Raw, Row> {
+  table: string
+  columns: readonly string[]
+  own: Record<string, Value>
+  id: string | undefined
+  same: readonly string[] | undefined
+  toRow: (raw: Raw) => Row
+}
+
+async function findExistingCappedRow<Raw extends object, Row>(
+  tx: Db,
+  userId: number,
+  book: BookRef,
+  query: CappedExistingQuery<Raw, Row>,
+): Promise<{ row: Row; created: false } | null> {
+  const { id, same, own } = query
+  if (!same && id === undefined) return null
+  const matches =
+    id === undefined
+      ? (same ?? []).map((column) => {
+          const value = own[column] ?? null
+          return value === null ? tx`${tx(column)} is null` : tx`${tx(column)} = ${value}`
+        })
+      : [tx`id = ${id}`]
+  const [found] = await tx<Raw[]>`
+    select ${tx(query.columns)} from ${tx(query.table)}
+    where user_id = ${userId} and ${onBook(tx, book)}${matches.map((m) => tx` and ${m}`)}`
+  return found ? { row: query.toRow(found), created: false } : null
+}
+
 /**
  * Inserts one row about a book, under the reader's lock so parallel inserts can't both take the last slot. It answers
  * `'missing'` when the book is not the reader's, the row already there when `id` or `same` matches one, and otherwise
@@ -378,21 +408,15 @@ export function insertCapped<
     const own: Record<string, Value> = row.values
     const id: string | undefined = row.id
     const same: readonly string[] | undefined = row.same
-    const existing = async () => {
-      if (!same && id === undefined) return null
-      const matches =
-        id === undefined
-          ? (same ?? []).map((column) => {
-              const value = own[column] ?? null
-              return value === null ? tx`${tx(column)} is null` : tx`${tx(column)} = ${value}`
-            })
-          : [tx`id = ${id}`]
-      const [found] = await tx<CappedRaw<T, C>[]>`
-        select ${returning} from ${table}
-        where user_id = ${userId} and ${onBook(tx, book)}${matches.map((m) => tx` and ${m}`)}`
-      return found ? { row: row.toRow(found), created: false } : null
+    const query: CappedExistingQuery<CappedRaw<T, C>, Row> = {
+      table: name,
+      columns,
+      own,
+      id,
+      same,
+      toRow: row.toRow,
     }
-    const already = await existing()
+    const already = await findExistingCappedRow(tx, userId, book, query)
     if (already) return already
     const [counts] = await tx<{ in_book: string; in_all: string }[]>`
       select count(*) filter (where ${onBook(tx, book)}) as in_book, count(*) as in_all
@@ -415,7 +439,7 @@ export function insertCapped<
       await row.afterCreate?.(tx, made)
       return { row: made, created: true }
     }
-    const raced = await existing()
+    const raced = await findExistingCappedRow(tx, userId, book, query)
     if (raced) return raced
     if (id !== undefined) return 'taken'
     throw new Error('insert returned no row')

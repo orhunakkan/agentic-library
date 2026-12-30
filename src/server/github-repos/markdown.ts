@@ -307,32 +307,14 @@ function walkChildren(element: HTMLElement, scope: Scope, walk: Walk): MdNode[] 
   return element.childNodes.flatMap((child) => walkNode(child, scope, walk))
 }
 
-function walkNode(node: Node, scope: Scope, walk: Walk): MdNode[] {
-  if (isTextNode(node)) return textNode(node.text, scope)
-  if (!isElement(node)) return []
-  const tag = tagOf(node)
-  if (DROP.has(tag)) return []
-  if (scope.depth >= MAX_DEPTH) return textNode(node.text, scope)
-  const inner: Scope = { ...scope, depth: scope.depth + 1, parent: tag }
+function preBlock(node: HTMLElement, inner: Scope, walk: Walk): MdNode[] {
+  const elements = node.childNodes.filter((c) => isElement(c) || c.text.trim() !== '')
+  const only = elements[0]
+  if (elements.length === 1 && only && isElement(only) && tagOf(only) === 'code') return fencedCode(only, walk)
+  return [{ t: 'el', tag: 'pre', c: walkChildren(node, { ...inner, literal: true }, walk) }]
+}
 
-  if (tag === 'picture') {
-    return node.childNodes.filter((c) => isElement(c) && tagOf(c) === 'img').flatMap((c) => walkNode(c, scope, walk))
-  }
-  if (tag === 'img') return image(node, walk)
-  if (tag === 'a') return link(node, scope, inner, walk)
-  if (tag === 'pre') {
-    const elements = node.childNodes.filter((c) => isElement(c) || c.text.trim() !== '')
-    const only = elements[0]
-    if (elements.length === 1 && only && isElement(only) && tagOf(only) === 'code') return fencedCode(only, walk)
-    return [{ t: 'el', tag: 'pre', c: walkChildren(node, { ...inner, literal: true }, walk) }]
-  }
-  if (tag === 'blockquote') {
-    const alert = alertOf(node, inner, walk)
-    if (alert) return [alert]
-  }
-  if (tag === 'li') return [listItem(node, scope, inner, walk)]
-  if (!isMdTag(tag)) return walkChildren(node, scope, walk)
-
+function walkElement(tag: MdTag, node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): MdNode[] {
   const definitionItem = tag === 'dt' || tag === 'dd'
   let finalTag: MdTag = tag
   if (HEADINGS.has(tag) && HEADINGS.has(scope.parent)) finalTag = 'span'
@@ -352,16 +334,35 @@ function walkNode(node: Node, scope: Scope, walk: Walk): MdNode[] {
   return [element]
 }
 
-function listItem(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): MdNode {
-  const tag = scope.inListItem ? 'div' : 'li'
-  const childScope: Scope = { ...inner, parent: tag, inListItem: true }
-  let children: MdNode[]
+function walkNode(node: Node, scope: Scope, walk: Walk): MdNode[] {
+  if (isTextNode(node)) return textNode(node.text, scope)
+  if (!isElement(node)) return []
+  const tag = tagOf(node)
+  if (DROP.has(tag)) return []
+  if (scope.depth >= MAX_DEPTH) return textNode(node.text, scope)
+  const inner: Scope = { ...scope, depth: scope.depth + 1, parent: tag }
+
+  if (tag === 'picture') {
+    return node.childNodes.filter((c) => isElement(c) && tagOf(c) === 'img').flatMap((c) => walkNode(c, scope, walk))
+  }
+  if (tag === 'img') return image(node, walk)
+  if (tag === 'a') return link(node, scope, inner, walk)
+  if (tag === 'pre') return preBlock(node, inner, walk)
+  if (tag === 'blockquote') {
+    const alert = alertOf(node, inner, walk)
+    if (alert) return [alert]
+  }
+  if (tag === 'li') return [listItem(node, scope, inner, walk)]
+  if (!isMdTag(tag)) return walkChildren(node, scope, walk)
+  return walkElement(tag, node, scope, inner, walk)
+}
+
+function listItemChildren(node: HTMLElement, childScope: Scope, walk: Walk): MdNode[] {
   const first = node.childNodes[0]
   const firstOfParagraph = first && isElement(first) && tagOf(first) === 'p' ? first.childNodes[0] : undefined
-  if (isTaskBox(first)) {
-    const rest = node.childNodes.slice(1).flatMap((c) => walkNode(c, childScope, walk))
-    children = [{ t: 'task', checked: first.hasAttribute('checked') }, ...rest]
-  } else if (first && isElement(first) && isTaskBox(firstOfParagraph)) {
+  const trailing = () => node.childNodes.slice(1).flatMap((c) => walkNode(c, childScope, walk))
+  if (isTaskBox(first)) return [{ t: 'task', checked: first.hasAttribute('checked') }, ...trailing()]
+  if (first && isElement(first) && isTaskBox(firstOfParagraph)) {
     const paragraphScope: Scope = { ...childScope, depth: childScope.depth + 1, parent: 'p' }
     const paragraph: MdNode = {
       t: 'el',
@@ -371,9 +372,15 @@ function listItem(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): Md
         ...first.childNodes.slice(1).flatMap((c) => walkNode(c, paragraphScope, walk)),
       ],
     }
-    children = [paragraph, ...node.childNodes.slice(1).flatMap((c) => walkNode(c, childScope, walk))]
-  } else children = walkChildren(node, childScope, walk)
-  return { t: 'el', tag, c: children }
+    return [paragraph, ...trailing()]
+  }
+  return walkChildren(node, childScope, walk)
+}
+
+function listItem(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): MdNode {
+  const tag = scope.inListItem ? 'div' : 'li'
+  const childScope: Scope = { ...inner, parent: tag, inListItem: true }
+  return { t: 'el', tag, c: listItemChildren(node, childScope, walk) }
 }
 
 function link(node: HTMLElement, scope: Scope, inner: Scope, walk: Walk): MdNode[] {

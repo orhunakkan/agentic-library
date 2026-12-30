@@ -159,6 +159,37 @@ interface ClaimedArticle {
 /** How a run ended: the article summarised, left to another run or wanting none, or the state it was left in. */
 export type SummaryOutcome = 'summarised' | 'not_claimed' | 'failed' | 'no_key' | 'limited'
 
+/** Loads a claimed article's text and shelves and asks the reader's model for its summary and shelf suggestions. */
+async function summariseClaimedArticle(
+  db: Pool,
+  userId: number,
+  bookId: string,
+  article: ClaimedArticle,
+  target: AiTarget,
+  options: Pick<AiCallOptions, 'fetch'>,
+): Promise<SummaryResult> {
+  try {
+    const book = await openTextBook(db, userId, privateBookSlug(bookId))
+    const blocks = book ? bookText(await book.content()).pages.flatMap((page) => page.blocks) : []
+    if (blocks.length === 0) throw new Error('The article has no text')
+    const shelves = (await listShelves(db, userId)).map((shelf) => ({ name: shelf.name, smart: isSmartShelf(shelf) }))
+    const input = {
+      title: article.title,
+      site: siteOf(article.article_url),
+      language: article.language,
+      blocks,
+      shelves,
+    }
+    const signal = AbortSignal.timeout(TIMEOUT_MS)
+    return await withTargetKey(db, userId, target, (apiKey) =>
+      summariseArticle(target, input, apiKey, { ...options, signal }),
+    )
+  } catch (error) {
+    logError('article summary', error)
+    return { error: 'failed', inputTokens: 0, outputTokens: 0 }
+  }
+}
+
 /**
  * Writes the summary of one article waiting for one, with the model that answers the reader, on their key or endpoint.
  * It claims the row first, so two runs at once make one call, and writes the outcome only while the claim is its own.
@@ -190,27 +221,7 @@ export async function runSummary(
   const taken = await take(db, userId, 'article-summary', { detail: { id: bookId, model } })
   if (!taken.ok) return stop('limited')
 
-  const write = async (): Promise<SummaryResult> => {
-    const book = await openTextBook(db, userId, privateBookSlug(bookId))
-    const blocks = book ? bookText(await book.content()).pages.flatMap((page) => page.blocks) : []
-    if (blocks.length === 0) throw new Error('The article has no text')
-    const shelves = (await listShelves(db, userId)).map((shelf) => ({ name: shelf.name, smart: isSmartShelf(shelf) }))
-    const input = {
-      title: article.title,
-      site: siteOf(article.article_url),
-      language: article.language,
-      blocks,
-      shelves,
-    }
-    const signal = AbortSignal.timeout(TIMEOUT_MS)
-    return withTargetKey(db, userId, target, (apiKey) =>
-      summariseArticle(target, input, apiKey, { ...options, signal }),
-    )
-  }
-  const result = await write().catch((error: unknown): SummaryResult => {
-    logError('article summary', error)
-    return { error: 'failed', inputTokens: 0, outputTokens: 0 }
-  })
+  const result = await summariseClaimedArticle(db, userId, bookId, article, target, options)
   const { inputTokens, outputTokens } = result
   /** The outcome is stored before the audit, and whether or not that can be written: the reader has paid for it. */
   const settle = (outcome: object) =>

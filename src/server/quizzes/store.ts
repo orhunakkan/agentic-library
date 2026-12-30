@@ -105,6 +105,32 @@ export async function findResult(db: Db, userId: number, book: BookRef, id: stri
   return row ? toRow(row) : null
 }
 
+/** Resolves `followUpOf` only when it refers to an existing result of this reader in this book. */
+async function resolveFollowUpId(
+  tx: Db,
+  userId: number,
+  book: BookRef,
+  followUpOf: string | null,
+): Promise<string | null> {
+  if (!followUpOf || !isUuid(followUpOf)) return null
+  const [row] = await tx<{ id: string }[]>`
+    select id from quiz_results
+    where id = ${followUpOf} and user_id = ${userId} and ${onBook(tx, book)}`
+  return row?.id ?? null
+}
+
+/** Deletes the reader's oldest quiz results past the per-book cap, then past the per-reader cap. */
+async function pruneOldResults(tx: Db, userId: number, book: BookRef): Promise<void> {
+  await tx`
+    delete from quiz_results where id in (
+      select id from quiz_results where user_id = ${userId} and ${onBook(tx, book)}
+      order by created_at desc, id offset ${RESULTS_PER_BOOK})`
+  await tx`
+    delete from quiz_results where id in (
+      select id from quiz_results where user_id = ${userId}
+      order by created_at desc, id offset ${RESULTS_PER_USER})`
+}
+
 /**
  * Keeps a finished quiz, under the reader's row lock, and counts its score. It answers the row, `'missing'` for a book
  * the reader doesn't have, or `'taken'` for an id that is another reader's or another book's. The same id saved again
@@ -136,14 +162,7 @@ export function saveResult(
         where id = ${held.id}`
       return rowOf(held, { questions, ...score })
     }
-    const followed =
-      result.followUpOf && isUuid(result.followUpOf)
-        ? ((
-            await tx<{ id: string }[]>`
-              select id from quiz_results
-              where id = ${result.followUpOf} and user_id = ${userId} and ${onBook(tx, book)}`
-          )[0]?.id ?? null)
-        : null
+    const followed = await resolveFollowUpId(tx, userId, book, result.followUpOf)
     const [created] = await tx<{ created_at: Date }[]>`
       insert into quiz_results (id, user_id, book_slug, user_book_id, chapter, page, chapter_index, span, total, correct,
         questions, follow_up_of)
@@ -154,14 +173,7 @@ export function saveResult(
       returning created_at`
     /** Only another reader can have raced this one to the id: this reader's saves wait on the lock. */
     if (!created) return 'taken' as const
-    await tx`
-      delete from quiz_results where id in (
-        select id from quiz_results where user_id = ${userId} and ${onBook(tx, book)}
-        order by created_at desc, id offset ${RESULTS_PER_BOOK})`
-    await tx`
-      delete from quiz_results where id in (
-        select id from quiz_results where user_id = ${userId}
-        order by created_at desc, id offset ${RESULTS_PER_USER})`
+    await pruneOldResults(tx, userId, book)
     return { ...result, followUpOf: followed, ...score, createdAt: created.created_at }
   })
 }

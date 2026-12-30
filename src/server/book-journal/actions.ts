@@ -16,7 +16,7 @@ import { isUuid } from '../../shared/uuid.ts'
 import { noStoreJson, seeOther } from '../auth.ts'
 import { openBook } from '../books/book.ts'
 import { type BookRef, refFor } from '../books/ref.ts'
-import type { Db } from '../db.ts'
+import type { Db, Pool } from '../db.ts'
 import { zoneOf } from '../reading-stats/read.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { addEntry, deleteBookNote, deleteEntry, getBookNote, saveBookNote, updateEntry } from './store.ts'
@@ -101,6 +101,13 @@ function formDay(form: FormData, now: Date): string | undefined | null {
   return isEntryDay(day, now) ? day : null
 }
 
+/** Reads and validates the text and optional day of a journal entry form; null when either is invalid. */
+function parseEntryFields(form: FormData, now: Date): { body: string; day: string | undefined } | null {
+  const body = entryText(field(form, 'text'))
+  const day = formDay(form, now)
+  return body === null || day === null ? null : { body, day }
+}
+
 /**
  * Saves the reader's note on a book; empty text deletes it. A new note needs a book the reader can open, but a note
  * already on a book removed from the library can still be changed.
@@ -121,6 +128,40 @@ async function saveNote(
   const kept = (await openBook(db, userId, slug)) !== null || (await getBookNote(db, userId, ref)) !== null
   if (!kept) return 'missing'
   return (await saveBookNote(db, userId, ref, body)) === 'missing' ? 'missing' : 'note-saved'
+}
+
+async function addJournalEntry(
+  db: Pool,
+  userId: number,
+  book: string,
+  form: FormData,
+  now: Date,
+): Promise<FormStatus | FormError> {
+  const fields = parseEntryFields(form, now)
+  if (!fields) return 'invalid'
+  const opened = await openBook(db, userId, book)
+  if (!opened) return 'missing'
+  const result = await addEntry(db, userId, opened.ref, {
+    day: fields.day ?? dayIn(now, await zoneOf(db, userId)),
+    body: fields.body,
+    source: 'mine',
+    question: null,
+  })
+  if (result === 'missing') return 'missing'
+  return typeof result === 'string' ? 'quota' : 'added'
+}
+
+async function editJournalEntry(
+  db: Db,
+  userId: number,
+  id: string | null,
+  form: FormData,
+  now: Date,
+): Promise<FormStatus | FormError> {
+  if (!id || !isUuid(id)) return 'missing'
+  const fields = parseEntryFields(form, now)
+  if (!fields) return 'invalid'
+  return (await updateEntry(db, userId, id, fields)) ? 'saved' : 'missing'
 }
 
 /** The Journal page's plain POST forms, so the whole page works without JavaScript. */
@@ -144,32 +185,21 @@ export const handleJournalForm = (request: Request, now = new Date()) =>
       const answer = (outcome: FormStatus | FormError) =>
         backTo(book, isOneOf(outcome, FORM_ERRORS) ? { error: outcome } : { status: outcome })
       const intent = field(form, 'intent')
-      const text = field(form, 'text')
-      if (intent === 'save-note' && text !== null) return answer(await saveNote(db, userId, book, ref, text))
-      if (intent === 'add-entry') {
-        const body = entryText(text)
-        const day = formDay(form, now)
-        if (body === null || day === null) return answer('invalid')
-        const opened = await openBook(db, userId, book)
-        if (!opened) return answer('missing')
-        const result = await addEntry(db, userId, opened.ref, {
-          day: day ?? dayIn(now, await zoneOf(db, userId)),
-          body,
-          source: 'mine',
-          question: null,
-        })
-        if (result === 'missing') return answer('missing')
-        return answer(typeof result === 'string' ? 'quota' : 'added')
+      switch (intent) {
+        case 'save-note': {
+          const text = field(form, 'text')
+          return answer(text === null ? 'invalid' : await saveNote(db, userId, book, ref, text))
+        }
+        case 'add-entry':
+          return answer(await addJournalEntry(db, userId, book, form, now))
+        case 'edit-entry':
+          return answer(await editJournalEntry(db, userId, field(form, 'id'), form, now))
+        case 'delete-entry': {
+          const id = field(form, 'id')
+          return answer(id && isUuid(id) && (await deleteEntry(db, userId, id)) ? 'deleted' : 'missing')
+        }
+        default:
+          return answer('invalid')
       }
-      const id = field(form, 'id')
-      if ((intent === 'edit-entry' || intent === 'delete-entry') && !(id && isUuid(id))) return answer('missing')
-      if (intent === 'edit-entry' && id) {
-        const body = entryText(text)
-        const day = formDay(form, now)
-        if (body === null || day === null) return answer('invalid')
-        return answer((await updateEntry(db, userId, id, { day, body })) ? 'saved' : 'missing')
-      }
-      if (intent === 'delete-entry' && id) return answer((await deleteEntry(db, userId, id)) ? 'deleted' : 'missing')
-      return answer('invalid')
     },
   )

@@ -57,15 +57,12 @@ async function dictionaryAnswer(term: string, lang: string, wikimedia: Wikimedia
 async function wikipediaAnswer(term: string, lang: string, wikimedia: WikimediaOptions): Promise<Looked> {
   const found = await summary(term, lang, wikimedia)
   if (!found.ok) return found
+  const ok = (answer: WordAnswer): Looked => ({ ok: true, value: { answer, retried: false } })
   const page = found.value
-  let answer: WordAnswer
-  if (!page) answer = { state: 'not-found', searchUrl: wikipediaSearch(term, lang) }
-  else if (page.kind === 'ambiguous') answer = { state: 'ambiguous', title: page.title, url: page.url }
-  else {
-    const { kind: _kind, ...rest } = page
-    answer = { state: 'found', source: 'wikipedia', ...rest }
-  }
-  return { ok: true, value: { answer, retried: false } }
+  if (!page) return ok({ state: 'not-found', searchUrl: wikipediaSearch(term, lang) })
+  if (page.kind === 'ambiguous') return ok({ state: 'ambiguous', title: page.title, url: page.url })
+  const { kind: _kind, ...rest } = page
+  return ok({ state: 'found', source: 'wikipedia', ...rest })
 }
 
 export const handleWordLookup = (request: Request, options: LookupOptions = {}) =>

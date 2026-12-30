@@ -256,6 +256,29 @@ async function resolveOpenEntry(
   return { ok: true, entry }
 }
 
+interface PlannedSource {
+  entry: TreeEntry
+  role: RepoSource['role']
+  max: number
+}
+
+/** Plans which repository files Ask reads and in what order: root README, open file, then open folder's README. */
+function planAskSources(
+  tree: RepoTree,
+  entry: TreeEntry | null,
+): { openFile: TreeEntry | null; wanted: PlannedSource[] } {
+  const openFile = entry && entry.type !== 'tree' ? entry : null
+  const rootReadme = readmeEntry(tree, '')
+  const wanted: PlannedSource[] = []
+  if (rootReadme && rootReadme.path !== openFile?.path)
+    wanted.push({ entry: rootReadme, role: 'readme', max: REPO_ASK_README_CHARS })
+  if (openFile)
+    wanted.push({ entry: openFile, role: openFile === rootReadme ? 'readme' : 'open', max: REPO_ASK_FILE_CHARS })
+  const folderReadme = entry && !openFile ? readmeEntry(tree, entry.path) : null
+  if (folderReadme) wanted.push({ entry: folderReadme, role: 'folder-readme', max: REPO_ASK_FILE_CHARS })
+  return { openFile, wanted }
+}
+
 /**
  * Loads what Ask sends about a repository, all at the row's pinned commit: its tree (one view), the root README (one
  * view) and the open file, or the open folder's README (one view). `path` must be in the tree, or null for the root.
@@ -275,15 +298,7 @@ export async function loadRepoAsk(
   const resolved = await resolveOpenEntry(key, tree, path, options)
   if (!resolved.ok) return resolved
   const { entry } = resolved
-  const openFile = entry && entry.type !== 'tree' ? entry : null
-  const rootReadme = readmeEntry(tree, '')
-  const wanted: { entry: TreeEntry; role: RepoSource['role']; max: number }[] = []
-  if (rootReadme && rootReadme.path !== openFile?.path)
-    wanted.push({ entry: rootReadme, role: 'readme', max: REPO_ASK_README_CHARS })
-  if (openFile)
-    wanted.push({ entry: openFile, role: openFile === rootReadme ? 'readme' : 'open', max: REPO_ASK_FILE_CHARS })
-  const folderReadme = entry && !openFile ? readmeEntry(tree, entry.path) : null
-  if (folderReadme) wanted.push({ entry: folderReadme, role: 'folder-readme', max: REPO_ASK_FILE_CHARS })
+  const { openFile, wanted } = planAskSources(tree, entry)
 
   let open = entry ? `the folder ${entry.path}` : 'the repository’s root'
   const sources: RepoSource[] = []

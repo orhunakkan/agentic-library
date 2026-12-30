@@ -31,10 +31,13 @@ const missingLogged = new Set<string>()
  * The name to save an audiobook's file as: its title's slug, numbered when the book has several files, with M4B's
  * extension for an M4B file (as Folio takes M4B only) and MP3's otherwise.
  */
-export function audioFileName(file: { title: string; fileCount: number; mediaType: MediaType }, n: number): string {
+export function audioFileName(
+  file: { title: string; fileCount: number; mediaType: MediaType },
+  fileNumber: number,
+): string {
   const base = titleFileBase(file.title)
   const extension = file.mediaType === 'audio/mp4' ? 'm4b' : 'mp3'
-  return file.fileCount > 1 ? `${base}-${n}.${extension}` : `${base}.${extension}`
+  return file.fileCount > 1 ? `${base}-${fileNumber}.${extension}` : `${base}.${extension}`
 }
 
 function logMissingOnce(path: string, fileNumber: number): void {

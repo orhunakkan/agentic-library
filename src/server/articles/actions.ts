@@ -159,6 +159,7 @@ const isChange = (intent: unknown): intent is Change => typeof intent === 'strin
 
 /** Getting an address, replacing it with a new one, and turning it off; each lands on the notice of its own name. */
 const MAIL_INTENTS = ['mail-on', 'mail-new', 'mail-off'] as const
+type MailIntent = (typeof MAIL_INTENTS)[number]
 
 /** Turning on and off summarising new articles with the reader's own model; each lands on the notice of its own name. */
 const SUMMARY_SETTINGS = ['summary-on', 'summary-off'] as const
@@ -238,34 +239,44 @@ export async function removeArticle(
   return true
 }
 
+/** Turns the reader's newsletter address on, replaces it, or removes it, and answers what to land on. */
+async function changeMail(db: Pool, userId: number, intent: MailIntent, ip: string | null): Promise<string> {
+  if (!getConfig().mailIn) return 'error=invalid'
+  if (intent === 'mail-off') await removeAddress(db, userId, ip)
+  else await makeAddress(db, userId, ip)
+  return `status=${intent}`
+}
+
+/** Runs one article-scoped form intent (delete, summary/shelf, or archive/read status) and answers what to land on. */
+async function changeArticleIntent(
+  db: Pool,
+  userId: number,
+  id: string,
+  intent: FormDataEntryValue | null,
+  form: FormData,
+  ip: string | null,
+): Promise<string> {
+  if (intent === 'delete') return (await removeArticle(db, userId, id, ip)) ? 'status=deleted' : 'error=missing'
+  if (isOneOf(intent, SUMMARY_INTENTS)) return changeSummary(db, userId, id, intent, form.get('shelf'))
+  if (isChange(intent))
+    return (await changeArticle(db, userId, id, intent)) ? `status=${CHANGES[intent]}` : 'error=missing'
+  return 'error=invalid'
+}
+
 export const handleArticlesForm = (request: Request) =>
   signedInForm(request, { log: 'article change', next: '/account/articles' }, async ({ session, db, form }) => {
     const id = form.get('id')
     const intent = form.get('intent')
+    const ip = requestIp(request)
     /** The Archive tab, when the form was posted from it, so the reader lands back there. */
     const back = (query: string) =>
       seeOther(`/account/articles?${form.get('view') === 'archive' ? 'view=archive&' : ''}${query}`)
-    if (isOneOf(intent, MAIL_INTENTS)) {
-      if (!getConfig().mailIn) return back('error=invalid')
-      const ip = requestIp(request)
-      if (intent === 'mail-off') await removeAddress(db, session.userId, ip)
-      else await makeAddress(db, session.userId, ip)
-      return back(`status=${intent}`)
-    }
+    if (isOneOf(intent, MAIL_INTENTS)) return back(await changeMail(db, session.userId, intent, ip))
     if (isOneOf(intent, SUMMARY_SETTINGS))
-      return back(await changeSetting(db, session.userId, intent === 'summary-on', requestIp(request)))
-    if (isOneOf(intent, FILING_SETTINGS))
-      return back(await changeFiling(db, session.userId, intent === 'file-on', requestIp(request)))
-    const aboutSummary = isOneOf(intent, SUMMARY_INTENTS)
-    if ((intent !== 'delete' && !aboutSummary && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
-      return back('error=invalid')
-    if (intent === 'delete') {
-      const removed = await removeArticle(db, session.userId, id, requestIp(request))
-      return back(removed ? 'status=deleted' : 'error=missing')
-    }
-    if (aboutSummary) return back(await changeSummary(db, session.userId, id, intent, form.get('shelf')))
-    if (!(await changeArticle(db, session.userId, id, intent))) return back('error=missing')
-    return back(`status=${CHANGES[intent]}`)
+      return back(await changeSetting(db, session.userId, intent === 'summary-on', ip))
+    if (isOneOf(intent, FILING_SETTINGS)) return back(await changeFiling(db, session.userId, intent === 'file-on', ip))
+    if (typeof id !== 'string' || !isUuid(id)) return back('error=invalid')
+    return back(await changeArticleIntent(db, session.userId, id, intent, form, ip))
   })
 
 /** An article's read state from its reading status, as `libraryStatuses` gives it. */

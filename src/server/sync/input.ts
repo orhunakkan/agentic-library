@@ -1,4 +1,4 @@
-import { type PagePosition, parsePosition } from '~/shared/content/position'
+import { parsePosition } from '~/shared/content/position'
 import { MAX_SESSION_SECONDS, MAX_SESSION_SPAN_MS, MAX_SESSION_WORDS } from '~/shared/reading-stats/contract'
 import { isDay, isTimeZone } from '~/shared/reading-stats/days'
 import {
@@ -32,23 +32,26 @@ function readingItem(value: unknown, now: number): ReadingWrite | null {
   return { book: value.book, position, at: Math.min(value.at, now) }
 }
 
+function episodeListeningItem(value: Record<string, unknown>, book: string, at: number): ListeningWrite | null {
+  if (!exactly(value, ['book', 'kind', 'episode', 'positionMs', 'at']) || !isEpisodeId(value.episode)) return null
+  if (value.positionMs !== null && !isCount(value.positionMs, MAX_POSITION_MS)) return null
+  return { book, kind: 'episode', episode: value.episode, positionMs: value.positionMs, at }
+}
+
+function voiceListeningItem(value: Record<string, unknown>, book: string, at: number): ListeningWrite | null {
+  if (!exactly(value, ['book', 'kind', 'position', 'offset', 'at']) || !isCount(value.offset, MAX_OFFSET)) return null
+  if (value.position === null) {
+    return value.offset === 0 ? { book, kind: 'voice', position: null, offset: 0, at } : null
+  }
+  const position = parsePosition(value.position)
+  return position ? { book, kind: 'voice', position, offset: value.offset, at } : null
+}
+
 function listeningItem(value: unknown, now: number): ListeningWrite | null {
   if (!isObject(value) || !isBookSlug(value.book) || !isCount(value.at)) return null
   const at = Math.min(value.at, now)
-  if (value.kind === 'episode') {
-    if (!exactly(value, ['book', 'kind', 'episode', 'positionMs', 'at']) || !isEpisodeId(value.episode)) return null
-    if (value.positionMs !== null && !isCount(value.positionMs, MAX_POSITION_MS)) return null
-    return { book: value.book, kind: 'episode', episode: value.episode, positionMs: value.positionMs, at }
-  }
-  if (value.kind === 'voice') {
-    if (!exactly(value, ['book', 'kind', 'position', 'offset', 'at']) || !isCount(value.offset, MAX_OFFSET)) return null
-    let position: PagePosition | null = null
-    if (value.position !== null) {
-      position = parsePosition(value.position)
-      if (!position) return null
-    } else if (value.offset !== 0) return null
-    return { book: value.book, kind: 'voice', position, offset: value.offset, at }
-  }
+  if (value.kind === 'episode') return episodeListeningItem(value, value.book, at)
+  if (value.kind === 'voice') return voiceListeningItem(value, value.book, at)
   return null
 }
 
@@ -67,6 +70,13 @@ const optionalCount = (value: Record<string, unknown>, key: string, max: number)
   return isCount(count, max) ? count : null
 }
 
+/** A start further back is a clock that was wrong when the session began: it is held, not refused with the batch. */
+function parseStartedAt(value: Record<string, unknown>, at: number): number | null | 'invalid' {
+  if (!('startedAt' in value)) return null
+  if (!isCount(value.startedAt) || value.startedAt > at) return 'invalid'
+  return Math.max(value.startedAt, at - MAX_SESSION_SPAN_MS)
+}
+
 /**
  * A session's time. The book, the start and the words are optional, as a tab still running the release before them
  * sends none of them; then the session is stored with no book, no start and no words.
@@ -79,12 +89,8 @@ function timeItem(value: unknown, now: number): TimeWrite | null {
   if (!isDay(value.day) || !isInt(value.seconds, 1, MAX_SESSION_SECONDS) || !isCount(value.at)) return null
   const book = value.book ?? null
   if (book !== null && !isBookSlug(book)) return null
-  let startedAt: number | null = null
-  if ('startedAt' in value) {
-    if (!isCount(value.startedAt) || value.startedAt > value.at) return null
-    /** A start further back is a clock that was wrong when the session began: it is held, not refused with the batch. */
-    startedAt = Math.max(value.startedAt, value.at - MAX_SESSION_SPAN_MS)
-  }
+  const startedAt = parseStartedAt(value, value.at)
+  if (startedAt === 'invalid') return null
   const words = optionalCount(value, 'words', MAX_SESSION_WORDS)
   const wordSeconds = optionalCount(value, 'wordSeconds', MAX_SESSION_SECONDS)
   if (words === null || wordSeconds === null) return null
@@ -120,34 +126,30 @@ function list<T extends ReadingWrite | ListeningWrite | TimeWrite>(
   return [...kept.values()]
 }
 
+const BATCH_SECTIONS = ['reading', 'listening', 'settings', 'time'] as const
+
+function readOptional<K extends keyof SyncBatch>(
+  source: Record<string, unknown>,
+  batch: SyncBatch,
+  key: K,
+  parse: (raw: unknown) => NonNullable<SyncBatch[K]> | null,
+): boolean {
+  if (!(key in source)) return true
+  const parsed = parse(source[key])
+  if (parsed === null) return false
+  batch[key] = parsed
+  return true
+}
+
 export function parseSyncBatch(value: unknown, now: number): SyncBatch | null {
-  if (!isObject(value) || !only(value, ['reading', 'listening', 'settings', 'time', 'zone'])) return null
-  if (!('reading' in value) && !('listening' in value) && !('settings' in value) && !('time' in value)) return null
+  if (!isObject(value) || !only(value, [...BATCH_SECTIONS, 'zone'])) return null
+  if (!BATCH_SECTIONS.some((key) => key in value)) return null
   if ('zone' in value && !('time' in value)) return null
   const batch: SyncBatch = {}
-  if ('reading' in value) {
-    const reading = list(value.reading, readingItem, now)
-    if (!reading) return null
-    batch.reading = reading
-  }
-  if ('listening' in value) {
-    const listening = list(value.listening, listeningItem, now)
-    if (!listening) return null
-    batch.listening = listening
-  }
-  if ('settings' in value) {
-    const settings = settingsItem(value.settings, now)
-    if (!settings) return null
-    batch.settings = settings
-  }
-  if ('time' in value) {
-    const time = list(value.time, timeItem, now)
-    if (!time) return null
-    batch.time = time
-  }
-  if ('zone' in value) {
-    if (!isTimeZone(value.zone)) return null
-    batch.zone = value.zone
-  }
+  if (!readOptional(value, batch, 'reading', (raw) => list(raw, readingItem, now))) return null
+  if (!readOptional(value, batch, 'listening', (raw) => list(raw, listeningItem, now))) return null
+  if (!readOptional(value, batch, 'settings', (raw) => settingsItem(raw, now))) return null
+  if (!readOptional(value, batch, 'time', (raw) => list(raw, timeItem, now))) return null
+  if (!readOptional(value, batch, 'zone', (raw) => (isTimeZone(raw) ? raw : null))) return null
   return batch
 }

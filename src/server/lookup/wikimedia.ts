@@ -100,9 +100,9 @@ export async function definition(
   lang: string,
   options: WikimediaOptions = {},
 ): Promise<WikimediaResult<DefinitionLookup>> {
-  const ask = (t: string) =>
+  const ask = (word: string) =>
     getParsed(
-      `${getConfig().wiktionaryBase}/api/rest_v1/page/definition/${titlePath(t)}`,
+      `${getConfig().wiktionaryBase}/api/rest_v1/page/definition/${titlePath(word)}`,
       (json) => parseDefinition(json, lang),
       options,
     )

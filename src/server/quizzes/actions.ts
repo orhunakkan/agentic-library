@@ -2,6 +2,8 @@ import '@tanstack/react-start/server-only'
 import { type PagePosition, toStored } from '~/shared/content/position'
 import {
   type QuizChapterView,
+  type QuizResultSaved,
+  type QuizResultsBody,
   type QuizResultsErrorCode,
   type QuizResultsReady,
   type QuizResultsRefusal,
@@ -123,6 +125,35 @@ async function marked(
   return { right: mark.right, feedback: mark.feedback }
 }
 
+type QuizSaveInput = Extract<QuizResultsBody, { action: 'save' }>
+
+/**
+ * Keeps a finished quiz at the page it was asked from, or at the followed quiz's page when it is a follow-up so it
+ * counts as another try on that chapter.
+ */
+async function saveQuizResult(
+  db: Pool,
+  userId: number,
+  book: AskBook,
+  input: QuizSaveInput,
+): Promise<QuizResultSaved | Response> {
+  const followed = input.followUpOf ? await findResult(db, userId, book.found.ref, input.followUpOf) : null
+  const upTo = followed && resultPageIndex(book.text, followed) !== null ? positionOf(followed) : input.upTo
+  const page = pageAt(book.text, upTo)
+  if (!page) return fail(400, 'invalid')
+  const saved = await saveResult(db, userId, book.found.ref, {
+    id: input.id,
+    ...toStored(upTo),
+    chapterIndex: page.chapterIndex,
+    span: input.span,
+    questions: input.questions,
+    followUpOf: input.followUpOf,
+  })
+  if (saved === 'missing') return fail(404, 'not_found')
+  if (saved === 'taken') return fail(400, 'invalid')
+  return { id: saved.id }
+}
+
 /**
  * A book's quiz results. `save` keeps a finished quiz at the page it was asked from and answers its id; `list` answers
  * the results a chapter at a time, up to what the reader's page allows a follow-up on, with the book's study guide;
@@ -144,25 +175,8 @@ export const handleQuizResults = (request: Request, slug: string, options: AskOp
           return { status: 200, answer: await chaptersOf(db, userId, pre, readerPage) }
         }
         case 'save': {
-          /**
-           * A follow-up tests the pages of the quiz it follows, wherever the reader asked it from, so it is filed at
-           * that quiz's place and counts as another try on its chapter.
-           */
-          const followed = input.followUpOf ? await findResult(db, userId, pre.found.ref, input.followUpOf) : null
-          const upTo = followed && resultPageIndex(pre.text, followed) !== null ? positionOf(followed) : input.upTo
-          const page = pageAt(pre.text, upTo)
-          if (!page) return fail(400, 'invalid')
-          const saved = await saveResult(db, userId, pre.found.ref, {
-            id: input.id,
-            ...toStored(upTo),
-            chapterIndex: page.chapterIndex,
-            span: input.span,
-            questions: input.questions,
-            followUpOf: input.followUpOf,
-          })
-          if (saved === 'missing') return fail(404, 'not_found')
-          if (saved === 'taken') return fail(400, 'invalid')
-          return { status: 200, answer: { id: saved.id } }
+          const saved = await saveQuizResult(db, userId, pre, input)
+          return saved instanceof Response ? saved : { status: 200, answer: saved }
         }
         case 'mark': {
           const mark = await marked({ db, userId, book: pre, request }, input, options)

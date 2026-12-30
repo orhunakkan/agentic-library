@@ -44,61 +44,109 @@ const LANGUAGE_MAX = 35
 
 const line = (value: string) => cleanText(value).replace(/\s+/g, ' ').trim()
 
+function readFormField(form: FormData, name: string): string | null {
+  const values = form.getAll(name)
+  if (values.length > 1) return null
+  const value = values[0] ?? ''
+  return typeof value === 'string' ? value : null
+}
+
+interface CoreFields {
+  title: string
+  author: string
+  description: string
+  isbn: string
+  publisher: string
+  year: string
+  series: string
+  seriesNumber: string
+}
+
+function readCoreFields(form: FormData): CoreFields | null {
+  const title = readFormField(form, 'title')
+  const author = readFormField(form, 'author')
+  const description = readFormField(form, 'description')
+  const isbn = readFormField(form, 'isbn')
+  const publisher = readFormField(form, 'publisher')
+  const year = readFormField(form, 'year')
+  const series = readFormField(form, 'series')
+  const seriesNumber = readFormField(form, 'series_number')
+  if (
+    title === null ||
+    author === null ||
+    description === null ||
+    isbn === null ||
+    publisher === null ||
+    year === null ||
+    series === null ||
+    seriesNumber === null
+  )
+    return null
+  return { title, author, description, isbn, publisher, year, series, seriesNumber }
+}
+
+function parsePublishedYear(raw: string, now: Date): number | null | 'invalid' {
+  const yearText = raw.trim()
+  if (!yearText) return null
+  if (!/^\d{1,4}$/.test(yearText)) return 'invalid'
+  const year = Number(yearText)
+  return year >= 1 && year <= now.getUTCFullYear() + 1 ? year : 'invalid'
+}
+
+interface ReadingOptions {
+  language?: string
+  textDirection?: TextDirection | null
+  vertical?: boolean
+}
+
+function parseReadingOptions(form: FormData): ReadingOptions | null {
+  const reading: ReadingOptions = {}
+  if (form.has('language')) {
+    const language = readFormField(form, 'language')?.trim() ?? ''
+    if (language.length > LANGUAGE_MAX || !LANGUAGE_TAG.test(language)) return null
+    reading.language = language
+  }
+  if (form.has('direction')) {
+    const direction = readFormField(form, 'direction')
+    if (direction !== 'auto' && direction !== 'vertical' && !isTextDirection(direction)) return null
+    reading.textDirection = isTextDirection(direction) ? direction : null
+    reading.vertical = direction === 'vertical'
+  }
+  return reading
+}
+
 export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm {
   for (const key of form.keys()) if (!FORM_FIELDS.has(key)) return { problem: 'invalid' }
-  const field = (name: string): string | null => {
-    const values = form.getAll(name)
-    if (values.length > 1) return null
-    const value = values[0] ?? ''
-    return typeof value === 'string' ? value : null
-  }
-  const intent = field('intent')
+  const intent = readFormField(form, 'intent')
   if (intent === 'remove-cover') return { intent: 'remove-cover' }
   if (intent !== 'details') return { problem: 'invalid' }
 
-  const fields = ['title', 'author', 'description', 'isbn', 'publisher', 'year', 'series', 'series_number'].map(field)
-  if (fields.some((f) => f === null)) return { problem: 'invalid' }
-  const [rawTitle, rawAuthor, rawDescription, rawIsbn, rawPublisher, rawYear, rawSeries, rawSeriesNumber] =
-    fields as string[]
-  const title = line(rawTitle ?? '')
-  const author = line(rawAuthor ?? '')
+  const core = readCoreFields(form)
+  if (!core) return { problem: 'invalid' }
+  const title = line(core.title)
+  const author = line(core.author)
   if (!title || !author || codePointCount(title) > TITLE_MAX || codePointCount(author) > AUTHOR_MAX)
     return { problem: 'invalid' }
 
-  const description = cleanDescription(rawDescription, { cap: false })
+  const description = cleanDescription(core.description, { cap: false })
   if (description && description.length > DESCRIPTION_MAX) return { problem: 'too-long' }
-  const isbnText = (rawIsbn ?? '').trim()
+  const isbnText = core.isbn.trim()
   const isbn = isbnText ? normalizeIsbn(isbnText) : null
   if (isbnText && !isbn) return { problem: 'invalid-isbn' }
-  const publisher = line(rawPublisher ?? '') || null
+  const publisher = line(core.publisher) || null
   if (publisher && codePointCount(publisher) > PUBLISHER_MAX) return { problem: 'invalid' }
-  const yearText = (rawYear ?? '').trim()
-  let publishedYear: number | null = null
-  if (yearText) {
-    if (!/^\d{1,4}$/.test(yearText)) return { problem: 'invalid' }
-    publishedYear = Number(yearText)
-    if (publishedYear < 1 || publishedYear > now.getUTCFullYear() + 1) return { problem: 'invalid' }
-  }
-  const series = line(rawSeries ?? '') || null
+  const publishedYear = parsePublishedYear(core.year, now)
+  if (publishedYear === 'invalid') return { problem: 'invalid' }
+  const series = line(core.series) || null
   if (series && codePointCount(series) > SERIES_MAX) return { problem: 'invalid' }
-  const numberText = (rawSeriesNumber ?? '').trim()
+  const numberText = core.seriesNumber.trim()
   const parsedNumber = numberText ? parseSeriesNumber(numberText) : null
   if (numberText && parsedNumber === null) return { problem: 'invalid' }
   /** A number needs a name, so a number left beside an emptied series goes with it. */
   const seriesNumber = series ? parsedNumber : null
 
-  const reading: { language?: string; textDirection?: TextDirection | null; vertical?: boolean } = {}
-  if (form.has('language')) {
-    const language = field('language')?.trim() ?? ''
-    if (language.length > LANGUAGE_MAX || !LANGUAGE_TAG.test(language)) return { problem: 'invalid' }
-    reading.language = language
-  }
-  if (form.has('direction')) {
-    const direction = field('direction')
-    if (direction !== 'auto' && direction !== 'vertical' && !isTextDirection(direction)) return { problem: 'invalid' }
-    reading.textDirection = isTextDirection(direction) ? direction : null
-    reading.vertical = direction === 'vertical'
-  }
+  const reading = parseReadingOptions(form)
+  if (!reading) return { problem: 'invalid' }
   return {
     intent: 'details',
     title,

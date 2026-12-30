@@ -137,27 +137,20 @@ function ncxDocument(source: EpubSource, chapters: readonly ChapterFile[]): stri
   return `${XML_DECLARATION}<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="${escapeAttribute(source.language)}"><head><meta name="dtb:uid" content="urn:uuid:${escapeAttribute(source.id)}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${escapeHtml(source.title)}</text></docTitle><navMap>${points.join('')}</navMap></ncx>`
 }
 
-/**
- * A book as an EPUB 3 file, from the pages Folio keeps: each chapter's pages joined into one XHTML file under its
- * title as `<h1>`, the pictures they use, the cover with a page of its own, and a table of contents for EPUB 3
- * (nav.xhtml) and EPUB 2 readers (toc.ncx). Built in memory: a book is at most about 40 MB.
- */
-export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayBuffer> {
+function buildChapters(source: EpubSource): { chapters: ChapterFile[]; pictures: [number, EpubImage][] } {
   const used = new Map<number, EpubImage>()
+  const chapterFile = (place: number) =>
+    Number.isInteger(place) && place >= 1 && place <= source.chapters.length ? chapterName(place) : null
+  const imageFile = (pictureNumber: number) => {
+    const image = source.images.get(pictureNumber)
+    if (!image) return null
+    used.set(pictureNumber, image)
+    return `../${imagePath(pictureNumber, image.mediaType)}`
+  }
   const chapters = source.chapters.map((chapter, i): ChapterFile => {
     let math = false
-    const bodies = chapter.pages.map((html, p) => {
-      const context: PageContext = {
-        page: p + 1,
-        chapterFile: (place) =>
-          Number.isInteger(place) && place >= 1 && place <= source.chapters.length ? chapterName(place) : null,
-        imageFile: (pictureNumber) => {
-          const image = source.images.get(pictureNumber)
-          if (!image) return null
-          used.set(pictureNumber, image)
-          return `../${imagePath(pictureNumber, image.mediaType)}`
-        },
-      }
+    const bodies = chapter.pages.map((html, pageIndex) => {
+      const context: PageContext = { page: pageIndex + 1, chapterFile, imageFile }
       const page = pageToXhtml(html, context)
       math ||= page.math
       return page.body
@@ -170,10 +163,34 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
       math,
     }
   })
-  const pictures = [...used].sort(([a], [b]) => a - b)
-  const { cover } = source
-  const coverFile = cover && imagePath('cover', cover.mediaType)
+  return { chapters, pictures: [...used].sort(([a], [b]) => a - b) }
+}
 
+function coverEntries(source: EpubSource): ZipWriteEntry[] {
+  const { cover } = source
+  if (!cover) return []
+  const coverFile = imagePath('cover', cover.mediaType)
+  return [
+    {
+      name: 'OEBPS/cover.xhtml',
+      data: xhtmlDocument(
+        source,
+        source.title,
+        'style.css',
+        `<div class="cover" epub:type="cover"><img src="${coverFile}" alt="${escapeAttribute(source.title)}"/></div>`,
+      ),
+    },
+    { name: `OEBPS/${coverFile}`, data: cover.bytes, store: true },
+  ]
+}
+
+/**
+ * A book as an EPUB 3 file, from the pages Folio keeps: each chapter's pages joined into one XHTML file under its
+ * title as `<h1>`, the pictures they use, the cover with a page of its own, and a table of contents for EPUB 3
+ * (nav.xhtml) and EPUB 2 readers (toc.ncx). Built in memory: a book is at most about 40 MB.
+ */
+export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayBuffer> {
+  const { chapters, pictures } = buildChapters(source)
   const entries: ZipWriteEntry[] = [
     { name: 'mimetype', data: 'application/epub+zip', store: true },
     {
@@ -184,20 +201,7 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
     { name: 'OEBPS/nav.xhtml', data: navDocument(source, chapters) },
     { name: 'OEBPS/toc.ncx', data: ncxDocument(source, chapters) },
     { name: 'OEBPS/style.css', data: source.vertical ? STYLE + VERTICAL_STYLE : STYLE },
-    ...(cover && coverFile
-      ? [
-          {
-            name: 'OEBPS/cover.xhtml',
-            data: xhtmlDocument(
-              source,
-              source.title,
-              'style.css',
-              `<div class="cover" epub:type="cover"><img src="${coverFile}" alt="${escapeAttribute(source.title)}"/></div>`,
-            ),
-          },
-          { name: `OEBPS/${coverFile}`, data: cover.bytes, store: true },
-        ]
-      : []),
+    ...coverEntries(source),
     ...chapters.map((chapter) => ({ name: `OEBPS/text/${chapter.name}`, data: chapter.xhtml })),
     ...pictures.map(([n, image]) => ({
       name: `OEBPS/${imagePath(n, image.mediaType)}`,

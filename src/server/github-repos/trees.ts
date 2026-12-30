@@ -38,6 +38,18 @@ function account(key: string, tree: RepoTree, before: number): void {
   }
 }
 
+async function fetchRepoTree(key: TreeKey, options: GitHubOptions): Promise<GitHubResult<RepoTree>> {
+  const whole = await getTree(key.owner, key.name, key.commit, { recursive: true }, options)
+  if (!whole.ok && whole.problem !== 'too-large') return whole
+  /** A whole tree too large to read is opened as a truncated one is: its root now, each folder when it's opened. */
+  if (!whole.ok || whole.value.truncated) {
+    const root = await getTree(key.owner, key.name, key.commit, { recursive: false }, options)
+    if (!root.ok) return root
+    return { ok: true, value: buildTree(root.value, true) }
+  }
+  return { ok: true, value: buildTree(whole.value) }
+}
+
 export async function loadTree(key: TreeKey, options: GitHubOptions = {}): Promise<GitHubResult<RepoTree>> {
   const id = keyOf(key)
   const hit = trees.get(id)
@@ -46,17 +58,10 @@ export async function loadTree(key: TreeKey, options: GitHubOptions = {}): Promi
     trees.set(id, hit)
     return { ok: true, value: hit }
   }
-  const whole = await getTree(key.owner, key.name, key.commit, { recursive: true }, options)
-  if (!whole.ok && whole.problem !== 'too-large') return whole
-  let tree: RepoTree
-  /** A whole tree too large to read is opened as a truncated one is: its root now, each folder when it's opened. */
-  if (!whole.ok || whole.value.truncated) {
-    const root = await getTree(key.owner, key.name, key.commit, { recursive: false }, options)
-    if (!root.ok) return root
-    tree = buildTree(root.value, true)
-  } else tree = buildTree(whole.value)
-  account(id, tree, 0)
-  return { ok: true, value: tree }
+  const fetched = await fetchRepoTree(key, options)
+  if (!fetched.ok) return fetched
+  account(id, fetched.value, 0)
+  return fetched
 }
 
 export async function loadFolder(
