@@ -89,6 +89,18 @@ const FINGERS_DRAW: CSSProperties = { touchAction: 'none' }
 
 const MODE_CURSOR: Record<PointerMode['kind'], string> = { ink: 'crosshair', erase: 'cell', select: 'default' }
 
+interface LiveBase {
+  pointerId: number
+  box: PageBox
+  camera: Camera
+}
+
+interface SelectionDragBase extends LiveBase {
+  strokes: readonly Stroke[]
+  around: Box
+  from: [number, number]
+}
+
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
  * erasing, from the last place it was, drawing a lasso through page points [x, y, …], moving the selected strokes from
@@ -96,29 +108,29 @@ const MODE_CURSOR: Record<PointerMode['kind'], string> = { ink: 'crosshair', era
  * a factor already kept from 0.2 to 5 and on the page.
  */
 type Live =
-  | { kind: 'draw'; pointerId: number; box: PageBox; camera: Camera; ended: Stroke[]; stroke: Stroke; points: number }
-  | { kind: 'erase'; pointerId: number; box: PageBox; camera: Camera; at: [number, number] }
-  | { kind: 'lasso'; pointerId: number; box: PageBox; camera: Camera; path: number[] }
-  | {
-      kind: 'move'
-      pointerId: number
-      box: PageBox
-      camera: Camera
-      strokes: readonly Stroke[]
-      around: Box
-      from: [number, number]
-      by: [number, number]
-    }
-  | {
-      kind: 'resize'
-      pointerId: number
-      box: PageBox
-      camera: Camera
-      strokes: readonly Stroke[]
-      around: Box
-      from: [number, number]
-      factor: number
-    }
+  | (LiveBase & { kind: 'draw'; ended: Stroke[]; stroke: Stroke; points: number })
+  | (LiveBase & { kind: 'erase'; at: [number, number] })
+  | (LiveBase & { kind: 'lasso'; path: number[] })
+  | (SelectionDragBase & { kind: 'move'; by: [number, number] })
+  | (SelectionDragBase & { kind: 'resize'; factor: number })
+
+/** Pointer interaction callbacks shared by `PageCanvas` props and `useCanvasPointer`. */
+interface CanvasPointerCallbacks {
+  /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
+  onStrokes: (ended: Stroke[]) => void
+  /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
+  onErase: (path: number[] | null) => void
+  /** Called instead of the end of a drag when a pen takes over from the finger erasing: nothing is to be erased. */
+  onEraseDropped?: () => void
+  /** Called with the places of the strokes a lasso went round once it lifts: none for a tap, to clear the selection. */
+  onSelect?: (indices: Set<number>) => void
+  /** Called with a move of the selection in whole page units, kept on the page, once the pointer lifts. */
+  onMove?: (dx: number, dy: number) => void
+  /** Called with a resize of the selection about its box's top left, kept from 0.2 to 5 and on the page. */
+  onResize?: (factor: number) => void
+  /** Called as a pen goes down on the page, whatever its tool. */
+  onPen?: () => void
+}
 
 /**
  * The factor a drag of the box's bottom right corner by (dx, dy) scales it by, keeping its shape: how far the moved
@@ -174,31 +186,34 @@ function drawLiveOverlay(
   live: Exclude<Live, { kind: 'erase' }>,
   pixelsPerUnit: number,
   pageColor: PageColor,
-) {
-  if (live.kind === 'lasso') {
-    drawDashed(context, live.path, pixelsPerUnit, pageColor, false)
-    return
+): void {
+  switch (live.kind) {
+    case 'lasso':
+      drawDashed(context, live.path, pixelsPerUnit, pageColor, false)
+      return
+    case 'move': {
+      const [dx, dy] = live.by
+      context.translate(dx, dy)
+      for (const stroke of inDrawOrder(live.strokes)) drawStroke(context, stroke, pageColor)
+      const { minX, minY, maxX, maxY } = live.around
+      drawDashedBox(context, minX, minY, maxX, maxY, pixelsPerUnit, pageColor)
+      return
+    }
+    case 'resize': {
+      const { minX, minY, maxX, maxY } = live.around
+      /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
+      for (const stroke of inDrawOrder(scaleStrokes(live.strokes, [minX, minY], live.factor)))
+        drawStroke(context, stroke, pageColor)
+      const right = minX + (maxX - minX) * live.factor
+      const bottom = minY + (maxY - minY) * live.factor
+      drawDashedBox(context, minX, minY, right, bottom, pixelsPerUnit, pageColor)
+      return
+    }
+    case 'draw':
+      for (const part of live.ended) drawStroke(context, part, pageColor)
+      drawStroke(context, live.stroke, pageColor, false)
+      return
   }
-  if (live.kind === 'move') {
-    const [dx, dy] = live.by
-    context.translate(dx, dy)
-    for (const stroke of inDrawOrder(live.strokes)) drawStroke(context, stroke, pageColor)
-    const { minX, minY, maxX, maxY } = live.around
-    drawDashedBox(context, minX, minY, maxX, maxY, pixelsPerUnit, pageColor)
-    return
-  }
-  if (live.kind === 'resize') {
-    const { minX, minY, maxX, maxY } = live.around
-    /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
-    for (const stroke of inDrawOrder(scaleStrokes(live.strokes, [minX, minY], live.factor)))
-      drawStroke(context, stroke, pageColor)
-    const right = minX + (maxX - minX) * live.factor
-    const bottom = minY + (maxY - minY) * live.factor
-    drawDashedBox(context, minX, minY, right, bottom, pixelsPerUnit, pageColor)
-    return
-  }
-  for (const part of live.ended) drawStroke(context, part, pageColor)
-  drawStroke(context, live.stroke, pageColor, false)
 }
 
 /** Builds the initial `Live` state when a drawing, erasing, or selecting pointer goes down. */
@@ -254,28 +269,94 @@ function stepLive(
   onErase: (path: number[] | null) => void,
   onStartMoving: () => void,
 ): boolean {
-  if (live.kind === 'draw') return advanceDrawLive(live, pagePoint, room)
-  if (live.kind === 'erase') {
-    if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
-      onErase([...live.at, pagePoint[0], pagePoint[1]])
-      live.at = [pagePoint[0], pagePoint[1]]
+  switch (live.kind) {
+    case 'draw':
+      return advanceDrawLive(live, pagePoint, room)
+    case 'erase':
+      if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
+        onErase([...live.at, pagePoint[0], pagePoint[1]])
+        live.at = [pagePoint[0], pagePoint[1]]
+      }
+      return true
+    case 'lasso':
+      addLassoPoint(live.path, pagePoint[0], pagePoint[1])
+      return true
+    case 'move':
+      live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
+      if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) onStartMoving()
+      return true
+    case 'resize': {
+      const { around } = live
+      const factor = cornerFactor(around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
+      live.factor = clampScale(around, [around.minX, around.minY], factor)
+      if (!moving && live.factor !== 1) onStartMoving()
+      return true
     }
-    return true
   }
-  if (live.kind === 'lasso') {
-    addLassoPoint(live.path, pagePoint[0], pagePoint[1])
-    return true
+}
+
+/** Commits a finished pointer interaction to its page callback and redraws the overlay when one was drawn. */
+function commitLive(
+  live: Live,
+  strokes: readonly Stroke[],
+  callbacks: CanvasPointerCallbacks,
+  scheduleDraw: () => void,
+  setMoving: (moving: boolean) => void,
+): void {
+  switch (live.kind) {
+    case 'erase':
+      callbacks.onErase(null)
+      return
+    case 'draw':
+      scheduleDraw()
+      callbacks.onStrokes([...live.ended, live.stroke])
+      return
+    case 'lasso':
+      scheduleDraw()
+      callbacks.onSelect?.(strokesInLasso(strokes, live.path))
+      return
+    case 'move': {
+      scheduleDraw()
+      setMoving(false)
+      const [dx, dy] = live.by
+      if (dx !== 0 || dy !== 0) callbacks.onMove?.(dx, dy)
+      return
+    }
+    case 'resize':
+      scheduleDraw()
+      setMoving(false)
+      if (live.factor !== 1) callbacks.onResize?.(live.factor)
+      return
   }
-  if (live.kind === 'move') {
-    live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
-    if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) onStartMoving()
-    return true
+}
+
+/** Shared DOM frame, gesture refs, camera updater, and listener signal for frame gesture bindings. */
+interface GestureBindingContext {
+  frame: HTMLDivElement
+  liveRef: RefObject<Live | null>
+  pinchRef: RefObject<Pinch | null>
+  fingersRef: RefObject<readonly number[]>
+  cameraRef: RefObject<Camera>
+  moveCamera: (next: Camera) => void
+  signal: AbortSignal
+}
+
+/**
+ * Tracks whether a pen is currently on the page. Chrome's touches don't say that they are a pen's, as Safari's do, but
+ * its pointerdown comes first and does. Without this, Chrome on Android scrolls under the pen and cancels the stroke.
+ */
+function trackPenDown(frame: HTMLDivElement, signal: AbortSignal): () => boolean {
+  let penDown = false
+  const onPenDown = (event: PointerEvent) => {
+    if (event.pointerType === 'pen') penDown = true
   }
-  const { around } = live
-  const factor = cornerFactor(around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
-  live.factor = clampScale(around, [around.minX, around.minY], factor)
-  if (!moving && live.factor !== 1) onStartMoving()
-  return true
+  const onPenUp = (event: PointerEvent) => {
+    if (event.pointerType === 'pen') penDown = false
+  }
+  frame.addEventListener('pointerdown', onPenDown, { capture: true, signal })
+  frame.addEventListener('pointerup', onPenUp, { capture: true, signal })
+  frame.addEventListener('pointercancel', onPenUp, { capture: true, signal })
+  return () => penDown
 }
 
 /** Attaches touchstart/move/end/cancel handlers for two-finger pinch/pan and stylus palm rejection. */
@@ -291,31 +372,31 @@ function bindTouchPinch({
   moveCamera,
   endPinchRef,
   signal,
-}: {
-  frame: HTMLDivElement
+}: GestureBindingContext & {
   canvases: () => (HTMLCanvasElement | null)[]
-  liveRef: RefObject<Live | null>
-  cameraRef: RefObject<Camera>
   onCameraRef: RefObject<((camera: Camera) => void) | undefined>
-  pinchRef: RefObject<Pinch | null>
-  fingersRef: RefObject<readonly number[]>
   heldRef: RefObject<Set<number>>
-  moveCamera: (next: Camera) => void
   endPinchRef: RefObject<() => void>
-  signal: AbortSignal
 }): void {
-  /** Ends the pinch: at the camera it reached, or, with `keep` false, back where it began. */
-  const finishPinch = (keep: boolean) => {
+  /** Ends the pinch at the camera it reached, or clears the preview if the view didn't move. */
+  const commitPinch = () => {
     const pinch = pinchRef.current
     if (!pinch) return
     pinchRef.current = null
     const [base, overlay] = canvases()
     if (overlay) overlay.style.transform = ''
     const moved = previewTransform(pinch.start, pinch.next, frame.getBoundingClientRect().width) !== ''
-    if (keep && moved) moveCamera(pinch.next)
+    if (moved) moveCamera(pinch.next)
     else if (base) base.style.transform = ''
   }
-  endPinchRef.current = () => finishPinch(true)
+
+  /** Aborts the pinch and restores both canvases to where it began. */
+  const cancelPinch = () => {
+    if (!pinchRef.current) return
+    pinchRef.current = null
+    for (const canvas of canvases()) if (canvas) canvas.style.transform = ''
+  }
+  endPinchRef.current = commitPinch
 
   /**
    * Whether the browser has taken the touches on the frame to scroll, which it says by sending a touchmove that can't
@@ -333,7 +414,7 @@ function bindTouchPinch({
 
   const updateActivePinch = (event: TouchEvent, pinch: Pinch, fingers: readonly TouchPoint[]) => {
     if (!event.cancelable) {
-      finishPinch(false)
+      cancelPinch()
       return
     }
     event.preventDefault()
@@ -361,20 +442,10 @@ function bindTouchPinch({
     }
   }
 
-  /**
-   * Whether a pen is on the page. Chrome's touches don't say that they are a pen's, as Safari's do, but its pointerdown
-   * comes first and does. Without this, Chrome on Android scrolls under the pen and cancels the stroke.
-   */
-  let penDown = false
-  const onPenDown = (event: PointerEvent) => {
-    if (event.pointerType === 'pen') penDown = true
-  }
-  const onPenUp = (event: PointerEvent) => {
-    if (event.pointerType === 'pen') penDown = false
-  }
+  const isPenDown = trackPenDown(frame, signal)
 
   const onTouch = (event: TouchEvent) => {
-    if (isStylusTouch(event, penDown)) event.preventDefault()
+    if (isStylusTouch(event, isPenDown())) event.preventDefault()
     const fingers = fingersOf(event.targetTouches)
     noteFingers(fingers)
     if (event.type === 'touchmove' && !event.cancelable) scrolling = true
@@ -389,12 +460,9 @@ function bindTouchPinch({
     const pinch = pinchRef.current
     if (!pinch) return
     if (pinch.ids.every((id) => left.some((finger) => finger.identifier === id))) return
-    finishPinch(true)
+    commitPinch()
   }
 
-  frame.addEventListener('pointerdown', onPenDown, { capture: true, signal })
-  frame.addEventListener('pointerup', onPenUp, { capture: true, signal })
-  frame.addEventListener('pointercancel', onPenUp, { capture: true, signal })
   frame.addEventListener('touchstart', onTouch, { passive: false, signal })
   frame.addEventListener('touchmove', onTouch, { passive: false, signal })
   frame.addEventListener('touchend', onTouchEnd, { signal })
@@ -410,15 +478,7 @@ function bindWheelAndSafariZoom({
   cameraRef,
   moveCamera,
   signal,
-}: {
-  frame: HTMLDivElement
-  liveRef: RefObject<Live | null>
-  pinchRef: RefObject<Pinch | null>
-  fingersRef: RefObject<readonly number[]>
-  cameraRef: RefObject<Camera>
-  moveCamera: (next: Camera) => void
-  signal: AbortSignal
-}): void {
+}: GestureBindingContext): void {
   const onWheel = (event: WheelEvent) => {
     if (liveRef.current || pinchRef.current) {
       if (event.ctrlKey || event.metaKey) event.preventDefault()
@@ -518,20 +578,23 @@ function useCanvasGestures({
     }
     const listeners = new AbortController()
     const { signal } = listeners
-    bindTouchPinch({
+    const gestureContext: GestureBindingContext = {
       frame,
-      canvases: () => [baseRef.current, overlayRef.current],
       liveRef,
-      cameraRef,
-      onCameraRef,
       pinchRef,
       fingersRef,
-      heldRef,
+      cameraRef,
       moveCamera,
-      endPinchRef,
       signal,
+    }
+    bindTouchPinch({
+      ...gestureContext,
+      canvases: () => [baseRef.current, overlayRef.current],
+      onCameraRef,
+      heldRef,
+      endPinchRef,
     })
-    bindWheelAndSafariZoom({ frame, liveRef, pinchRef, fingersRef, cameraRef, moveCamera, signal })
+    bindWheelAndSafariZoom(gestureContext)
     return () => {
       listeners.abort()
       pinchRef.current = null
@@ -645,13 +708,7 @@ function useCanvasPointer({
   endPinch,
   holdCurrentFingers,
   scheduleDraw,
-  onPen,
-  onStrokes,
-  onErase,
-  onEraseDropped,
-  onSelect,
-  onMove,
-  onResize,
+  callbacks,
 }: {
   frameRef: RefObject<HTMLDivElement | null>
   liveRef: RefObject<Live | null>
@@ -667,13 +724,7 @@ function useCanvasPointer({
   endPinch: () => void
   holdCurrentFingers: () => void
   scheduleDraw: () => void
-  onPen?: () => void
-  onStrokes: (ended: Stroke[]) => void
-  onErase: (path: number[] | null) => void
-  onEraseDropped?: () => void
-  onSelect?: (indices: Set<number>) => void
-  onMove?: (dx: number, dy: number) => void
-  onResize?: (factor: number) => void
+  callbacks: CanvasPointerCallbacks
 }) {
   /** Whether a finger is what the pointer down is, which a pen takes over from. */
   const byFinger = useRef(false)
@@ -689,8 +740,8 @@ function useCanvasPointer({
      * on the page leaves focus on the selection's box, where the keyboard works on it.
      */
     if (event.pointerType === 'pen' || mode.kind === 'select') event.preventDefault()
-    if (event.pointerType === 'pen') onPen?.()
-    if (liveRef.current?.kind === 'erase') onEraseDropped?.()
+    if (event.pointerType === 'pen') callbacks.onPen?.()
+    if (liveRef.current?.kind === 'erase') callbacks.onEraseDropped?.()
     setMoving(false)
     byFinger.current = event.pointerType === 'touch'
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
@@ -710,7 +761,7 @@ function useCanvasPointer({
     const live = startLive(mode, event, box, camera, selected, x, y, pressure)
     liveRef.current = live
     if (live.kind === 'draw') scheduleDraw()
-    else if (live.kind === 'erase') onErase([x, y])
+    else if (live.kind === 'erase') callbacks.onErase([x, y])
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -719,7 +770,7 @@ function useCanvasPointer({
     const startMoving = () => setMoving(true)
     for (const point of pointsOf(event.nativeEvent)) {
       const pagePoint = toPagePoint(point, live.box, live.camera)
-      if (!stepLive(live, pagePoint, room, moving, onErase, startMoving)) break
+      if (!stepLive(live, pagePoint, room, moving, callbacks.onErase, startMoving)) break
     }
     if (live.kind !== 'erase') scheduleDraw()
   }
@@ -728,24 +779,35 @@ function useCanvasPointer({
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
     liveRef.current = null
-    if (live.kind === 'erase') {
-      onErase(null)
-      return
-    }
-    scheduleDraw()
-    if (live.kind === 'draw') onStrokes([...live.ended, live.stroke])
-    else if (live.kind === 'lasso') onSelect?.(strokesInLasso(strokes, live.path))
-    else if (live.kind === 'move') {
-      setMoving(false)
-      const [dx, dy] = live.by
-      if (dx !== 0 || dy !== 0) onMove?.(dx, dy)
-    } else {
-      setMoving(false)
-      if (live.factor !== 1) onResize?.(live.factor)
-    }
+    commitLive(live, strokes, callbacks, scheduleDraw, setMoving)
   }
 
   return { onPointerDown, onPointerMove, endPointer }
+}
+
+interface PageCanvasProps extends CanvasPointerCallbacks {
+  /** The page's accessible name, such as "Page 2 of 5"; "Note page" without one. */
+  label?: string
+  strokes: readonly Stroke[]
+  /** What the page is ruled with: the grid by default. */
+  template?: PageTemplate
+  pageColor: PageColor
+  /** What the pen or the mouse does: draw in an ink, erase, or select. */
+  mode: PointerMode
+  /** How much more ink the page can take: a stroke ends where it runs out, and none starts on a full page. */
+  room?: PageRoom
+  /** The part of the page the frame shows: the whole page by default. */
+  camera?: Camera
+  /** How much of the page shows from its top, in page units: the whole page by default. */
+  shownHeight?: number
+  /** Whether the first finger down draws, rather than scrolls. */
+  fingers?: boolean
+  /** The strokes of this page that are selected, which a drag inside their box moves. */
+  selected?: readonly Stroke[]
+  /** Called with the camera a wheel or a pinch moved to. Without it, the page doesn't zoom. */
+  onCamera?: (camera: Camera) => void
+  /** What to draw over the frame, given its size and camera. */
+  overlay?: (view: FrameView) => ReactNode
 }
 
 /**
@@ -783,44 +845,7 @@ export function PageCanvas({
   onResize,
   onPen,
   overlay,
-}: {
-  /** The page's accessible name, such as "Page 2 of 5"; "Note page" without one. */
-  label?: string
-  strokes: readonly Stroke[]
-  /** What the page is ruled with: the grid by default. */
-  template?: PageTemplate
-  pageColor: PageColor
-  /** What the pen or the mouse does: draw in an ink, erase, or select. */
-  mode: PointerMode
-  /** How much more ink the page can take: a stroke ends where it runs out, and none starts on a full page. */
-  room?: PageRoom
-  /** The part of the page the frame shows: the whole page by default. */
-  camera?: Camera
-  /** How much of the page shows from its top, in page units: the whole page by default. */
-  shownHeight?: number
-  /** Whether the first finger down draws, rather than scrolls. */
-  fingers?: boolean
-  /** The strokes of this page that are selected, which a drag inside their box moves. */
-  selected?: readonly Stroke[]
-  /** Called with the camera a wheel or a pinch moved to. Without it, the page doesn't zoom. */
-  onCamera?: (camera: Camera) => void
-  /** Called with a stroke once it ends: in more than one part when it was split at its point limit. */
-  onStrokes: (ended: Stroke[]) => void
-  /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
-  onErase: (path: number[] | null) => void
-  /** Called instead of the end of a drag when a pen takes over from the finger erasing: nothing is to be erased. */
-  onEraseDropped?: () => void
-  /** Called with the places of the strokes a lasso went round once it lifts: none for a tap, to clear the selection. */
-  onSelect?: (indices: Set<number>) => void
-  /** Called with a move of the selection in whole page units, kept on the page, once the pointer lifts. */
-  onMove?: (dx: number, dy: number) => void
-  /** Called with a resize of the selection about its box's top left, kept from 0.2 to 5 and on the page. */
-  onResize?: (factor: number) => void
-  /** Called as a pen goes down on the page, whatever its tool. */
-  onPen?: () => void
-  /** What to draw over the frame, given its size and camera. */
-  overlay?: (view: FrameView) => ReactNode
-}) {
+}: PageCanvasProps) {
   const { t } = useLingui()
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -876,13 +901,7 @@ export function PageCanvas({
     endPinch,
     holdCurrentFingers,
     scheduleDraw,
-    onPen,
-    onStrokes,
-    onErase,
-    onEraseDropped,
-    onSelect,
-    onMove,
-    onResize,
+    callbacks: { onPen, onStrokes, onErase, onEraseDropped, onSelect, onMove, onResize },
   })
 
   const height = (width * shownHeight) / PAGE_WIDTH

@@ -87,6 +87,65 @@ function useCloseStaleStrip({
   }, [openKey, listed, shows])
 }
 
+/** The block `by` blocks from the open strip's on its page, or null past either end. */
+function adjacentBlock(roots: ReadonlyMap<string, HTMLElement>, open: OpenStrip | null, by: -1 | 1): TextPlace | null {
+  const root = open && roots.get(open.path)
+  const here = root && blockAt(root, open.start)
+  if (!here) return null
+  const blocks = textBlocks(root)
+  const beside = blocks[blocks.findIndex((block) => block.element === here.element) + by]
+  return beside ? { path: open.path, start: beside.start } : null
+}
+
+/**
+ * Resolves the open strip's current link and place: what its link says once the server finds it, falling back to where
+ * it was opened until then.
+ */
+function resolveOpenPlace(
+  opened: OpenStrip | null,
+  links: readonly NoteLinkView[],
+): { link: NoteLinkView | undefined; open: OpenStrip | null } {
+  const link = opened?.noteId ? links.find((one) => one.noteId === opened.noteId) : undefined
+  const place = link?.strip && link.place ? { path: link.place.pageHref, start: link.strip.start } : opened
+  const open = opened && place ? { ...opened, path: place.path, start: place.start } : null
+  return { link, open }
+}
+
+/**
+ * Keeps strip keys, post-close page drafts, and locally deleted note ids across open/close transitions so a closed
+ * strip holds its slot and latest ink until the book's notes reload.
+ */
+function useStripCache() {
+  /** Each note's strip's own name, kept once it closes, so the closed strip takes the place of the open one. */
+  const [keys] = useState(() => new Map<string, string>())
+  /** Each note's first page as its strip closed, and the revision it was saved as, shown until that one's ink arrives. */
+  const [drafts] = useState(() => new Map<string, { page: NotePage; revision: number }>())
+  /** The notes deleted here, whose strips go at once, before the book's notes load again. */
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set())
+
+  return {
+    keyOf: (noteId: string) => keys.get(noteId) ?? noteId,
+    rememberKey: (noteId: string, key: string) => {
+      keys.set(noteId, key)
+    },
+    draftOf: (noteId: string) => drafts.get(noteId)?.page ?? null,
+    rememberDraft: (noteId: string, page: NotePage, revision: number) => {
+      drafts.set(noteId, { page, revision })
+    },
+    /** Whether a revision's ink is to show: not one from before the draft, as when the notes couldn't load after it. */
+    takesInk: (noteId: string, revision: number) => {
+      const draft = drafts.get(noteId)
+      if (draft && revision < draft.revision) return false
+      drafts.delete(noteId)
+      return true
+    },
+    isDeleted: (noteId: string) => deletedIds.has(noteId),
+    markDeleted: (noteId: string) => {
+      setDeletedIds((ids) => new Set([...ids, noteId]))
+    },
+  }
+}
+
 /**
  * The one strip open to write in, and everything that opens, moves or closes it. Opening another, or closing it, first
  * saves what is left and loads the book's notes again; when saving fails it asks, as leaving the page does. It closes by
@@ -115,34 +174,28 @@ export function useOpenStrip({
     setOpenedState(next)
   }, [])
   const editor = useRef<NoteEditorHandle>(null)
-  /** Each note's strip's own name, kept once it closes, so the closed strip takes the place of the open one. */
-  const [keys] = useState(() => new Map<string, string>())
-  /** Each note's first page as its strip closed, and the revision it was saved as, shown until that one's ink arrives. */
-  const [drafts] = useState(() => new Map<string, { page: NotePage; revision: number }>())
-  /** The notes deleted here, whose strips go at once, before the book's notes load again. */
-  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set())
+  const cache = useStripCache()
   /** Where focus goes now the strip has closed: to its note's closed strip, or the page when it has none. */
   const [returnTo, setReturnTo] = useState<{ noteId: string | null } | null>(null)
   /** Whether a move or a removal was refused, until the next thing is asked. */
   const [refused, setRefused] = useState(false)
   const busy = useRef(false)
 
-  /** The place its link says once it has one, as the server found it, and where it was opened until then. */
-  const link = opened?.noteId ? links.find((one) => one.noteId === opened.noteId) : undefined
-  const place = link?.strip && link.place ? { path: link.place.pageHref, start: link.strip.start } : opened
-  const open = opened && place ? { ...opened, path: place.path, start: place.start } : null
+  const { link, open } = resolveOpenPlace(opened, links)
 
   /** Saves what is left and closes the strip, or answers false when the reader stays. */
   const close = async (next: OpenStrip | null, { reloads = false, returns = false } = {}): Promise<boolean> => {
     const handle = editor.current
+    let shouldReload = reloads
     if (openedRef.current && handle) {
       const { saved, changed, revision } = await handle.settle()
       if (!saved && !window.confirm(t`This note has changes that aren’t saved yet. Leave anyway?`)) return false
       const noteId = openedRef.current?.noteId ?? null
-      if (noteId && saved) drafts.set(noteId, { page: handle.page(), revision })
+      if (noteId && saved) cache.rememberDraft(noteId, handle.page(), revision)
       /** Changes that couldn't be saved are sent once more as the editor goes, which loads the notes after it. */
-      if (reloads || (changed && saved)) await reload()
-    } else if (reloads) await reload()
+      shouldReload = reloads || (changed && saved)
+    }
+    if (shouldReload) await reload()
     setReturnTo(returns ? { noteId: openedRef.current?.noteId ?? null } : null)
     setOpened(next)
     return true
@@ -175,19 +228,11 @@ export function useOpenStrip({
   const write = (noteId: string | null, { path, start }: TextPlace) => {
     const to = linkAt({ path, start })
     if (!to) return
-    const key = (noteId && keys.get(noteId)) ?? noteId ?? newSessionId()
+    const key = noteId !== null ? cache.keyOf(noteId) : newSessionId()
     once(() => close({ key, noteId, path, start, link: to, opening: to.from.opening }))
   }
 
-  /** The block `by` blocks from the open strip's on its page, or null past either end. */
-  const blockBeside = (by: -1 | 1): TextPlace | null => {
-    const root = open && roots.get(open.path)
-    const here = root && blockAt(root, open.start)
-    if (!here) return null
-    const blocks = textBlocks(root)
-    const beside = blocks[blocks.findIndex((block) => block.element === here.element) + by]
-    return beside ? { path: open.path, start: beside.start } : null
-  }
+  const blockBeside = (by: -1 | 1): TextPlace | null => adjacentBlock(roots, open, by)
 
   const move = (by: -1 | 1) =>
     once(async () => {
@@ -213,7 +258,7 @@ export function useOpenStrip({
    * another strip may be open by now, which has nothing to do with it.
    */
   const created = (key: string, noteId: string) => {
-    keys.set(noteId, key)
+    cache.rememberKey(noteId, key)
     const current = openedRef.current
     if (current?.key === key) setOpened({ ...current, noteId })
     void reload()
@@ -222,7 +267,7 @@ export function useOpenStrip({
   const deleted = () => {
     editor.current?.discard()
     const noteId = openedRef.current?.noteId
-    if (noteId) setDeletedIds((ids) => new Set([...ids, noteId]))
+    if (noteId) cache.markDeleted(noteId)
     setReturnTo({ noteId: null })
     setOpened(null)
     void reload()
@@ -253,16 +298,10 @@ export function useOpenStrip({
     returnTo,
     /** The closed strip has taken focus, or there is none to take it. */
     returned: () => setReturnTo(null),
-    keyOf: (noteId: string) => keys.get(noteId) ?? noteId,
-    draftOf: (noteId: string) => drafts.get(noteId)?.page ?? null,
-    /** Whether a revision's ink is to show: not one from before the draft, as when the notes couldn't load after it. */
-    takesInk: (noteId: string, revision: number) => {
-      const draft = drafts.get(noteId)
-      if (draft && revision < draft.revision) return false
-      drafts.delete(noteId)
-      return true
-    },
-    isDeleted: (noteId: string) => deletedIds.has(noteId),
+    keyOf: cache.keyOf,
+    draftOf: cache.draftOf,
+    takesInk: cache.takesInk,
+    isDeleted: cache.isDeleted,
     write,
     done: () => once(() => close(null, { returns: true })),
     blockBeside,

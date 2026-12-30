@@ -96,55 +96,58 @@ function FormatFieldset({ format, onChange }: { format: ExportFormat; onChange: 
   )
 }
 
-function ExportOptions({
-  format,
+/** Page selector for single-page export formats (PNG and SVG). */
+function PagePicker({
   pageCount,
   pageIndex,
   onPageIndex,
+}: {
+  pageCount: number
+  pageIndex: number
+  onPageIndex: (index: number) => void
+}) {
+  const { t } = useLingui()
+  const pageId = useId()
+  if (pageCount <= 1) return null
+  return (
+    <div className="mt-3">
+      <label htmlFor={pageId} className="block text-[14px] font-medium text-ink">
+        {t`Page`}
+      </label>
+      <select
+        id={pageId}
+        value={pageIndex}
+        onChange={(event) => onPageIndex(Number(event.target.value))}
+        className={SELECT}
+        data-testid="note-export-page"
+      >
+        {Array.from({ length: pageCount }, (_, index) => {
+          const number = index + 1
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a page's place is what the option names
+            <option key={index} value={index}>
+              {t`Page ${number}`}
+            </option>
+          )
+        })}
+      </select>
+    </div>
+  )
+}
+
+/** Searchable text checkbox for PDF exports, or a hint to read handwriting first when no page text exists yet. */
+function PdfTextOption({
   inked,
   withText,
   includeText,
   onIncludeText,
 }: {
-  format: ExportFormat
-  pageCount: number
-  pageIndex: number
-  onPageIndex: (index: number) => void
   inked: number
   withText: number
   includeText: boolean
   onIncludeText: (checked: boolean) => void
 }) {
-  const { t } = useLingui()
-  const pageId = useId()
   const textId = useId()
-  if (format !== 'pdf') {
-    if (pageCount <= 1) return null
-    return (
-      <div className="mt-3">
-        <label htmlFor={pageId} className="block text-[14px] font-medium text-ink">
-          {t`Page`}
-        </label>
-        <select
-          id={pageId}
-          value={pageIndex}
-          onChange={(event) => onPageIndex(Number(event.target.value))}
-          className={SELECT}
-          data-testid="note-export-page"
-        >
-          {Array.from({ length: pageCount }, (_, index) => {
-            const number = index + 1
-            return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a page's place is what the option names
-              <option key={index} value={index}>
-                {t`Page ${number}`}
-              </option>
-            )
-          })}
-        </select>
-      </div>
-    )
-  }
   if (withText > 0) {
     return (
       <div className="mt-3">
@@ -263,16 +266,11 @@ export function ExportNote({
       <Modal open={open} labelledBy={titleId} onClose={close}>
         <DialogTitle id={titleId}>{t`Export note`}</DialogTitle>
         <FormatFieldset format={format} onChange={setFormat} />
-        <ExportOptions
-          format={format}
-          pageCount={pages.length}
-          pageIndex={pageIndex}
-          onPageIndex={setPageIndex}
-          inked={inked}
-          withText={withText}
-          includeText={includeText}
-          onIncludeText={setIncludeText}
-        />
+        {format === 'pdf' ? (
+          <PdfTextOption inked={inked} withText={withText} includeText={includeText} onIncludeText={setIncludeText} />
+        ) : (
+          <PagePicker pageCount={pages.length} pageIndex={pageIndex} onPageIndex={setPageIndex} />
+        )}
         <p className="mt-4 text-[14px] leading-relaxed text-muted">
           <Trans>
             Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is

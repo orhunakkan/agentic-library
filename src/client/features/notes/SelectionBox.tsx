@@ -171,6 +171,37 @@ function SelectionToolbar({
   )
 }
 
+/** Runs the selection keyboard command matching `event`, returning whether the key was handled. */
+function applySelectionKey(
+  event: KeyboardEvent<HTMLDivElement>,
+  { onMove, onScale, onDelete, onClear }: Pick<SelectionActions, 'onMove' | 'onScale' | 'onDelete' | 'onClear'>,
+): boolean {
+  const arrow = ARROWS[event.key]
+  if (arrow) {
+    const step = event.shiftKey ? SHIFT_NUDGE : NUDGE
+    onMove(arrow[0] * step, arrow[1] * step)
+    return true
+  }
+  switch (event.key) {
+    case '+':
+    case '=':
+      onScale(KEY_SCALE)
+      return true
+    case '-':
+      onScale(1 / KEY_SCALE)
+      return true
+    case 'Delete':
+    case 'Backspace':
+      onDelete()
+      return true
+    case 'Escape':
+      onClear()
+      return true
+    default:
+      return false
+  }
+}
+
 /**
  * The selected strokes of a page, shown over its frame through its camera: a dashed box round their ink with a resize
  * handle at its bottom right, and above it (below it near the top of the frame, and always inside the frame) a bar to
@@ -202,7 +233,6 @@ export function SelectionBox({
   actions: SelectionActions
 }) {
   const { t } = useLingui()
-  const { onDelete, onClear, onMove, onScale } = actions
   const groupRef = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const barRef = useRef<HTMLDivElement>(null)
@@ -220,15 +250,7 @@ export function SelectionBox({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return
-    const arrow = ARROWS[event.key]
-    if (arrow) {
-      const step = event.shiftKey ? SHIFT_NUDGE : NUDGE
-      onMove(arrow[0] * step, arrow[1] * step)
-    } else if (event.key === '+' || event.key === '=') onScale(KEY_SCALE)
-    else if (event.key === '-') onScale(1 / KEY_SCALE)
-    else if (event.key === 'Delete' || event.key === 'Backspace') onDelete()
-    else if (event.key === 'Escape') onClear()
-    else return
+    if (!applySelectionKey(event, actions)) return
     event.preventDefault()
     event.stopPropagation()
   }

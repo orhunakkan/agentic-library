@@ -488,6 +488,38 @@ function useNoteAutosave({
   }
 }
 
+/** The selected strokes and their places on their page, in page order: the ones still there. */
+function resolveSelected(pages: readonly EditorPage[], current: Selection): { places: number[]; strokes: Stroke[] } {
+  const strokes = strokesOn(pages, current.pageId)
+  const places = [...placesOf(strokes, current.strokes)].sort((a, b) => a - b)
+  return { places, strokes: places.map((index) => strokes[index] as Stroke) }
+}
+
+/** Moves `strokes` by `(dx, dy)` page units, clamped to the page's edges. */
+function moveSelectionStrokes(strokes: Stroke[], dx: number, dy: number): Stroke[] {
+  const [x, y] = clampMove(selectionBox(strokes), dx, dy)
+  return x === 0 && y === 0 ? strokes : moveStrokes(strokes, x, y)
+}
+
+/**
+ * Scales `strokes` by `factor` about a point of their box (`origin` choosing top-left for the handle or centre for
+ * `+` and `-`), kept from 0.2 to 5 and on the page.
+ */
+function scaleSelectionStrokes(strokes: Stroke[], factor: number, origin: 'topLeft' | 'centre'): Stroke[] {
+  const box = selectionBox(strokes)
+  const about: [number, number] =
+    origin === 'topLeft' ? [box.minX, box.minY] : [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
+  const kept = clampScale(box, about, factor)
+  return kept === 1 ? strokes : scaleStrokes(strokes, about, kept)
+}
+
+/** Whether a page holding `existing` strokes has room for all of `copies`. */
+function hasRoomForStrokes(existing: readonly Stroke[], copies: readonly Stroke[]): boolean {
+  const room = pageRoom(existing)
+  const points = copies.reduce((sum, stroke) => sum + pointCount(stroke), 0)
+  return copies.length <= room.strokes && points <= room.points
+}
+
 /**
  * Manages lasso selection, move/scale/recolour/delete/duplicate actions, the tab-local ink clipboard, page-room
  * warnings, and screen-reader copy announcements.
@@ -544,17 +576,10 @@ function useInkSelection({
     setSelection({ pageId, strokes: new Set(strokes), made: selectionsMade.current })
   }
 
-  /** The selected strokes and their places on their page, in page order: the ones still there. */
-  const selected = (current: Selection) => {
-    const strokes = strokesOn(historyRef.current.pages, current.pageId)
-    const places = [...placesOf(strokes, current.strokes)].sort((a, b) => a - b)
-    return { places, strokes: places.map((index) => strokes[index] as Stroke) }
-  }
-
   /** Changes the selected strokes in place, as one change, and keeps the new strokes selected. */
   const reshape = (transform: (strokes: Stroke[]) => Stroke[]) => {
     if (!selection) return
-    const { places, strokes } = selected(selection)
+    const { places, strokes } = resolveSelected(historyRef.current.pages, selection)
     if (places.length === 0) return
     const next = transform(strokes)
     change((current) => replaceStrokes(current, selection.pageId, places, next))
@@ -562,28 +587,18 @@ function useInkSelection({
   }
 
   /** Moves the selection by `dx` and `dy` page units, as far as the page's edges. */
-  const moveSelection = (dx: number, dy: number) =>
-    reshape((strokes) => {
-      const [x, y] = clampMove(selectionBox(strokes), dx, dy)
-      return x === 0 && y === 0 ? strokes : moveStrokes(strokes, x, y)
-    })
+  const moveSelection = (dx: number, dy: number) => reshape((strokes) => moveSelectionStrokes(strokes, dx, dy))
 
   /**
    * Scales the selection by `factor` about a point of its box, `origin` choosing which, kept from 0.2 to 5 and on the
    * page: its top left for the handle, which the pointer drags from there, or its centre for `+` and `-`.
    */
   const scaleSelection = (factor: number, origin: 'topLeft' | 'centre') =>
-    reshape((strokes) => {
-      const box = selectionBox(strokes)
-      const about: [number, number] =
-        origin === 'topLeft' ? [box.minX, box.minY] : [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
-      const kept = clampScale(box, about, factor)
-      return kept === 1 ? strokes : scaleStrokes(strokes, about, kept)
-    })
+    reshape((strokes) => scaleSelectionStrokes(strokes, factor, origin))
 
   const deleteSelection = () => {
     if (!selection) return
-    const { places } = selected(selection)
+    const { places } = resolveSelected(historyRef.current.pages, selection)
     change((current) => eraseStrokes(current, selection.pageId, new Set(places)))
     dropSelection()
   }
@@ -594,9 +609,7 @@ function useInkSelection({
    */
   const addCopies = (pageId: string, copies: Stroke[]) => {
     if (copies.length === 0) return
-    const room = pageRoom(strokesOn(historyRef.current.pages, pageId))
-    const points = copies.reduce((sum, stroke) => sum + pointCount(stroke), 0)
-    if (copies.length > room.strokes || points > room.points) {
+    if (!hasRoomForStrokes(strokesOn(historyRef.current.pages, pageId), copies)) {
       setNoRoom(pageId)
       return
     }
@@ -606,7 +619,7 @@ function useInkSelection({
 
   const duplicateSelection = () => {
     if (!selection) return
-    const { strokes } = selected(selection)
+    const { strokes } = resolveSelected(historyRef.current.pages, selection)
     addCopies(
       selection.pageId,
       moveStrokes(strokes, ...clampMove(selectionBox(strokes), DUPLICATE_OFFSET, DUPLICATE_OFFSET)),
@@ -615,7 +628,7 @@ function useInkSelection({
 
   const copySelection = () => {
     if (!selection) return
-    const { strokes } = selected(selection)
+    const { strokes } = resolveSelected(historyRef.current.pages, selection)
     copyInk(strokes)
     const count = strokes.length
     setCopied(t`${plural(count, { one: '# stroke copied', other: '# strokes copied' })}`)
@@ -653,8 +666,8 @@ function useInkSelection({
     noRoom,
     copied,
     clipboard,
+    change,
     clearSelection: () => setSelection(null),
-    clearNoRoom: () => setNoRoom(null),
     noteActivePage: (pageId: string) => {
       lastPage.current = pageId
     },
@@ -854,6 +867,29 @@ function useNoteLeaveGuard({
   })
 }
 
+/** Runs a matching editor-wide keyboard shortcut and returns whether one was handled. */
+function runEditorShortcut(
+  event: KeyboardEvent<HTMLElement>,
+  tool: ToolState['tool'],
+  ink: ReturnType<typeof useInkSelection>,
+): boolean {
+  const command = (event.ctrlKey || event.metaKey) && !event.shiftKey ? event.key.toLowerCase() : null
+  if (command === 'c' && ink.selection) {
+    ink.copySelection()
+    return true
+  }
+  if (command === 'v' && tool === 'select' && ink.clipboard.length > 0) {
+    const pageId = ink.pastePage()
+    if (pageId) ink.paste(pageId)
+    return true
+  }
+  if (event.key === 'Escape' && ink.selection) {
+    ink.dropSelection()
+    return true
+  }
+  return false
+}
+
 /**
  * Keys that work from anywhere in the editor but a text field: Escape clears the selection, Ctrl or ⌘ + C copies it,
  * and, with the Select tool in hand, Ctrl or ⌘ + V pastes the copied ink.
@@ -864,14 +900,7 @@ function handleEditorKey(
 ): void {
   if (event.defaultPrevented || event.altKey) return
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return
-  const command = (event.ctrlKey || event.metaKey) && !event.shiftKey ? event.key.toLowerCase() : null
-  if (command === 'c' && ink.selection) ink.copySelection()
-  else if (command === 'v' && tool === 'select' && ink.clipboard.length > 0) {
-    const pageId = ink.pastePage()
-    if (pageId) ink.paste(pageId)
-  } else if (event.key === 'Escape' && ink.selection) ink.dropSelection()
-  else return
-  event.preventDefault()
+  if (runEditorShortcut(event, tool, ink)) event.preventDefault()
 }
 
 /** Top chrome of the note page and side panel: back link, title, save/copy status, AI, Export, and Delete. */
@@ -1094,6 +1123,123 @@ function NotePageList({
 }
 
 /**
+ * Owns the page-level history mutations (drawing strokes, adding/templating/moving/deleting pages, undo/redo) and
+ * scrolls or focuses the affected page once rendered.
+ */
+function usePageActions({
+  historyRef,
+  ink,
+  atPageLimit,
+  inText,
+}: {
+  historyRef: RefObject<History>
+  ink: ReturnType<typeof useInkSelection>
+  atPageLimit: boolean
+  inText: boolean
+}) {
+  const [shown, setShown] = useState<Shown | null>(null)
+  useEffect(() => {
+    if (shown) showPage(shown)
+  }, [shown])
+
+  const onStrokes = (pageId: string, ended: Stroke[]) => {
+    ink.noteActivePage(pageId)
+    ink.change((current) => addStrokes(current, pageId, ended))
+  }
+
+  const onAddPage = () => {
+    if (atPageLimit) return
+    const pageId = newSessionId()
+    ink.change((current) => addPage(current, pageId))
+    setShown({ pageId, always: true })
+  }
+
+  const onTemplate = (pageId: string, template: PageTemplate) =>
+    ink.change((current) => setTemplate(current, pageId, template))
+
+  const onMovePage = (pageId: string, by: -1 | 1) => {
+    ink.change((current) => movePage(current, pageId, by))
+    setShown({ pageId, always: false, focus: by < 0 ? 'up' : 'down' })
+  }
+
+  /** Deletes a page, and moves focus to the page that takes its place, or the one before when it was the last. */
+  const onDeletePage = (pageId: string) => {
+    const { pages } = historyRef.current
+    const index = pages.findIndex((page) => page.id === pageId)
+    const next = pages[index + 1] ?? pages[index - 1]
+    if (ink.selection?.pageId === pageId) ink.clearSelection()
+    ink.change((current) => removePage(current, pageId))
+    if (next) setShown({ pageId: next.id, always: false, focus: 'page' })
+  }
+
+  /** Undoes or redoes, and scrolls the page it changed into view when it is off screen. */
+  const step = (move: (current: History) => History, pageId: string | null) => {
+    ink.clearSelection()
+    ink.change(move)
+    if (pageId !== null && !inText) setShown({ pageId, always: false })
+  }
+
+  const focusPage = (pageId: string) => setShown({ pageId, always: true, focus: 'page' })
+
+  return { onStrokes, onAddPage, onTemplate, onMovePage, onDeletePage, step, focusPage }
+}
+
+interface PageCanvasContext {
+  hidden: ReadonlySet<Stroke>
+  ink: ReturnType<typeof useInkSelection>
+  pageColor: ReturnType<typeof resolvePageColor>
+  tools: ToolState
+  onStrokes: (pageId: string, ended: Stroke[]) => void
+  onErase: (pageId: string, path: number[] | null) => void
+  onEraseDropped: () => void
+}
+
+/** Builds a page's canvas props: its visible ink, active selection (reusing `NO_INK` when unselected), and callbacks. */
+function buildPageCanvasProps(
+  page: EditorPage,
+  { hidden, ink, pageColor, tools, onStrokes, onErase, onEraseDropped }: PageCanvasContext,
+): ComponentProps<typeof PageSlot>['canvas'] {
+  const visibleStrokes = hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke))
+  const activeSelection = ink.selection
+  const chosen =
+    activeSelection?.pageId === page.id
+      ? visibleStrokes.filter((stroke) => activeSelection.strokes.has(stroke))
+      : NO_INK
+  return {
+    strokes: visibleStrokes,
+    template: page.template,
+    pageColor,
+    mode: modeOf(tools),
+    room: pageRoom(page.strokes),
+    selected: chosen,
+    onStrokes: (ended) => onStrokes(page.id, ended),
+    onErase: (path) => onErase(page.id, path),
+    onEraseDropped,
+    onSelect: (indices) =>
+      ink.select(
+        page.id,
+        [...indices].map((i) => visibleStrokes[i] as Stroke),
+      ),
+    onMove: ink.moveSelection,
+    onResize: (factor) => ink.scaleSelection(factor, 'topLeft'),
+    overlay:
+      chosen.length > 0 && activeSelection
+        ? (view) => (
+            <SelectionBox
+              key={page.id}
+              strokes={chosen}
+              view={view}
+              pageColor={pageColor}
+              focusKey={activeSelection.made}
+              focused={ink.focusedSelection}
+              actions={ink.selectionActions}
+            />
+          )
+        : undefined,
+  }
+}
+
+/**
  * The note editor: up to 50 A4 pages, one under the other, each ruled with the template its menu chooses and drawn on
  * with a pen or a mouse. Each page zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its
  * zoom buttons, while the toolbar and the column stay put; zoom is a view, never saved. With the Select tool, a lasso
@@ -1159,11 +1305,6 @@ export function NoteEditor({
   const [link, setLink] = useState(note?.link ?? null)
   const navigate = useNavigate()
 
-  const [shown, setShown] = useState<Shown | null>(null)
-  useEffect(() => {
-    if (shown) showPage(shown)
-  }, [shown])
-
   /**
    * The latest history, kept here as each change is made rather than at the next render, so a save that starts before
    * React renders (as when the page is hidden at once) sends the change.
@@ -1194,16 +1335,20 @@ export function NoteEditor({
   }
 
   const ink = useInkSelection({ historyRef, commitHistory, status: autosave.status })
-  const change = (next: (current: History) => History) => {
-    ink.clearNoRoom()
-    commitHistory(next)
-  }
 
   const { hidden, onErase, onEraseDropped } = useEraseDrag({
     historyRef,
     onActivePage: ink.noteActivePage,
     onCommitErase: (pageId, touched) =>
-      change((current) => eraseStrokes(current, pageId, placesOf(strokesOn(current.pages, pageId), touched))),
+      ink.change((current) => eraseStrokes(current, pageId, placesOf(strokesOn(current.pages, pageId), touched))),
+  })
+
+  const atPageLimit = history.pages.length >= MAX_PAGES_PER_NOTE
+  const { onStrokes, onAddPage, onTemplate, onMovePage, onDeletePage, step, focusPage } = usePageActions({
+    historyRef,
+    ink,
+    atPageLimit,
+    inText,
   })
 
   const pageTexts = usePageTexts({
@@ -1232,11 +1377,6 @@ export function NoteEditor({
     },
   }))
 
-  const onStrokes = (pageId: string, ended: Stroke[]) => {
-    ink.noteActivePage(pageId)
-    change((current) => addStrokes(current, pageId, ended))
-  }
-
   /** Choosing another tool clears the selection. */
   const chooseTools = (next: ToolState) => {
     if (next.tool !== tools.tool) ink.clearSelection()
@@ -1244,35 +1384,6 @@ export function NoteEditor({
   }
 
   const onEditorKey = (event: KeyboardEvent<HTMLElement>) => handleEditorKey(event, { tool: tools.tool, ink })
-
-  const atPageLimit = history.pages.length >= MAX_PAGES_PER_NOTE
-  const onAddPage = () => {
-    if (atPageLimit) return
-    const pageId = newSessionId()
-    change((current) => addPage(current, pageId))
-    setShown({ pageId, always: true })
-  }
-  const onTemplate = (pageId: string, template: PageTemplate) =>
-    change((current) => setTemplate(current, pageId, template))
-  const onMovePage = (pageId: string, by: -1 | 1) => {
-    change((current) => movePage(current, pageId, by))
-    setShown({ pageId, always: false, focus: by < 0 ? 'up' : 'down' })
-  }
-  /** Deletes a page, and moves focus to the page that takes its place, or the one before when it was the last. */
-  const onDeletePage = (pageId: string) => {
-    const { pages } = historyRef.current
-    const index = pages.findIndex((page) => page.id === pageId)
-    const next = pages[index + 1] ?? pages[index - 1]
-    if (ink.selection?.pageId === pageId) ink.clearSelection()
-    change((current) => removePage(current, pageId))
-    if (next) setShown({ pageId: next.id, always: false, focus: 'page' })
-  }
-  /** Undoes or redoes, and scrolls the page it changed into view when it is off screen. */
-  const step = (move: (current: History) => History, pageId: string | null) => {
-    ink.clearSelection()
-    change(move)
-    if (pageId !== null && !inText) setShown({ pageId, always: false })
-  }
 
   const reload = () => {
     const { id } = autosave.savedRef.current
@@ -1342,46 +1453,8 @@ export function NoteEditor({
   )
 
   /** A page's canvas: its ink, what is selected of it, and what drawing on it does. */
-  const canvasOf = (page: EditorPage): ComponentProps<typeof PageSlot>['canvas'] => {
-    const visibleStrokes = hidden.size === 0 ? page.strokes : page.strokes.filter((stroke) => !hidden.has(stroke))
-    const activeSelection = ink.selection
-    const chosen =
-      activeSelection?.pageId === page.id
-        ? visibleStrokes.filter((stroke) => activeSelection.strokes.has(stroke))
-        : NO_INK
-    return {
-      strokes: visibleStrokes,
-      template: page.template,
-      pageColor,
-      mode: modeOf(tools),
-      room: pageRoom(page.strokes),
-      selected: chosen,
-      onStrokes: (ended) => onStrokes(page.id, ended),
-      onErase: (path) => onErase(page.id, path),
-      onEraseDropped,
-      onSelect: (indices) =>
-        ink.select(
-          page.id,
-          [...indices].map((i) => visibleStrokes[i] as Stroke),
-        ),
-      onMove: ink.moveSelection,
-      onResize: (factor) => ink.scaleSelection(factor, 'topLeft'),
-      overlay:
-        chosen.length > 0 && activeSelection
-          ? (view) => (
-              <SelectionBox
-                key={page.id}
-                strokes={chosen}
-                view={view}
-                pageColor={pageColor}
-                focusKey={activeSelection.made}
-                focused={ink.focusedSelection}
-                actions={ink.selectionActions}
-              />
-            )
-          : undefined,
-    }
-  }
+  const canvasOf = (page: EditorPage) =>
+    buildPageCanvasProps(page, { hidden, ink, pageColor, tools, onStrokes, onErase, onEraseDropped })
 
   if (strip) {
     const [first] = history.pages
@@ -1425,7 +1498,7 @@ export function NoteEditor({
         pageColor={pageColor}
         whenSaved={autosave.whenSaved}
         onRename={rename}
-        onShowPage={(pageId) => setShown({ pageId, always: true, focus: 'page' })}
+        onShowPage={focusPage}
         onDeleted={deleted}
       />
       {link ? (

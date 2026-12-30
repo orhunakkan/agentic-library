@@ -55,6 +55,48 @@ function initialKnownTexts(note: EditorNote | null): ReadonlyMap<string, KnownTe
   )
 }
 
+interface TextChangeContext {
+  pageId: string
+  match: readonly Stroke[] | null
+  signal: AbortSignal
+  whenSaved: () => Promise<boolean>
+  strokesOf: (pageId: string) => readonly Stroke[]
+  latestRevision: () => number
+  onSent: () => void
+  onKnownText: (entry: KnownText | null) => void
+  request: (revision: number) => Promise<NoteAiResult<PageText | null>>
+}
+
+/**
+ * Sends one change of a page's own text, once the note is saved, and keeps the text it leaves: that text, or why it
+ * didn't go through, or null when it was cancelled first. A conflict with a save of this editor's own, for ink drawn
+ * on another page meanwhile, is sent again on the newer revision. Ink drawn on this one stops a correction, whose
+ * reader said it matched the strokes in `match` and never the new ones; null when the change says nothing of the ink.
+ */
+async function sendTextChange(
+  context: TextChangeContext,
+): Promise<{ text: PageText | null } | { stop: NoteAiStop } | null> {
+  const { pageId, match, signal, whenSaved, strokesOf, latestRevision, onSent, onKnownText, request } = context
+  const saved = await untilStopped(whenSaved(), signal)
+  if (saved === 'stopped') return null
+  if (!saved.value) return { stop: { ok: false, problem: 'unsaved' } }
+  const strokes = strokesOf(pageId)
+  if (match && strokes !== match) return { stop: { ok: false, problem: 'redrawn' } }
+  const revision = latestRevision()
+  onSent()
+  const result = await request(revision)
+  if (result.ok) {
+    onKnownText(result.value && { text: result.value, strokes })
+    return { text: result.value }
+  }
+  if (result.problem === 'conflict') {
+    const savedSince = await whenSaved()
+    if (savedSince && latestRevision() !== revision) return sendTextChange(context)
+  }
+  if (result.problem === 'changed') onKnownText(result.text && { text: result.text, strokes })
+  return { stop: result }
+}
+
 /**
  * The text the editor knows for each page: what the note opened with, then each page read or corrected since, and what
  * the reader is typing. What they type is kept here, not in the box, so hiding a page's text or undoing the page's
@@ -95,12 +137,19 @@ export function usePageTexts({
    * typed no read can bring back, so it waits in the box, to be saved again.
    */
   const forgetGone = useEffectEvent(() => {
-    const isHere = (pageId: string) => pages.some((page) => page.id === pageId)
-    const gone = [...texts.values()].filter(({ text }) => !isHere(text.pageId))
+    const currentIds = new Set(pages.map((page) => page.id))
+    const gone = [...texts.values()].filter(({ text }) => !currentIds.has(text.pageId))
     if (gone.length === 0) return
-    setTexts(new Map([...texts].filter(([pageId]) => isHere(pageId))))
-    for (const { text } of gone)
-      if (text.own && !drafts.has(text.pageId)) setDraft(text.pageId, { from: null, typed: text.own.text })
+    setTexts(new Map([...texts].filter(([pageId]) => currentIds.has(pageId))))
+    const rescued = gone.filter(({ text }) => text.own && !drafts.has(text.pageId))
+    if (rescued.length === 0) return
+    setDrafts((known) => {
+      const next = new Map(known)
+      for (const { text } of rescued) {
+        if (text.own && !next.has(text.pageId)) next.set(text.pageId, { from: null, typed: text.own.text })
+      }
+      return next
+    })
   })
   // biome-ignore lint/correctness/useExhaustiveDependencies: run when a page leaves the note
   useEffect(() => forgetGone(), [pages])
@@ -139,39 +188,6 @@ export function usePageTexts({
     }
   }
 
-  /**
-   * Sends one change of a page's own text, once the note is saved, and keeps the text it leaves: that text, or why it
-   * didn't go through, or null when it was cancelled first. A conflict with a save of this editor's own, for ink drawn
-   * on another page meanwhile, is sent again on the newer revision. Ink drawn on this one stops a correction, whose
-   * reader said it matched the strokes in `match` and never the new ones; null when the change says nothing of the ink.
-   */
-  const send = async (
-    pageId: string,
-    match: readonly Stroke[] | null,
-    signal: AbortSignal,
-    request: (revision: number) => Promise<NoteAiResult<PageText | null>>,
-  ): Promise<{ text: PageText | null } | { stop: NoteAiStop } | null> => {
-    const saved = await untilStopped(whenSaved(), signal)
-    if (saved === 'stopped') return null
-    if (!saved.value) return { stop: { ok: false, problem: 'unsaved' } }
-    const strokes = strokesOf(pageId)
-    if (match && strokes !== match) return { stop: { ok: false, problem: 'redrawn' } }
-    const revision = latestRevision()
-    setSaving((known) => withEntry(known, pageId, 'sent'))
-    const result = await request(revision)
-    if (result.ok) {
-      setTexts((known) => withEntry(known, pageId, result.value && { text: result.value, strokes }))
-      return { text: result.value }
-    }
-    if (result.problem === 'conflict') {
-      const savedSince = await whenSaved()
-      if (savedSince && latestRevision() !== revision) return send(pageId, match, signal, request)
-    }
-    if (result.problem === 'changed')
-      setTexts((known) => withEntry(known, pageId, result.text && { text: result.text, strokes }))
-    return { stop: result }
-  }
-
   /** Sends a change of a page's own text unless one is under way, and says what came of it. */
   const change = async (
     pageId: string,
@@ -183,7 +199,17 @@ export function usePageTexts({
     saves.current.set(pageId, aborts)
     setSaving((known) => withEntry(known, pageId, 'waiting'))
     clearOutcome(pageId)
-    const end = await send(pageId, match, aborts.signal, (revision) => request(noteId, revision, aborts.signal))
+    const end = await sendTextChange({
+      pageId,
+      match,
+      signal: aborts.signal,
+      whenSaved,
+      strokesOf,
+      latestRevision,
+      onSent: () => setSaving((known) => withEntry(known, pageId, 'sent')),
+      onKnownText: (entry) => setTexts((known) => withEntry(known, pageId, entry)),
+      request: (revision) => request(noteId, revision, aborts.signal),
+    })
     if (saves.current.get(pageId) === aborts) {
       saves.current.delete(pageId)
       setSaving((known) => withEntry(known, pageId, null))
@@ -482,18 +508,41 @@ function NewerTextBanner({ text }: { text: PageText | null }) {
   )
 }
 
+/** Derived view state for one page's text panel. */
+interface PageTextView {
+  text: PageText | null
+  draft: TextDraft | undefined
+  stopped: TextStop | undefined
+  said: MessageDescriptor | undefined
+  stale: boolean
+  reading: boolean
+  saving: boolean
+  canCancel: boolean
+  /** The reader's own text while another is in use: a read replaced it, and they haven't chosen yet. */
+  own: NonNullable<PageText['own']> | null
+  newer: boolean
+}
+
+/** Derives all display state for one page from the note's page-text hook state. */
+function derivePageTextView(page: EditorPage, texts: ReturnType<typeof usePageTexts>): PageTextView {
+  const known = texts.texts.get(page.id)
+  const text = known?.text ?? null
+  const draft = texts.drafts.get(page.id)
+  const stopped = texts.stops.get(page.id)
+  const said = texts.said.get(page.id)
+  const stale = known !== undefined && !isCurrentText(known, page.strokes)
+  const reading = texts.rereading === page.id
+  const phase = texts.saving.get(page.id)
+  const saving = phase !== undefined
+  const own = text && !isOwn(text) ? text.own : null
+  const newer = draft !== undefined && (text?.text ?? null) !== draft.from
+  return { text, draft, stopped, said, stale, reading, saving, canCancel: phase !== 'sent', own, newer }
+}
+
 function PageTextSection({
   number,
   pageId,
-  text,
-  draft,
-  stopped,
-  stale,
-  reading,
-  saving,
-  canCancel,
-  own,
-  newer,
+  view,
   autoFocus,
   provider,
   editButton,
@@ -503,15 +552,7 @@ function PageTextSection({
 }: {
   number: number
   pageId: string
-  text: PageText | null
-  draft: TextDraft | undefined
-  stopped: TextStop | undefined
-  stale: boolean
-  reading: boolean
-  saving: boolean
-  canCancel: boolean
-  own: NonNullable<PageText['own']> | null
-  newer: boolean
+  view: PageTextView
   autoFocus: boolean
   provider: AiProvider
   editButton: Ref<HTMLButtonElement>
@@ -520,6 +561,7 @@ function PageTextSection({
   onEdit: () => void
 }) {
   const { t } = useLingui()
+  const { text, draft, stopped, stale, reading, saving, canCancel, own, newer } = view
   return (
     <section
       aria-label={t`Text of page ${number}`}
@@ -600,24 +642,13 @@ export function PageTextPanel({
   onReload: () => void
 }) {
   const { t } = useLingui()
-  const known = texts.texts.get(page.id)
-  const text = known?.text ?? null
-  const draft = texts.drafts.get(page.id)
-  const stopped = texts.stops.get(page.id)
-  const said = texts.said.get(page.id)
-  const stale = known !== undefined && !isCurrentText(known, page.strokes)
-  const reading = texts.rereading === page.id
-  const phase = texts.saving.get(page.id)
-  const saving = phase !== undefined
-  /** The reader's own text while another is in use: a read replaced it, and they haven't chosen yet. */
-  const own = text && !isOwn(text) ? text.own : null
-  const newer = draft !== undefined && (text?.text ?? null) !== draft.from
+  const view = derivePageTextView(page, texts)
 
   const root = useRef<HTMLDivElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
   /** Whether the box was opened here, by a press: shown again after its text was hidden, it leaves focus alone. */
   const opened = useRef(false)
-  const choosing = draft !== undefined || own !== null
+  const choosing = view.draft !== undefined || view.own !== null
   const wasChoosing = useRef(choosing)
   /**
    * The box's buttons, or those that choose a text, go once pressed: a keyboard goes on from Edit, or from the page
@@ -638,19 +669,11 @@ export function PageTextPanel({
 
   return (
     <div ref={root} className="mx-auto mt-3 max-w-[900px]">
-      {text || draft ? (
+      {view.text || view.draft ? (
         <PageTextSection
           number={number}
           pageId={page.id}
-          text={text}
-          draft={draft}
-          stopped={stopped}
-          stale={stale}
-          reading={reading}
-          saving={saving}
-          canCancel={phase !== 'sent'}
-          own={own}
-          newer={newer}
+          view={view}
           autoFocus={opened.current}
           provider={provider}
           editButton={editButton}
@@ -665,13 +688,13 @@ export function PageTextPanel({
             label={t`Type its text`}
             name={t`Type its text: page ${number}`}
             testId="note-page-text-type"
-            disabled={saving}
+            disabled={view.saving}
             onClick={openEditor}
           />
         )
       )}
       <p role="status" className="mt-1.5 text-[13.5px] text-muted empty:mt-0" data-testid="note-page-text-status">
-        {said && t(said)}
+        {view.said && t(view.said)}
       </p>
     </div>
   )

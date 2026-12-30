@@ -254,18 +254,22 @@ export function NotesPanel({
     )
   }
   return (
-    <NotesPanelList
-      notes={notes}
-      newNote={newNote}
-      heading={heading}
-      onClose={onClose}
-      onNavigate={onNavigate}
-      highlightColor={highlightColor}
-      inText={inText}
-      onOpenHere={openHere}
-      onAttach={onView ? (link) => onView({ kind: 'attach', link }) : undefined}
-      attachButtonRef={attachButton}
-    />
+    <PanelListShell heading={heading} onClose={onClose}>
+      {notes.state === 'ready' ? (
+        <ReadyNotesList
+          notes={notes}
+          newNote={newNote}
+          onNavigate={onNavigate}
+          highlightColor={highlightColor}
+          inText={inText}
+          onOpenHere={openHere}
+          onAttach={onView ? (link) => onView({ kind: 'attach', link }) : undefined}
+          attachButtonRef={attachButton}
+        />
+      ) : (
+        <NotesPanelStatus state={notes.state} onRetry={notes.reload} />
+      )}
+    </PanelListShell>
   )
 }
 
@@ -293,6 +297,59 @@ function NotesPanelStatus({ state, onRetry }: { state: 'loading' | 'failed'; onR
         {t`Try again`}
       </button>
     </div>
+  )
+}
+
+/** Page-level actions below “On this page”: start a new note, write in the text, or attach an existing one. */
+function HereSectionActions({
+  newNote,
+  newLink,
+  onNavigate,
+  inText,
+  onOpenHere,
+  onAttach,
+  attachButtonRef,
+}: {
+  newNote: NewNoteSearch
+  newLink: NoteLinkRequest | null
+  onNavigate?: () => void
+  inText?: NotesInText
+  onOpenHere: (next: NoteToOpen) => (event: MouseEvent) => void
+  onAttach?: (link: NoteLinkRequest) => void
+  attachButtonRef: Ref<HTMLButtonElement>
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <Link
+        to="/account/notes/new"
+        search={newNote}
+        onClick={newLink ? onOpenHere({ kind: 'new', link: newLink }) : onNavigate}
+        className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
+        data-testid="reader-new-note"
+      >
+        <Plus className="size-4" aria-hidden />
+        {t`New note on this page`}
+      </Link>
+      {inText && (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={inText.onWrite}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
+            data-testid="notes-panel-write"
+          >
+            <PenLine className="size-4" aria-hidden />
+            {t`Write in the text`}
+          </button>
+        </div>
+      )}
+      {onAttach && newLink && (
+        <div className="mt-2">
+          <AttachButton ref={attachButtonRef} onClick={() => onAttach(newLink)} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -370,34 +427,15 @@ function ReadyNotesList({
           <Trans>No notes on this page yet.</Trans>
         </p>
       )}
-      <Link
-        to="/account/notes/new"
-        search={newNote}
-        onClick={newLink ? onOpenHere({ kind: 'new', link: newLink }) : onNavigate}
-        className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
-        data-testid="reader-new-note"
-      >
-        <Plus className="size-4" aria-hidden />
-        {t`New note on this page`}
-      </Link>
-      {inText && (
-        <div className="mt-2">
-          <button
-            type="button"
-            onClick={inText.onWrite}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
-            data-testid="notes-panel-write"
-          >
-            <PenLine className="size-4" aria-hidden />
-            {t`Write in the text`}
-          </button>
-        </div>
-      )}
-      {onAttach && newLink && (
-        <div className="mt-2">
-          <AttachButton ref={attachButtonRef} onClick={() => onAttach(newLink)} />
-        </div>
-      )}
+      <HereSectionActions
+        newNote={newNote}
+        newLink={newLink}
+        onNavigate={onNavigate}
+        inText={inText}
+        onOpenHere={onOpenHere}
+        onAttach={onAttach}
+        attachButtonRef={attachButtonRef}
+      />
       {elsewhere.length > 0 && (
         <Section title={t`Elsewhere in this book`}>
           {elsewhere.map((link) => (
@@ -439,29 +477,15 @@ function ReadyNotesList({
   )
 }
 
-/** The panel's list view: notes on this page, elsewhere in the book, and those whose page is gone. */
-function NotesPanelList({
-  notes,
-  newNote,
+/** The panel's list frame: header bar with Close and scrollable body. */
+function PanelListShell({
   heading,
   onClose,
-  onNavigate,
-  highlightColor,
-  inText,
-  onOpenHere,
-  onAttach,
-  attachButtonRef,
+  children,
 }: {
-  notes: PanelNotes
-  newNote: NewNoteSearch
   heading: ReactNode
   onClose: () => void
-  onNavigate?: () => void
-  highlightColor?: (highlightId: string) => HighlightColor | undefined
-  inText?: NotesInText
-  onOpenHere: (next: NoteToOpen) => (event: MouseEvent) => void
-  onAttach?: (link: NoteLinkRequest) => void
-  attachButtonRef: Ref<HTMLButtonElement>
+  children: ReactNode
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel">
@@ -469,22 +493,7 @@ function NotesPanelList({
         <div className="min-w-0 flex-1">{heading}</div>
         <ClosePanelButton onClose={onClose} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
-        {notes.state === 'ready' ? (
-          <ReadyNotesList
-            notes={notes}
-            newNote={newNote}
-            onNavigate={onNavigate}
-            highlightColor={highlightColor}
-            inText={inText}
-            onOpenHere={onOpenHere}
-            onAttach={onAttach}
-            attachButtonRef={attachButtonRef}
-          />
-        ) : (
-          <NotesPanelStatus state={notes.state} onRetry={notes.reload} />
-        )}
-      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">{children}</div>
     </div>
   )
 }
