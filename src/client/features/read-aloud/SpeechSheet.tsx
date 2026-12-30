@@ -144,30 +144,30 @@ function SpeechTransport({
 
 export function SpeechSheet() {
   const { t, i18n } = useLingui()
-  const { readAloud: ra, setExpanded } = usePlayer()
+  const { readAloud, setExpanded } = usePlayer()
   const router = useRouter()
   const [dragging, setDragging] = useState<number | null>(null)
-  const { book, chapter, page } = ra
+  const { book, chapter, page } = readAloud
   if (!book || !chapter) return null
-  const percent = dragging ?? Math.round(ra.fraction * 100)
+  const percent = dragging ?? Math.round(readAloud.fraction * 100)
   const goToPage = () => {
     setExpanded(false)
-    ra.setFollowing(true)
+    readAloud.setFollowing(true)
     if (page) void router.navigate({ href: page.href })
   }
-  const message = ra.problem ? t(problemMessage(ra.problem, i18n.locale)) : null
+  const message = readAloud.problem ? t(problemMessage(readAloud.problem, i18n.locale)) : null
   /** A repository file or a daily review read aloud keeps no listening bookmarks: the server has no place for one. */
   const bookmarkable = !isMemorySpeechKey(book.slug)
   const chapterNumber = chapter.index + 1
 
   return (
-    <SheetFrame cover={book} onClose={ra.close} onToggle={ra.toggle}>
+    <SheetFrame cover={book} onClose={readAloud.close} onToggle={readAloud.toggle}>
       <p className="eyebrow text-accent" data-testid="speech-chapter-number">
         {t`Chapter ${chapterNumber}`}
       </p>
       <SheetTitle onClick={goToPage}>{chapter.title}</SheetTitle>
       <p className="mt-3 text-[15px] text-muted" data-testid="speech-time-left">
-        {t(timeLeft(ra.minutesLeft))}
+        {t(timeLeft(readAloud.minutesLeft))}
       </p>
 
       <ProgressSlider
@@ -178,7 +178,7 @@ export function SpeechSheet() {
         onChange={setDragging}
         onCommit={(value) => {
           setDragging(null)
-          ra.seekFraction(value / 100)
+          readAloud.seekFraction(value / 100)
         }}
       />
       <div className="mt-2 flex justify-between text-[13px] text-muted tabular">
@@ -188,30 +188,30 @@ export function SpeechSheet() {
 
       <SpeechProblemBanner
         message={message}
-        problem={ra.problem}
-        onUseDeviceVoice={ra.useDeviceVoice}
-        onRetry={ra.retry}
+        problem={readAloud.problem}
+        onUseDeviceVoice={readAloud.useDeviceVoice}
+        onRetry={readAloud.retry}
       />
 
       <SpeechTransport
-        playing={ra.status === 'playing'}
+        playing={readAloud.status === 'playing'}
         chapterIndex={chapter.index}
         chapterCount={chapter.chapterCount}
-        onPrevChapter={ra.prevChapter}
-        onPrevSentence={ra.prevSentence}
-        onToggle={ra.toggle}
-        onNextSentence={ra.nextSentence}
-        onNextChapter={ra.nextChapter}
+        onPrevChapter={readAloud.prevChapter}
+        onPrevSentence={readAloud.prevSentence}
+        onToggle={readAloud.toggle}
+        onNextSentence={readAloud.nextSentence}
+        onNextChapter={readAloud.nextChapter}
       />
 
       <FolioOffer />
       <SheetSettings onGoToPage={goToPage}>
         <ChaptersMenu />
         <SpeedMenu
-          speed={playedSpeed(ra.rate, ra.engine)}
-          max={ra.engine === 'device' ? DEVICE_MAX_SPEED : undefined}
-          onChange={ra.setRate}
-          note={ra.engine === 'device' ? t(DEVICE_SPEED_NOTE) : null}
+          speed={playedSpeed(readAloud.rate, readAloud.engine)}
+          max={readAloud.engine === 'device' ? DEVICE_MAX_SPEED : undefined}
+          onChange={readAloud.setRate}
+          note={readAloud.engine === 'device' ? t(DEVICE_SPEED_NOTE) : null}
         />
         <VoiceMenu />
         <SleepMenu part="chapter" />

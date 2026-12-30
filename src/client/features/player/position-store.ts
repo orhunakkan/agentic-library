@@ -1,4 +1,4 @@
-import { readItem, writeItem } from '~/client/lib/storage-keys'
+import { readItem, removeItem, writeItem } from '~/client/lib/storage-keys'
 import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 import { isObject } from '~/shared/lib/json-shape'
 
@@ -41,10 +41,9 @@ export function readEpisode(storage: Storage | null, book: string, episode: stri
 }
 
 function writeEntry(storage: Storage | null, key: string, value: object, legacyUrl?: string): void {
-  try {
-    storage?.setItem(key, JSON.stringify({ v: 1, ...value }))
-    if (legacyUrl !== undefined) storage?.removeItem(legacyEpisodeKey(legacyUrl))
-  } catch {}
+  if (writeItem(storage, key, JSON.stringify({ v: 1, ...value })) && legacyUrl !== undefined) {
+    removeItem(storage, legacyEpisodeKey(legacyUrl))
+  }
 }
 
 export function writeEpisode(

@@ -235,19 +235,13 @@ function listenAnswerOf(turn: VoiceTurn, event: Extract<VoiceEvent, { type: 'lis
   }
 }
 
-export function step(turn: VoiceTurn, event: VoiceEvent): Step {
+type SetupEvent = Extract<
+  VoiceEvent,
+  { type: 'download' | 'use-online' | 'not-now' | 'installed' | 'consent' | 'decline' }
+>
+
+function setupOf(turn: VoiceTurn, event: SetupEvent): Step {
   switch (event.type) {
-    case 'press':
-    case 'converse':
-      return pressOf(turn, event)
-    case 'end':
-      return endOf(turn, event.reason)
-    case 'reader-spoke':
-      if (turn.phase !== 'speaking' || !turn.talking || turn.asked >= MAX_QUESTIONS) return same(turn)
-      return {
-        turn: at('listening', { ...conversationOf(turn), heard: collapse(event.text) }),
-        effects: stopsOf(turn),
-      }
     case 'download':
       return turn.phase === 'offer'
         ? { turn: at('downloading', conversationOf(turn)), effects: [{ type: 'install' }] }
@@ -268,10 +262,17 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
       return turn.phase === 'consent' ? listening(conversationOf(turn), false, [{ type: 'consented' }]) : same(turn)
     case 'decline':
       return turn.phase === 'consent' ? idle() : same(turn)
+  }
+}
+
+type RecognitionEvent = Extract<VoiceEvent, { type: 'interim' | 'final' | 'recognition-error' }>
+
+function recognitionOf(turn: VoiceTurn, event: RecognitionEvent): Step {
+  if (turn.phase !== 'listening') return same(turn)
+  switch (event.type) {
     case 'interim':
-      return turn.phase === 'listening' ? same({ ...turn, heard: collapse(event.text) }) : same(turn)
+      return same({ ...turn, heard: collapse(event.text) })
     case 'final': {
-      if (turn.phase !== 'listening') return same(turn)
       const text = collapse(event.text)
       if (!text) return turn.talking ? idle(SILENCE) : erred('empty')
       if (codePointCount(text) > QUESTION_MAX) return erred('too-long')
@@ -282,10 +283,55 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
       }
     }
     case 'recognition-error':
-      if (turn.phase !== 'listening') return same(turn)
       if (event.code === 'aborted') return idle(turn.talking ? [{ type: 'ended' }] : [])
       if (turn.talking && event.code === 'no-speech') return idle(SILENCE)
       return erred(voiceErrorCode(event.code))
+  }
+}
+
+type SpeechEvent = Extract<
+  VoiceEvent,
+  { type: 'reader-spoke' | 'speech-idle' | 'speech-failed' | 'speech-interrupted' | 'stop-speaking' }
+>
+
+function speechOf(turn: VoiceTurn, event: SpeechEvent): Step {
+  if (turn.phase !== 'speaking') return same(turn)
+  switch (event.type) {
+    case 'reader-spoke':
+      if (!turn.talking || turn.asked >= MAX_QUESTIONS) return same(turn)
+      return {
+        turn: at('listening', { ...conversationOf(turn), heard: collapse(event.text) }),
+        effects: stopsOf(turn),
+      }
+    case 'speech-idle':
+      return turn.streaming ? same({ ...turn, drained: true }) : answered(turn)
+    case 'speech-failed':
+      return erred('voice-failed')
+    case 'speech-interrupted':
+      return idle(turn.talking ? [{ type: 'ended' }] : [])
+    case 'stop-speaking':
+      return turn.talking ? interrupted(turn) : idle([{ type: 'stop-speaking' }])
+  }
+}
+
+export function step(turn: VoiceTurn, event: VoiceEvent): Step {
+  switch (event.type) {
+    case 'press':
+    case 'converse':
+      return pressOf(turn, event)
+    case 'end':
+      return endOf(turn, event.reason)
+    case 'download':
+    case 'use-online':
+    case 'not-now':
+    case 'installed':
+    case 'consent':
+    case 'decline':
+      return setupOf(turn, event)
+    case 'interim':
+    case 'final':
+    case 'recognition-error':
+      return recognitionOf(turn, event)
     case 'cancel':
       if (turn.phase === 'listening') return turn.talking ? endOf(turn, 'reader') : idle([{ type: 'abort-listening' }])
       if (['offer', 'consent', 'downloading', 'error'].includes(turn.phase)) return idle()
@@ -294,19 +340,14 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
       return answerTextOf(turn, event)
     case 'answer-end':
       return answerEndOf(turn, event)
+    case 'reader-spoke':
     case 'speech-idle':
-      if (turn.phase !== 'speaking') return same(turn)
-      return turn.streaming ? same({ ...turn, drained: true }) : answered(turn)
     case 'speech-failed':
-      return turn.phase === 'speaking' ? erred('voice-failed') : same(turn)
     case 'speech-interrupted':
-      if (turn.phase !== 'speaking') return same(turn)
-      return idle(turn.talking ? [{ type: 'ended' }] : [])
+    case 'stop-speaking':
+      return speechOf(turn, event)
     case 'listen-answer':
       return listenAnswerOf(turn, event)
-    case 'stop-speaking':
-      if (turn.phase !== 'speaking') return same(turn)
-      return turn.talking ? interrupted(turn) : idle([{ type: 'stop-speaking' }])
     case 'typed-send':
       return turn.phase === 'idle' || turn.phase === 'sending' ? same(turn) : idle(leave(turn))
     case 'reset':

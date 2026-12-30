@@ -105,7 +105,7 @@ export function writeSpeed(storage: Storage | null, speed: number): void {
 
 export function readVoices(storage: Storage | null): Record<string, string> {
   try {
-    const value: unknown = JSON.parse(storage?.getItem(VOICE_KEY) ?? 'null')
+    const value: unknown = JSON.parse(readItem(storage, VOICE_KEY) ?? 'null')
     if (!isObject(value)) return {}
     return Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string'))
   } catch {
@@ -142,7 +142,7 @@ export function clearPrivatePositions(storage: Storage | null): void {
 
 export function offerDismissed(storage: Storage | null): boolean {
   try {
-    const value: unknown = JSON.parse(storage?.getItem(FOLIO_OFFER_KEY) ?? 'null')
+    const value: unknown = JSON.parse(readItem(storage, FOLIO_OFFER_KEY) ?? 'null')
     return isObject(value) && value.v === 1 && value.dismissed === true
   } catch {
     return false

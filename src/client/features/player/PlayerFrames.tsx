@@ -1,6 +1,7 @@
+import { Menu } from '@base-ui/react/menu'
 import { Slider } from '@base-ui/react/slider'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronDown, FileText, Moon, Pause, Play } from 'lucide-react'
+import { Check, ChevronDown, FileText, Moon, Pause, Play } from 'lucide-react'
 import { motion } from 'motion/react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { BookCover } from '~/client/components/BookCover'
@@ -333,3 +334,25 @@ export function ProgressSlider({
 
 export const roundButton =
   'grid size-11 place-items-center rounded-full transition hover:bg-panel disabled:opacity-30 disabled:hover:bg-transparent'
+
+export const SHEET_MENU_POSITIONER = {
+  side: 'top',
+  align: 'start',
+  sideOffset: 8,
+  collisionPadding: 12,
+  className: 'z-[100]',
+} as const
+
+export function MenuRadioCheck({ align = 'center' }: { align?: 'center' | 'top' }) {
+  return (
+    <span
+      className={
+        align === 'top' ? 'grid size-4 shrink-0 place-items-center self-start pt-1' : 'grid size-4 place-items-center'
+      }
+    >
+      <Menu.RadioItemIndicator>
+        <Check className="size-4 text-accent" aria-hidden />
+      </Menu.RadioItemIndicator>
+    </span>
+  )
+}

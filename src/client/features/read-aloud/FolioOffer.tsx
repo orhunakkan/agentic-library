@@ -10,11 +10,11 @@ const button =
 
 export function FolioOffer() {
   const { t } = useLingui()
-  const { readAloud: ra } = usePlayer()
+  const { readAloud } = usePlayer()
   const online = useOnline()
   const cancelRef = useRef<HTMLButtonElement>(null)
-  const downloading = ra.local.voices.find((v) => v.state === 'downloading')
-  const first = ra.local.voices[0]
+  const downloading = readAloud.local.voices.find((v) => v.state === 'downloading')
+  const first = readAloud.local.voices[0]
   const isDownloading = downloading !== undefined
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function FolioOffer() {
           <button
             ref={cancelRef}
             type="button"
-            onClick={ra.cancelDownload}
+            onClick={readAloud.cancelDownload}
             data-testid="voice-folio-cancel"
             className={`${button} border border-line text-ink hover:bg-panel`}
           >
@@ -52,7 +52,7 @@ export function FolioOffer() {
       </section>
     )
   }
-  if (!ra.local.offer || !online || !first) return null
+  if (!readAloud.local.offer || !online || !first) return null
   const text = offerText(first.bytes)
   return (
     <section
@@ -67,7 +67,7 @@ export function FolioOffer() {
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => ra.downloadLocal(first.id)}
+          onClick={() => readAloud.downloadLocal(first.id)}
           data-testid="voice-folio-offer-download"
           className={`${button} bg-accent-fill text-on-accent hover:brightness-105`}
         >
@@ -76,7 +76,7 @@ export function FolioOffer() {
         </button>
         <button
           type="button"
-          onClick={ra.dismissOffer}
+          onClick={readAloud.dismissOffer}
           className={`${button} text-body hover:bg-panel`}
           data-testid="voice-folio-offer-dismiss"
         >

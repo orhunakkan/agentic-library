@@ -1,10 +1,10 @@
 import { Menu } from '@base-ui/react/menu'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { AudioLines, Check, Download, RotateCw, Trash2 } from 'lucide-react'
+import { AudioLines, Download, RotateCw, Trash2 } from 'lucide-react'
 import { menuItem, menuPopup } from '~/client/components/menu-styles'
 import { useSignedIn } from '~/client/features/bookmarks/use-audio-bookmarks'
-import { pill } from '~/client/features/player/PlayerFrames'
+import { MenuRadioCheck, pill, SHEET_MENU_POSITIONER } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { useOnline } from '~/client/lib/use-online'
 import { intlLocale } from '~/shared/i18n/intl-locale'
@@ -29,11 +29,7 @@ function VoiceItem({ voice, details }: { voice: VoiceLike; details: (string | nu
       data-testid="voice-option"
       data-key={voice.voiceURI}
     >
-      <span className="grid size-4 shrink-0 place-items-center self-start pt-1">
-        <Menu.RadioItemIndicator>
-          <Check className="size-4 text-accent" aria-hidden />
-        </Menu.RadioItemIndicator>
-      </span>
+      <MenuRadioCheck align="top" />
       <span className="min-w-0">
         <span className="block">{voiceName(voice)}</span>
         {details.filter(Boolean).map((line) => (
@@ -297,7 +293,7 @@ export function VoiceMenu() {
         )}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
+        <Menu.Positioner {...SHEET_MENU_POSITIONER}>
           <Menu.Popup aria-label={t`Voice`} className={menuPopup}>
             <FolioGroup value={value} pick={pick} />
             <DeviceGroup voices={readAloud.voices} showAddKey={cloud === 'no-key'} value={value} pick={pick} />

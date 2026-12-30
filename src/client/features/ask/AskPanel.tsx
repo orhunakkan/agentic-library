@@ -98,14 +98,16 @@ const providerFor = (setup: AskSetup | null): AiProvider => (setup?.signedIn ? s
 const headerButton =
   'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
 
-function ModelLink({ setup }: { setup: AskSetup | null }) {
+function ModelLabel({ setup }: { setup: Extract<AskSetup, { signedIn: true }> }) {
   const { t } = useLingui()
-  if (!setup?.signedIn || !setup.hasKey) return null
   const { endpointModel } = setup
-  let label: string
-  if (setup.model !== 'compatible') label = aiModelName(setup.model)
-  else if (endpointModel) label = t`Your endpoint: ${endpointModel}`
-  else label = t`Your endpoint`
+  if (setup.model !== 'compatible') return aiModelName(setup.model)
+  if (endpointModel) return t`Your endpoint: ${endpointModel}`
+  return t`Your endpoint`
+}
+
+function ModelLink({ setup }: { setup: AskSetup | null }) {
+  if (!setup?.signedIn || !setup.hasKey) return null
   return (
     <Link
       to="/account/api-keys"
@@ -113,7 +115,7 @@ function ModelLink({ setup }: { setup: AskSetup | null }) {
       data-testid="ask-model"
       className="block truncate text-[12px] text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
     >
-      {label}
+      <ModelLabel setup={setup} />
     </Link>
   )
 }
@@ -188,6 +190,86 @@ function PanelHeader({
   )
 }
 
+function PanelBody({
+  showHistory,
+  blocked,
+  place,
+  signedIn,
+  ask,
+  voice,
+  onNavigate,
+  onCite,
+  onCloseHistory,
+  onStartQuestion,
+  question,
+  setQuestion,
+  box,
+  currentHref,
+  quote,
+  onClearQuote,
+  highlightPages,
+  prompts,
+  provider,
+  citesPages,
+}: {
+  showHistory: boolean
+  blocked: Blocker | null
+  place: AskPlace
+  signedIn: boolean
+  ask: AskState
+  voice?: AskVoice
+  onNavigate?: () => void
+  onCite?: (href: string) => boolean
+  onCloseHistory: () => void
+  onStartQuestion: (text: string) => void
+  question: string
+  setQuestion: (text: string) => void
+  box: RefObject<HTMLTextAreaElement | null>
+  currentHref: string
+  quote: string | null
+  onClearQuote?: () => void
+  highlightPages: readonly number[]
+  prompts: readonly AskPromptChoice[] | null
+  provider: AiProvider
+  citesPages: boolean
+}) {
+  if (showHistory) return <AskHistory ask={ask} onClose={onCloseHistory} />
+  if (blocked) return <Blocked kind={blocked} currentHref={currentHref} provider={provider} />
+  return (
+    <>
+      <ScopeLine place={place} ask={ask} />
+      <Thread
+        place={place}
+        ask={ask}
+        voice={voice}
+        onNavigate={onNavigate}
+        onCite={onCite}
+        onStart={onStartQuestion}
+        onFocusQuestion={() => box.current?.focus()}
+        highlightPages={highlightPages}
+        noPrompts={prompts?.length === 0}
+        provider={provider}
+        citesPages={citesPages}
+        signedIn={signedIn}
+        top={<HistoryOffer ask={ask} signedIn={signedIn} onSettled={() => box.current?.focus()} />}
+      />
+      <QuestionBox
+        place={place}
+        onStart={onStartQuestion}
+        ask={ask}
+        voice={voice}
+        question={question}
+        setQuestion={setQuestion}
+        box={box}
+        quote={quote}
+        onClearQuote={onClearQuote}
+        prompts={prompts ?? []}
+        provider={provider}
+      />
+    </>
+  )
+}
+
 export interface AskPanelProps {
   place: AskPlace
   signedIn: boolean
@@ -259,47 +341,6 @@ export function AskPanel({
     })
   }
 
-  let body: ReactNode
-  if (showHistory) {
-    body = <AskHistory ask={ask} onClose={closeHistory} />
-  } else if (blocked) {
-    body = <Blocked kind={blocked} currentHref={currentHref} provider={provider} />
-  } else {
-    body = (
-      <>
-        <ScopeLine place={place} ask={ask} />
-        <Thread
-          place={place}
-          ask={ask}
-          voice={voice}
-          onNavigate={onNavigate}
-          onCite={onCite}
-          onStart={startQuestion}
-          onFocusQuestion={() => box.current?.focus()}
-          highlightPages={highlightPages}
-          noPrompts={prompts?.length === 0}
-          provider={provider}
-          citesPages={citesPages}
-          signedIn={signedIn}
-          top={<HistoryOffer ask={ask} signedIn={signedIn} onSettled={() => box.current?.focus()} />}
-        />
-        <QuestionBox
-          place={place}
-          onStart={startQuestion}
-          ask={ask}
-          voice={voice}
-          question={question}
-          setQuestion={setQuestion}
-          box={box}
-          quote={quote}
-          onClearQuote={onClearQuote}
-          prompts={prompts ?? []}
-          provider={provider}
-        />
-      </>
-    )
-  }
-
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink">
       <PanelHeader
@@ -321,7 +362,28 @@ export function AskPanel({
         }}
         onClose={onClose}
       />
-      {body}
+      <PanelBody
+        showHistory={showHistory}
+        blocked={blocked}
+        place={place}
+        signedIn={signedIn}
+        ask={ask}
+        voice={voice}
+        onNavigate={onNavigate}
+        onCite={onCite}
+        onCloseHistory={closeHistory}
+        onStartQuestion={startQuestion}
+        question={question}
+        setQuestion={setQuestion}
+        box={box}
+        currentHref={currentHref}
+        quote={quote}
+        onClearQuote={onClearQuote}
+        highlightPages={highlightPages}
+        prompts={prompts}
+        provider={provider}
+        citesPages={citesPages}
+      />
     </div>
   )
 }
@@ -477,8 +539,8 @@ function Thread({
   const { thread, pending, failure } = ask
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls on each change of the thread or answer
   useEffect(() => {
-    const el = scroller.current
-    if (el) el.scrollTop = el.scrollHeight
+    const container = scroller.current
+    if (container) container.scrollTop = container.scrollHeight
   }, [thread.turns.length, pending?.text, failure])
 
   const empty = thread.turns.length === 0 && !pending && !failure
@@ -549,14 +611,12 @@ function StoppedBadge() {
   )
 }
 
-function Turn({
+function AnswerTurn({
   turn,
   index,
   ask,
   voice,
   bookSlug,
-  quizzes,
-  provider,
   onNavigate,
   onCite,
   canSave,
@@ -566,36 +626,12 @@ function Turn({
   ask: AskState
   voice?: AskVoice
   bookSlug: string
-  /** Whether a quiz leads to another, which needs a page to be asked from. */
-  quizzes: boolean
-  provider: AiProvider
   onNavigate?: () => void
   onCite?: (href: string) => boolean
-  /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
   canSave: boolean
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const toast = useToast()
-  if (turn.role === 'user') return <Question text={turn.text} />
-  if (turn.study?.kind === 'quiz') {
-    return (
-      <QuizTurn
-        study={turn.study}
-        bookSlug={bookSlug}
-        busy={ask.busy}
-        marks={ask.quizMarks}
-        provider={provider}
-        onPick={(question, choice) => ask.pick(index, question, choice)}
-        onNewQuiz={quizzes ? () => void ask.ask(t(QUIZ_QUESTION), null, { action: 'quiz' }) : undefined}
-        onFollowUp={
-          quizzes ? (followUp) => void ask.ask(t(FOLLOW_UP_QUESTION), null, { action: 'quiz', followUp }) : undefined
-        }
-        onGuide={quizzes ? () => writeGuide(i18n, ask) : undefined}
-        onNavigate={onNavigate}
-      />
-    )
-  }
-  if (turn.study?.kind === 'cards') return <CardsTurn study={turn.study} bookSlug={bookSlug} onNavigate={onNavigate} />
   if (turn.stopped && !turn.text.trim()) {
     return (
       <li className="text-[12.5px] text-r-muted" data-testid="ask-answer" data-key={turn.at}>
@@ -631,6 +667,66 @@ function Turn({
         <ReportAnswer surface="ask" text={plainAnswer(turn.text)} />
       </div>
     </li>
+  )
+}
+
+function Turn({
+  turn,
+  index,
+  ask,
+  voice,
+  bookSlug,
+  quizzes,
+  provider,
+  onNavigate,
+  onCite,
+  canSave,
+}: {
+  turn: ThreadTurn
+  index: number
+  ask: AskState
+  voice?: AskVoice
+  bookSlug: string
+  /** Whether a quiz leads to another, which needs a page to be asked from. */
+  quizzes: boolean
+  provider: AiProvider
+  onNavigate?: () => void
+  onCite?: (href: string) => boolean
+  /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
+  canSave: boolean
+}) {
+  const { t, i18n } = useLingui()
+  if (turn.role === 'user') return <Question text={turn.text} />
+  if (turn.study?.kind === 'quiz') {
+    return (
+      <QuizTurn
+        study={turn.study}
+        bookSlug={bookSlug}
+        busy={ask.busy}
+        marks={ask.quizMarks}
+        provider={provider}
+        onPick={(question, choice) => ask.pick(index, question, choice)}
+        onNewQuiz={quizzes ? () => void ask.ask(t(QUIZ_QUESTION), null, { action: 'quiz' }) : undefined}
+        onFollowUp={
+          quizzes ? (followUp) => void ask.ask(t(FOLLOW_UP_QUESTION), null, { action: 'quiz', followUp }) : undefined
+        }
+        onGuide={quizzes ? () => writeGuide(i18n, ask) : undefined}
+        onNavigate={onNavigate}
+      />
+    )
+  }
+  if (turn.study?.kind === 'cards') return <CardsTurn study={turn.study} bookSlug={bookSlug} onNavigate={onNavigate} />
+  return (
+    <AnswerTurn
+      turn={turn}
+      index={index}
+      ask={ask}
+      voice={voice}
+      bookSlug={bookSlug}
+      onNavigate={onNavigate}
+      onCite={onCite}
+      canSave={canSave}
+    />
   )
 }
 
@@ -998,10 +1094,10 @@ function QuestionBox({
           placeholder={ask.thread.tutor ? t`Ask, or answer the tutor` : t`Ask a question about the book`}
           aria-describedby={`${id}-note`}
           data-testid="ask-question-input"
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
               send()
             }
           }}

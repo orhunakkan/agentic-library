@@ -377,12 +377,261 @@ function forgetLocalChoices(
   }
 }
 
+interface VoiceManagerDeps {
+  deps: ControllerDeps
+  state: () => ReadAloudState
+  slug: () => string | null
+  session: () => number
+  patchState: (patch: Partial<ReadAloudState>) => void
+  emit: (patch?: Partial<ReadAloudState>) => void
+  close: (problem: Problem | null) => void
+  speakerFor: (voice: VoiceLike | null) => Speaker
+  restartIfPlaying: () => void
+}
+
+/**
+ * Owns server and local voice catalogs, voice choice persistence, and Folio voice downloads for a read-aloud
+ * controller.
+ */
+function createVoiceManager({
+  deps,
+  state,
+  slug,
+  session,
+  patchState,
+  emit,
+  close,
+  speakerFor,
+  restartIfPlaying,
+}: VoiceManagerDeps) {
+  const cloudLists = listPerBook<SpeechVoicesState>({ state: 'unavailable' })
+  const keyLists = listPerBook<KeyVoicesState>({ state: 'unavailable' })
+
+  const localFor = (lang: string): LocalState => folio?.local(lang) ?? NO_LOCAL
+
+  const folio = deps.voiceStore
+    ? createFolioDownloads({
+        voiceStore: deps.voiceStore,
+        storage: deps.storage,
+        locale: deps.locale,
+        onChange: () => {
+          const book = state().book
+          if (book) emit({ local: localFor(book.language) })
+        },
+      })
+    : null
+
+  const choiceKey = () => {
+    const book = state().book
+    return book ? voiceChoiceKey(primarySubtag(book.language), isPrivateBookSlug(book.slug)) : null
+  }
+
+  /**
+   * Server-backed voice lists (ElevenLabs, OpenAI and the reader's endpoint): a repository file or a daily review has
+   * none, since cloud speech reads text from the server, which has no copy of it.
+   */
+  const loadServerVoices = <T extends { state: string }>(
+    book: string,
+    lists: ReturnType<typeof listPerBook<T>>,
+    load: ((book: string) => Promise<T>) | undefined,
+    signedOut: T,
+  ): Promise<T> => {
+    if (!deps.cloudSpeaker || !load || isMemorySpeechKey(book)) return Promise.resolve(signedOut)
+    return lists.get(book, load)
+  }
+
+  const cloudVoicesFor = (book: string): Promise<SpeechVoicesState> =>
+    loadServerVoices(book, cloudLists, deps.loadCloudVoices, { state: 'signed_out' })
+
+  const keyVoicesFor = (book: string): Promise<KeyVoicesState> =>
+    loadServerVoices(book, keyLists, deps.loadKeyVoices, { state: 'signed_out' })
+
+  const showCloudVoices = (mine: number, answer: SpeechVoicesState, lang: string) => {
+    if (mine !== session()) return
+    patchState({
+      cloudVoices: cloudVoicesOf(answer, lang),
+      cloudModel: answer.state === 'ready' ? answer.model : state().cloudModel,
+    })
+  }
+
+  const showKeyVoices = (mine: number, answer: KeyVoicesState, lang: string) => {
+    if (mine === session()) patchState({ keyVoices: keyVoiceLikes(answer, lang) })
+  }
+
+  /** Shows a voice list once it arrives, if the reader is still in the same session. */
+  const showVoicesLater = <T>(mine: number, answer: Promise<T>, apply: (loaded: T) => void) => {
+    void answer.then((loaded) => {
+      if (mine !== session()) return
+      apply(loaded)
+      emit()
+    })
+  }
+
+  const resolveStartVoice = async (
+    mine: number,
+    book: string,
+    language: string,
+    voices: VoiceLike[],
+    downloaded: FolioVoice[],
+    cloud: Promise<SpeechVoicesState>,
+    keys: Promise<KeyVoicesState>,
+  ): Promise<boolean> => {
+    const resolved = resolveVoice({
+      voices,
+      downloaded: deps.localSpeaker ? downloaded : [],
+      lang: language,
+      privateBook: isPrivateBookSlug(book),
+      locale: deps.locale,
+      storage: deps.storage,
+    })
+    if (voices.length > 0 && resolved.device.length === 0 && resolved.folio.length === 0) {
+      close({ kind: 'no-voice', language })
+      return false
+    }
+    const { cloudChoice } = resolved
+    let voice = resolved.voice
+    const showCloud = (loaded: SpeechVoicesState) => showCloudVoices(mine, loaded, language)
+    const showKeys = (loaded: KeyVoicesState) => showKeyVoices(mine, loaded, language)
+    const pickCloudChoice = async <T, U>(
+      target: Promise<T>,
+      applyTarget: (loaded: T) => void,
+      deferred: Promise<U>,
+      applyDeferred: (loaded: U) => void,
+      readList: () => CloudVoices | VoiceLike[],
+    ): Promise<VoiceLike | null | 'stale'> => {
+      const answer = await target
+      if (mine !== session()) return 'stale'
+      applyTarget(answer)
+      showVoicesLater(mine, deferred, applyDeferred)
+      const list = readList()
+      return (Array.isArray(list) ? list.find((item) => item.voiceURI === cloudChoice) : undefined) ?? resolved.voice
+    }
+    if (cloudChoice && deps.cloudSpeaker) {
+      const picked = cloudChoice.startsWith(CLOUD_VOICE_PREFIX)
+        ? await pickCloudChoice(cloud, showCloud, keys, showKeys, () => state().cloudVoices)
+        : await pickCloudChoice(keys, showKeys, cloud, showCloud, () => state().keyVoices)
+      if (picked === 'stale') return false
+      voice = picked
+    } else {
+      showVoicesLater(mine, cloud, showCloud)
+      showVoicesLater(mine, keys, showKeys)
+    }
+    patchState({
+      voices: resolved.device,
+      voice,
+      engine: engineOf(voice),
+      local: localFor(language),
+    })
+    return true
+  }
+
+  const setVoice = (voiceURI: string) => {
+    const current = state()
+    const voice = availableVoices(current).find((item) => item.voiceURI === voiceURI)
+    const key = choiceKey()
+    if (!voice || !key) return
+    rememberVoice(deps.storage, key, voiceURI)
+    speakerFor(voice).prime()
+    const kind = current.problem?.kind
+    const clearProblem = kind === 'cloud' || kind === 'local' || kind === 'blocked' || kind === 'hidden'
+    patchState({ voice, engine: engineOf(voice), ...(clearProblem ? { problem: null } : {}) })
+    restartIfPlaying()
+  }
+
+  const applyLocalDownload = (finished: DownloadFinished) => {
+    const { voice, outcome } = finished
+    const like = folioVoiceLike(voice)
+    const lang = state().book?.language
+    if (outcome === 'ok') rememberLocalChoice(deps.storage, lang ?? voice.lang, like.voiceURI)
+    const local = lang ? localFor(lang) : null
+    if (local?.voices.some((item) => item.id === voice.id)) {
+      const patch: Partial<ReadAloudState> = { local }
+      if (outcome === 'ok' && deps.localSpeaker) {
+        patch.voice = like
+        patch.engine = 'local'
+      }
+      if (outcome === 'ok' && state().problem?.kind === 'local') patch.problem = null
+      emit(patch)
+    }
+    const notice = downloadNoticeOf(finished)
+    if (notice) deps.onNotice?.(notice)
+  }
+
+  const downloadLocal = (id: string) => {
+    const language = state().book?.language
+    if (!folio || !language) return
+    void folio.download(id, language).then((finished) => {
+      if (finished) applyLocalDownload(finished)
+    })
+  }
+
+  const removeLocal = () => {
+    const language = state().book?.language
+    if (!folio || !language) return
+    const mine = session()
+    void folio.remove(language).then((voices) => {
+      forgetLocalChoices(deps.storage, choiceKey(), language, voices)
+      if (mine !== session()) return
+      const current = state()
+      const wasLocal = isLocalVoice(current.voice)
+      if (wasLocal) {
+        const voice = pickVoice(current.voices, undefined)
+        patchState({
+          local: localFor(language),
+          voice,
+          engine: 'device',
+          problem: current.problem?.kind === 'local' ? null : current.problem,
+        })
+        restartIfPlaying()
+      } else {
+        emit({ local: localFor(language) })
+      }
+    })
+  }
+
+  return {
+    forgetLists: () => {
+      cloudLists.forget()
+      keyLists.forget()
+    },
+    downloadedVoices: async (): Promise<FolioVoice[]> => (folio ? folio.refresh() : []),
+    refreshLocal: async (mine: number) => {
+      const lang = state().book?.language
+      if (!lang || !folio) return
+      await folio.refresh()
+      if (mine !== session() || state().book?.language !== lang) return
+      emit({ local: localFor(lang) })
+    },
+    forgetActiveVoice: () => {
+      const key = choiceKey()
+      const activeVoice = state().voice
+      if (key && activeVoice) forgetVoice(deps.storage, key, activeVoice.voiceURI)
+    },
+    cloudVoicesFor,
+    keyVoicesFor,
+    resolveStartVoice,
+    setVoice,
+    retryCloudVoices: () => {
+      const book = slug()
+      const current = state()
+      const language = current.book?.language
+      if (!book || !language || (current.cloudVoices !== 'failed' && current.cloudVoices !== 'permission')) return
+      const mine = session()
+      emit({ cloudVoices: 'loading' })
+      showVoicesLater(mine, cloudVoicesFor(book), (loaded) => showCloudVoices(mine, loaded, language))
+    },
+    downloadLocal,
+    cancelDownload: () => folio?.cancel(),
+    removeLocal,
+    dismissOffer: () => folio?.dismissOffer(),
+    noteSlow: () => folio?.noteSlow(),
+  }
+}
+
 export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const now = deps.now ?? Date.now
   const closed = () => closedState(readSpeed(deps.storage))
   let state = closed()
-  const cloudLists = listPerBook<SpeechVoicesState>({ state: 'unavailable' })
-  const keyLists = listPerBook<KeyVoicesState>({ state: 'unavailable' })
   const chapters = createChapterCache(deps.fetchChapter, deps.storage)
   let session = 0
   let slug: string | null = null
@@ -397,6 +646,10 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const publish = () => {
     deps.onState(state)
     deps.arbiter.playing('read-aloud', state.status === 'playing')
+  }
+
+  const patchState = (patch: Partial<ReadAloudState>) => {
+    state = { ...state, ...patch }
   }
 
   const emit = (patch: Partial<ReadAloudState> = {}) => {
@@ -438,29 +691,6 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     for (const each of speakers) each.stop()
   }
 
-  const localFor = (lang: string): LocalState => folio?.local(lang) ?? NO_LOCAL
-
-  const folio = deps.voiceStore
-    ? createFolioDownloads({
-        voiceStore: deps.voiceStore,
-        storage: deps.storage,
-        locale: deps.locale,
-        onChange: () => {
-          if (state.book) emit({ local: localFor(state.book.language) })
-        },
-      })
-    : null
-
-  const downloadedVoices = async (): Promise<FolioVoice[]> => (folio ? folio.refresh() : [])
-
-  const refreshLocal = async (mine: number) => {
-    const lang = state.book?.language
-    if (!lang || !folio) return
-    await folio.refresh()
-    if (mine !== session || state.book?.language !== lang) return
-    emit({ local: localFor(lang) })
-  }
-
   const options = (): SpeakOptions => {
     const ref = cursor ? refAt(slug, current, cursor, intro) : null
     return {
@@ -479,17 +709,9 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     emit({ status: 'paused', ...patch })
   }
 
-  const choiceKey = () =>
-    state.book ? voiceChoiceKey(primarySubtag(state.book.language), isPrivateBookSlug(state.book.slug)) : null
-
   /** Primes every speaker inside the press that starts a book, since its voice is resolved only after. */
   const primeBeforeVoice = () => {
     for (const each of speakers) each.prime()
-  }
-
-  const forgetActiveVoice = () => {
-    const key = choiceKey()
-    if (key && state.voice) forgetVoice(deps.storage, key, state.voice.voiceURI)
   }
 
   const recordFailure = (onContinue: () => void) => {
@@ -516,11 +738,11 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       case 'local':
         failures = 0
         pause({ problem })
-        if (problem.code === 'local_missing') void refreshLocal(mine)
+        if (problem.code === 'local_missing') void voiceManager.refreshLocal(mine)
         return
       case 'cloud': {
         const { code, provider, retryAt } = problem
-        if (code === 'voice_gone') forgetActiveVoice()
+        if (code === 'voice_gone') voiceManager.forgetActiveVoice()
         failures = 0
         pause({ problem: { kind: 'cloud', code, provider, ...(retryAt ? { retryAt: retryAt.getTime() } : {}) } })
         return
@@ -655,8 +877,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       each.stop()
       each.close()
     }
-    cloudLists.forget()
-    keyLists.forget()
+    voiceManager.forgetLists()
     session++
     slug = null
     chapters.clear()
@@ -671,93 +892,22 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     if (wasOpen) deps.arbiter.closed()
   }
 
-  const cloudVoicesFor = (book: string): Promise<SpeechVoicesState> => {
-    /** A repository file or a daily review has no cloud voices: cloud speech reads its text from the server, which has none for it. */
-    if (!deps.cloudSpeaker || !deps.loadCloudVoices || isMemorySpeechKey(book))
-      return Promise.resolve({ state: 'signed_out' })
-    return cloudLists.get(book, deps.loadCloudVoices)
+  const restartIfPlaying = () => {
+    if (state.status === 'playing') speakNow()
+    else emit()
   }
 
-  const showCloudVoices = (mine: number, answer: SpeechVoicesState, lang: string) => {
-    if (mine !== session) return
-    state = {
-      ...state,
-      cloudVoices: cloudVoicesOf(answer, lang),
-      cloudModel: answer.state === 'ready' ? answer.model : state.cloudModel,
-    }
-  }
-
-  const keyVoicesFor = (book: string): Promise<KeyVoicesState> => {
-    /** As for ElevenLabs: these voices read the server's copy, which a repository file or a daily review hasn't. */
-    if (!deps.cloudSpeaker || !deps.loadKeyVoices || isMemorySpeechKey(book))
-      return Promise.resolve({ state: 'signed_out' })
-    return keyLists.get(book, deps.loadKeyVoices)
-  }
-
-  const showKeyVoices = (mine: number, answer: KeyVoicesState, lang: string) => {
-    if (mine === session) state = { ...state, keyVoices: keyVoiceLikes(answer, lang) }
-  }
-
-  /** Shows a voice list once it arrives, if the reader is still in the same session. */
-  const showVoicesLater = <T>(mine: number, answer: Promise<T>, apply: (loaded: T) => void) => {
-    void answer.then((loaded) => {
-      if (mine !== session) return
-      apply(loaded)
-      emit()
-    })
-  }
-
-  const resolveStartVoice = async (
-    mine: number,
-    book: string,
-    language: string,
-    voices: VoiceLike[],
-    downloaded: FolioVoice[],
-    cloud: Promise<SpeechVoicesState>,
-    keys: Promise<KeyVoicesState>,
-  ): Promise<boolean> => {
-    const resolved = resolveVoice({
-      voices,
-      downloaded: deps.localSpeaker ? downloaded : [],
-      lang: language,
-      privateBook: isPrivateBookSlug(book),
-      locale: deps.locale,
-      storage: deps.storage,
-    })
-    if (voices.length > 0 && resolved.device.length === 0 && resolved.folio.length === 0) {
-      close({ kind: 'no-voice', language })
-      return false
-    }
-    const { cloudChoice } = resolved
-    let voice = resolved.voice
-    const showCloud = (loaded: SpeechVoicesState) => showCloudVoices(mine, loaded, language)
-    const showKeys = (loaded: KeyVoicesState) => showKeyVoices(mine, loaded, language)
-    if (cloudChoice && deps.cloudSpeaker && cloudChoice.startsWith(CLOUD_VOICE_PREFIX)) {
-      const answer = await cloud
-      if (mine !== session) return false
-      showCloud(answer)
-      showVoicesLater(mine, keys, showKeys)
-      const list = state.cloudVoices
-      voice = (Array.isArray(list) ? list.find((item) => item.voiceURI === cloudChoice) : undefined) ?? voice
-    } else if (cloudChoice && deps.cloudSpeaker) {
-      const answer = await keys
-      if (mine !== session) return false
-      showKeys(answer)
-      showVoicesLater(mine, cloud, showCloud)
-      voice = state.keyVoices.find((item) => item.voiceURI === cloudChoice) ?? voice
-    } else {
-      showVoicesLater(mine, cloud, showCloud)
-      showVoicesLater(mine, keys, showKeys)
-    }
-    state = {
-      ...state,
-      voices: resolved.device,
-      voice,
-      engine: engineOf(voice),
-      local: localFor(language),
-    }
-    return true
-  }
+  const voiceManager = createVoiceManager({
+    deps,
+    state: () => state,
+    slug: () => slug,
+    session: () => session,
+    patchState,
+    emit,
+    close,
+    speakerFor,
+    restartIfPlaying,
+  })
 
   const start = (book: string, at: StartAt) => {
     deps.arbiter.beforeReadAloud()
@@ -790,29 +940,32 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const saved = readPosition(deps.storage, book)
     const chapter = at.kind === 'saved' ? (saved?.chapter ?? 0) : at.chapter
     const position = at.kind === 'saved' ? (saved?.position ?? null) : at.position
-    const cloud = cloudVoicesFor(book)
-    const keys = keyVoicesFor(book)
+    const cloud = voiceManager.cloudVoicesFor(book)
+    const keys = voiceManager.keyVoicesFor(book)
     void (async () => {
       const [voices, fetched, downloaded] = await Promise.all([
         deps.loadVoices(),
         getChapter(chapter),
-        downloadedVoices(),
+        voiceManager.downloadedVoices(),
       ])
       if (mine !== session) return
       if (!fetched.ok) {
         close(fetched.reason === 'not-found' ? { kind: 'unavailable' } : { kind: 'load-failed' })
         return
       }
-      const ready = await resolveStartVoice(mine, book, fetched.data.book.language, voices, downloaded, cloud, keys)
+      const ready = await voiceManager.resolveStartVoice(
+        mine,
+        book,
+        fetched.data.book.language,
+        voices,
+        downloaded,
+        cloud,
+        keys,
+      )
       if (!ready || mine !== session) return
       if (downloaded.length > 0) void deps.voiceStore?.ensureEngine().catch(() => {})
       await goToChapter(chapter, startTarget(fetched.data.chapter.pages, chapter, position, saved, at))
     })()
-  }
-
-  const restartIfPlaying = () => {
-    if (state.status === 'playing') speakNow()
-    else emit()
   }
 
   const moveTo = (to: Cursor | null) => {
@@ -843,65 +996,6 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     failures = 0
     speaker().prime()
     speakNow()
-  }
-
-  const setVoice = (voiceURI: string) => {
-    const voice = availableVoices(state).find((item) => item.voiceURI === voiceURI)
-    const key = choiceKey()
-    if (!voice || !key) return
-    rememberVoice(deps.storage, key, voiceURI)
-    speakerFor(voice).prime()
-    state = { ...state, voice, engine: engineOf(voice) }
-    const kind = state.problem?.kind
-    if (kind === 'cloud' || kind === 'local' || kind === 'blocked' || kind === 'hidden')
-      state = { ...state, problem: null }
-    restartIfPlaying()
-  }
-
-  const downloadLocal = (id: string) => {
-    const language = state.book?.language
-    if (!folio || !language) return
-    void folio.download(id, language).then((finished) => {
-      if (!finished) return
-      const { voice, outcome } = finished
-      const like = folioVoiceLike(voice)
-      const lang = state.book?.language
-      if (outcome === 'ok') rememberLocalChoice(deps.storage, lang ?? voice.lang, like.voiceURI)
-      const local = lang ? localFor(lang) : null
-      if (local?.voices.some((item) => item.id === voice.id)) {
-        const patch: Partial<ReadAloudState> = { local }
-        if (outcome === 'ok' && deps.localSpeaker) {
-          patch.voice = like
-          patch.engine = 'local'
-        }
-        if (outcome === 'ok' && state.problem?.kind === 'local') patch.problem = null
-        emit(patch)
-      }
-      const notice = downloadNoticeOf(finished)
-      if (notice) deps.onNotice?.(notice)
-    })
-  }
-
-  const removeLocal = () => {
-    const language = state.book?.language
-    if (!folio || !language) return
-    const mine = session
-    void folio.remove(language).then((voices) => {
-      forgetLocalChoices(deps.storage, choiceKey(), language, voices)
-      if (mine !== session) return
-      const wasLocal = isLocalVoice(state.voice)
-      state = { ...state, local: localFor(language) }
-      if (wasLocal) {
-        const voice = pickVoice(state.voices, undefined)
-        state = {
-          ...state,
-          voice,
-          engine: 'device',
-          problem: state.problem?.kind === 'local' ? null : state.problem,
-        }
-        restartIfPlaying()
-      } else emit()
-    })
   }
 
   return {
@@ -951,7 +1045,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       state = { ...state, rate }
       restartIfPlaying()
     },
-    setVoice,
+    setVoice: voiceManager.setVoice,
     useDeviceVoice: () => {
       const voice = pickVoice(state.voices, undefined)
       state = { ...state, voice, engine: 'device', problem: null }
@@ -959,19 +1053,12 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       if (current && cursor) speakNow()
       else emit()
     },
-    retryCloudVoices: () => {
-      const book = slug
-      const language = state.book?.language
-      if (!book || !language || (state.cloudVoices !== 'failed' && state.cloudVoices !== 'permission')) return
-      const mine = session
-      emit({ cloudVoices: 'loading' })
-      showVoicesLater(mine, cloudVoicesFor(book), (loaded) => showCloudVoices(mine, loaded, language))
-    },
-    downloadLocal,
-    cancelDownload: () => folio?.cancel(),
-    removeLocal,
-    dismissOffer: () => folio?.dismissOffer(),
-    noteSlow: () => folio?.noteSlow(),
+    retryCloudVoices: voiceManager.retryCloudVoices,
+    downloadLocal: voiceManager.downloadLocal,
+    cancelDownload: voiceManager.cancelDownload,
+    removeLocal: voiceManager.removeLocal,
+    dismissOffer: voiceManager.dismissOffer,
+    noteSlow: voiceManager.noteSlow,
     setFollowing: (following) => {
       if (state.following !== following) emit({ following })
     },

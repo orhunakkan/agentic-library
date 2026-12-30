@@ -124,6 +124,9 @@ let activeSynth: Promise<void> = Promise.resolve()
 
 type EngineFiles = Extract<ToWorker, { type: 'load' }>['engine']
 
+/** The code reported to the page for a load error: its own, or 'local_failed'. */
+const workerErrorCode = (error: unknown): WorkerErrorCode => (error instanceof LoadError ? error.code : 'local_failed')
+
 /** Any failure to load as the code the page is told: its own, or 'local_failed'. */
 const loadFailure = (error: unknown) => (error instanceof LoadError ? error : new LoadError('local_failed'))
 
@@ -131,6 +134,28 @@ const loadFailure = (error: unknown) => (error instanceof LoadError ? error : ne
 function activate(next: Loaded): Loaded {
   activeVoice = next
   return next
+}
+
+/**
+ * Builds a voice with a fresh inference session, releasing the new session if anything fails and releasing `prev`'s
+ * session only once the new voice is ready to activate.
+ */
+async function replaceSession(
+  prev: Loaded | null,
+  build: (track: (session: ort.InferenceSession) => ort.InferenceSession) => Promise<Loaded>,
+): Promise<Loaded> {
+  const created: { session: ort.InferenceSession | null } = { session: null }
+  try {
+    const next = await build((session) => {
+      created.session = session
+      return session
+    })
+    if (prev) releaseSession(prev.session)
+    return activate(next)
+  } catch (error) {
+    if (created.session) releaseSession(created.session)
+    throw loadFailure(error)
+  }
 }
 
 type KokoroVoice = Extract<WorkerVoice, { engine: 'kokoro' }>
@@ -169,24 +194,18 @@ async function loadKokoro(voice: KokoroVoice, engine: EngineFiles, prev: Loaded 
     kept(voice.style),
   ])
   if (!model || !tokenizerResponse || !styleResponse) throw new LoadError('local_missing')
-  let session: ort.InferenceSession | null = null
-  try {
-    const [vocabRaw, styleBuffer, createdSession, phonemize] = await Promise.all([
+  return replaceSession(prev, async (track) => {
+    const [vocabRaw, styleBuffer, session, phonemize] = await Promise.all([
       tokenizerResponse.json() as Promise<unknown>,
       styleResponse.arrayBuffer(),
-      createSession(model, engine.ortWasm),
+      createSession(model, engine.ortWasm).then(track),
       espeakPhonemizer(engine, voice.espeak),
     ])
-    session = createdSession
     const vocab = readTokenizerVocab(vocabRaw)
     const style = readStyleTable(styleBuffer)
     if (!vocab || !style) throw new LoadError('local_failed')
-    if (prev) releaseSession(prev.session)
-    return activate({ engine: 'kokoro', id: voice.id, modelUrl: voice.model, session, vocab, style, accent, phonemize })
-  } catch (error) {
-    if (session) releaseSession(session)
-    throw loadFailure(error)
-  }
+    return { engine: 'kokoro', id: voice.id, modelUrl: voice.model, session, vocab, style, accent, phonemize }
+  })
 }
 
 async function loadPiper(
@@ -196,17 +215,12 @@ async function loadPiper(
 ): Promise<Loaded> {
   const [model, configResponse] = await Promise.all([kept(voice.model), kept(voice.config)])
   if (!model || !configResponse) throw new LoadError('local_missing')
-  let session: ort.InferenceSession | null = null
-  try {
+  return replaceSession(prev, async (track) => {
     const config = (await configResponse.json()) as VoiceConfig
-    session = await createSession(model, engine.ortWasm)
+    const session = track(await createSession(model, engine.ortWasm))
     const phonemize = config.phoneme_type !== 'text' ? await espeakPhonemizer(engine, config.espeak.voice) : null
-    if (prev) releaseSession(prev.session)
-    return activate({ engine: 'piper', id: voice.id, modelUrl: voice.model, session, config, phonemize })
-  } catch (error) {
-    if (session) releaseSession(session)
-    throw loadFailure(error)
-  }
+    return { engine: 'piper', id: voice.id, modelUrl: voice.model, session, config, phonemize }
+  })
 }
 
 /** Loads `voice` once the voice asked for before it has loaded or failed, and the sentence being made is done. */
@@ -286,15 +300,22 @@ async function synth(voice: Loaded, text: string): Promise<Float32Array> {
 const queue: { id: string; text: string }[] = []
 let running = false
 
-async function runSynthJob(job: { id: string; text: string }) {
-  let voice: Loaded
+async function resolveLoadedVoice(): Promise<{ ok: true; voice: Loaded } | { ok: false; code: WorkerErrorCode }> {
   try {
-    if (!loaded) throw new LoadError('local_failed')
-    voice = await loaded
+    if (!loaded) return { ok: false, code: 'local_failed' }
+    return { ok: true, voice: await loaded }
   } catch (error) {
-    post({ type: 'error', id: job.id, code: error instanceof LoadError ? error.code : 'local_failed' })
+    return { ok: false, code: workerErrorCode(error) }
+  }
+}
+
+async function runSynthJob(job: { id: string; text: string }) {
+  const resolved = await resolveLoadedVoice()
+  if (!resolved.ok) {
+    post({ type: 'error', id: job.id, code: resolved.code })
     return
   }
+  const { voice } = resolved
   const { promise, resolve } = Promise.withResolvers<void>()
   activeSynth = promise
   try {
@@ -321,20 +342,25 @@ async function pump() {
 
 self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data
-  if (message.type === 'load') {
-    const previous = loaded
-    const mine = load(message.voice, message.engine, previous)
-    loaded = mine
-    mine.then(
-      (voice) => loaded === mine && post({ type: 'ready', voice: voice.id }),
-      (error: unknown) =>
-        loaded === mine && post({ type: 'error', code: error instanceof LoadError ? error.code : 'local_failed' }),
-    )
-  } else if (message.type === 'synth') {
-    queue.push({ id: message.id, text: message.text })
-    void pump()
-  } else if (message.type === 'cancel') {
-    const drop = new Set(message.ids)
-    queue.splice(0, queue.length, ...queue.filter((job) => !drop.has(job.id)))
+  switch (message.type) {
+    case 'load': {
+      const previous = loaded
+      const mine = load(message.voice, message.engine, previous)
+      loaded = mine
+      mine.then(
+        (voice) => loaded === mine && post({ type: 'ready', voice: voice.id }),
+        (error: unknown) => loaded === mine && post({ type: 'error', code: workerErrorCode(error) }),
+      )
+      return
+    }
+    case 'synth':
+      queue.push({ id: message.id, text: message.text })
+      void pump()
+      return
+    case 'cancel': {
+      const drop = new Set(message.ids)
+      queue.splice(0, queue.length, ...queue.filter((job) => !drop.has(job.id)))
+      return
+    }
   }
 }

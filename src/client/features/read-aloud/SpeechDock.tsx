@@ -56,47 +56,52 @@ function DockProblemActions({
 export function SpeechDock() {
   const { t, i18n } = useLingui()
   const player = usePlayer()
-  const ra = player.readAloud
+  const { readAloud } = player
   const router = useRouter()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const { book, page } = ra
+  const { book, page } = readAloud
   if (!book) return null
   const inBook = pathname.startsWith(`/read/${book.slug}/`)
-  const showFollow = page !== null && (!ra.following || !inBook)
+  const showFollow = page !== null && (!readAloud.following || !inBook)
   const follow = () => {
-    ra.setFollowing(true)
+    readAloud.setFollowing(true)
     const column = inBook && document.documentElement.getAttribute('data-reader-layout') === 'scroll'
     if (page) void router.navigate({ href: page.href, resetScroll: !column })
   }
-  const message = ra.problem ? t(problemMessage(ra.problem, i18n.locale)) : null
+  const message = readAloud.problem ? t(problemMessage(readAloud.problem, i18n.locale)) : null
   return (
-    <DockFrame label={t`Read aloud`} ratio={ra.fraction}>
+    <DockFrame label={t`Read aloud`} ratio={readAloud.fraction}>
       <DockSummary
         onOpen={() => player.setExpanded(true)}
         cover={book}
         title={book.title}
         subtitle={
-          message ?? [page && pageLabelText(i18n, page.label), t(engineName(ra.voice))].filter(Boolean).join(' · ')
+          message ??
+          [page && pageLabelText(i18n, page.label), t(engineName(readAloud.voice))].filter(Boolean).join(' · ')
         }
       />
       <p role="status" className="sr-only" data-testid="speech-problem">
         {message}
       </p>
-      <DockProblemActions problem={ra.problem} onUseDeviceVoice={ra.useDeviceVoice} onRetry={ra.retry} />
+      <DockProblemActions
+        problem={readAloud.problem}
+        onUseDeviceVoice={readAloud.useDeviceVoice}
+        onRetry={readAloud.retry}
+      />
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          onClick={ra.prevSentence}
+          onClick={readAloud.prevSentence}
           aria-label={t`Previous sentence`}
           className={dockButton}
           data-testid="speech-previous-sentence"
         >
           <StepBack className="size-5" aria-hidden />
         </button>
-        <PlayButton size="sm" playing={ra.status === 'playing'} onClick={ra.toggle} />
+        <PlayButton size="sm" playing={readAloud.status === 'playing'} onClick={readAloud.toggle} />
         <button
           type="button"
-          onClick={ra.nextSentence}
+          onClick={readAloud.nextSentence}
           aria-label={t`Next sentence`}
           className={dockButton}
           data-testid="speech-next-sentence"
@@ -120,7 +125,7 @@ export function SpeechDock() {
       <SleepBadge sleep={player.sleep} part="chapter" />
       <button
         type="button"
-        onClick={ra.close}
+        onClick={readAloud.close}
         aria-label={t`Close player`}
         className={dockButton}
         data-testid="player-close"

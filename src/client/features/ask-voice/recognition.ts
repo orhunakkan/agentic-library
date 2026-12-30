@@ -273,23 +273,23 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
 
   const mode = (lang: string) => cachedFor(modes, lang, () => detectMode(lang))
 
-  const install = (lang: string): Promise<boolean> => {
-    if (typeof ctor.install !== 'function') return Promise.resolve(false)
-    let asked: Promise<boolean>
+  const install = async (lang: string): Promise<boolean> => {
+    if (typeof ctor.install !== 'function') return false
+    const timer = createTimer(timers)
     try {
-      asked = ctor.install({ langs: [lang], processLocally: true }).then((ok) => ok === true)
-    } catch {
-      return Promise.resolve(false)
-    }
-    let timer: unknown
-    const timeout = new Promise<boolean>((done) => {
-      timer = timers.setTimeout(() => done(false), INSTALL_TIMEOUT_MS)
-    })
-    return Promise.race([asked.catch(() => false), timeout]).then((ok) => {
-      timers.clearTimeout(timer)
+      const asked = ctor
+        .install({ langs: [lang], processLocally: true })
+        .then((ok) => ok === true)
+        .catch(() => false)
+      const timeout = new Promise<boolean>((done) => timer.set(() => done(false), INSTALL_TIMEOUT_MS))
+      const ok = await Promise.race([asked, timeout])
       if (ok) modes.set(lang, Promise.resolve('local'))
       return ok
-    })
+    } catch {
+      return false
+    } finally {
+      timer.clear()
+    }
   }
 
   const listen = (lang: string, options: ListenOptions): Session => {

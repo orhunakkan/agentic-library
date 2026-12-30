@@ -1,9 +1,8 @@
 import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
-import { Check } from 'lucide-react'
 import { useId } from 'react'
 import { menuItem, menuPopup } from '~/client/components/menu-styles'
-import { pill } from './PlayerFrames'
+import { MenuRadioCheck, pill, SHEET_MENU_POSITIONER } from './PlayerFrames'
 import { speedsUpTo, speedText } from './speed'
 
 /**
@@ -32,7 +31,7 @@ export function SpeedMenu({
         {text}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
+        <Menu.Positioner {...SHEET_MENU_POSITIONER}>
           <Menu.Popup aria-label={t`Speed`} aria-describedby={note ? noteId : undefined} className={menuPopup}>
             <Menu.RadioGroup value={speed} onValueChange={(value: number) => onChange(value)}>
               {choices.map((choice) => (
@@ -44,11 +43,7 @@ export function SpeedMenu({
                   data-testid="player-speed-choice"
                   data-key={String(choice)}
                 >
-                  <span className="grid size-4 place-items-center">
-                    <Menu.RadioItemIndicator>
-                      <Check className="size-4 text-accent" aria-hidden />
-                    </Menu.RadioItemIndicator>
-                  </span>
+                  <MenuRadioCheck />
                   {choice}×
                 </Menu.RadioItem>
               ))}

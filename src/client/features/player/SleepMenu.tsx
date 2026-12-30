@@ -1,8 +1,8 @@
 import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
-import { Check, Moon } from 'lucide-react'
+import { Moon } from 'lucide-react'
 import { menuItem, menuPopup } from '~/client/components/menu-styles'
-import { pill } from './PlayerFrames'
+import { MenuRadioCheck, pill, SHEET_MENU_POSITIONER } from './PlayerFrames'
 import { usePlayer } from './PlayerProvider'
 import { choiceLabel, label, type Part, SLEEP_CHOICES, type SleepChoice } from './sleep'
 
@@ -17,7 +17,7 @@ export function SleepMenu({ part }: { part: Part }) {
         {timer ? t(timer) : t`Sleep timer`}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="top" align="start" sideOffset={8} collisionPadding={12} className="z-[100]">
+        <Menu.Positioner {...SHEET_MENU_POSITIONER}>
           <Menu.Popup aria-label={t`Sleep timer`} className={menuPopup}>
             <Menu.RadioGroup value={sleepChoice} onValueChange={(value: SleepChoice) => setSleep(value)}>
               {SLEEP_CHOICES.map((choice) => (
@@ -29,11 +29,7 @@ export function SleepMenu({ part }: { part: Part }) {
                   data-testid="player-sleep-choice"
                   data-key={String(choice)}
                 >
-                  <span className="grid size-4 place-items-center">
-                    <Menu.RadioItemIndicator>
-                      <Check className="size-4 text-accent" aria-hidden />
-                    </Menu.RadioItemIndicator>
-                  </span>
+                  <MenuRadioCheck />
                   {t(choiceLabel(choice, part))}
                 </Menu.RadioItem>
               ))}

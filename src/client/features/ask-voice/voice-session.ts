@@ -123,6 +123,109 @@ function initialVoiceState(storage: Storage | null): VoiceState {
   }
 }
 
+interface StandbyControlDeps {
+  recognition: Recognition | null
+  lang: () => string
+  state: () => VoiceState
+  track: () => MediaStreamTrack | null | undefined
+  dispatch: (event: VoiceEvent) => void
+  onTakeOver: (takenSession: Session) => void
+  onListened: (event: VoiceEvent) => void
+  onGiveUpTrack: () => void
+  onRefreshMic: () => void
+}
+
+/**
+ * Owns the standby recognition that listens over an answer for the reader to barge in by speaking, handing the active
+ * recognition back to `createMicControl` through `onTakeOver` once the reader's own words are heard.
+ */
+function createStandbyControl(deps: StandbyControlDeps) {
+  /** The recognition listening over an answer for the reader to talk, until it hears them. */
+  let standby: Session | null = null
+  /** What Folio has said of the answer so far, to tell its own voice from the reader's. */
+  let said: string[] = []
+  let restarts = 0
+
+  const drop = () => {
+    standby?.abort()
+    standby = null
+  }
+
+  /** Listens over an answer for the reader, on the conversation's track, while one is open and the answer isn't the last. */
+  const wants = () => {
+    const current = deps.state()
+    const { phase, talking, asked, local } = current.turn
+    return phase === 'speaking' && talking && local && asked < MAX_QUESTIONS && current.interrupt && live(deps.track())
+  }
+
+  const start = (track: MediaStreamTrack) => {
+    if (!deps.recognition) return
+    let taken = false
+    let heard = ''
+    const lang = deps.lang()
+    const speech = (text: string) => readerSpeech(text, said.join(' '), lang)
+    /**
+     * A standby the browser ended, or that failed, is dropped without a word, and starts again a few times. After that
+     * the microphone closes, so nothing says talking interrupts; the next question opens it again.
+     */
+    const lost = () => {
+      if (standby !== mine) return
+      standby = null
+      if (restarts++ < STANDBY_RESTARTS) sync()
+      else deps.onGiveUpTrack()
+      deps.onRefreshMic()
+    }
+    const finishOrLose = (event: VoiceEvent) => {
+      if (!taken) return lost()
+      deps.onListened(event)
+    }
+    const mine: Session = deps.recognition.listen(lang, {
+      local: true,
+      track,
+      standby: true,
+      onInterim: (text) => {
+        if (taken) {
+          heard = speech(text) ?? heard
+          deps.dispatch({ type: 'interim', text: heard })
+          return
+        }
+        const words = speech(text)
+        if (!words || standby !== mine) return
+        taken = true
+        heard = words
+        standby = null
+        deps.onTakeOver(mine)
+        mine.take()
+        deps.dispatch({ type: 'reader-spoke', text: words })
+      },
+      onFinal: (text) => finishOrLose({ type: 'final', text: speech(text) ?? heard }),
+      onError: (code) => finishOrLose({ type: 'recognition-error', code }),
+      onAborted: () => finishOrLose({ type: 'recognition-error', code: 'aborted' }),
+    })
+    standby = mine
+  }
+
+  function sync() {
+    const track = deps.track()
+    if (wants() && live(track)) {
+      if (!standby) start(track)
+    } else drop()
+  }
+
+  return {
+    active: () => standby !== null,
+    drop,
+    sync,
+    resetSpeech: () => {
+      said = []
+      restarts = 0
+    },
+    noteSaid: (text: string) => {
+      said.push(text)
+    },
+  }
+}
+
 interface MicControlDeps {
   recognition: Recognition | null
   openMicrophone: () => Promise<OpenedMicrophone>
@@ -142,35 +245,15 @@ function createMicControl(deps: MicControlDeps) {
   let conversation: Conversation | null = null
   /** Counts the conversation's openings of the microphone, so one whose tone outlives it opens nothing. */
   let openings = 0
-  /** The recognition listening over an answer for the reader to talk, until it hears them. */
-  let standby: Session | null = null
-  /** What Folio has said of the answer so far, to tell its own voice from the reader's. */
-  let said: string[] = []
-  let restarts = 0
 
   const refreshMic = () => {
-    const open = session !== null || standby !== null || live(conversation?.track)
+    const open = session !== null || standby.active() || live(conversation?.track)
     if (open !== deps.state().micOpen) deps.onMicOpen(open)
   }
 
   const stopTrack = () => {
     conversation?.track?.stop()
     if (conversation) conversation.track = null
-  }
-
-  const dropStandby = () => {
-    standby?.abort()
-    standby = null
-  }
-
-  const closeConversation = () => {
-    const closing = conversation
-    dropStandby()
-    stopTrack()
-    conversation = null
-    closing?.cue.close()
-    closing?.letSleep()
-    refreshMic()
   }
 
   /**
@@ -181,6 +264,30 @@ function createMicControl(deps: MicControlDeps) {
     session = null
     if (!deps.state().interrupt) stopTrack()
     deps.dispatch(event)
+  }
+
+  const standby = createStandbyControl({
+    recognition,
+    lang: deps.lang,
+    state: deps.state,
+    track: () => conversation?.track,
+    dispatch: deps.dispatch,
+    onTakeOver: (takenSession) => {
+      session = takenSession
+    },
+    onListened: listened,
+    onGiveUpTrack: stopTrack,
+    onRefreshMic: refreshMic,
+  })
+
+  const closeConversation = () => {
+    const closing = conversation
+    standby.drop()
+    stopTrack()
+    conversation = null
+    closing?.cue.close()
+    closing?.letSleep()
+    refreshMic()
   }
 
   const listen = ({
@@ -216,6 +323,21 @@ function createMicControl(deps: MicControlDeps) {
     return opened
   }
 
+  const resolveConversationTrack = async (
+    mine: Conversation,
+    still: () => boolean,
+  ): Promise<{ ok: true; track?: MediaStreamTrack } | { ok: false }> => {
+    const opened = await trackFor(mine)
+    if (!still()) return { ok: false }
+    if ('track' in opened) return { ok: true, track: opened.track }
+    if (opened.problem === 'failed') {
+      mine.withoutTrack = true
+      return { ok: true }
+    }
+    deps.dispatch({ type: 'recognition-error', code: opened.problem })
+    return { ok: false }
+  }
+
   /**
    * Opens the microphone for a conversation's question: the tone, then a recognition, on the conversation's track when
    * it interrupts by talking. Nothing opens when the conversation ended or opened the microphone again meanwhile.
@@ -227,84 +349,13 @@ function createMicControl(deps: MicControlDeps) {
       const { turn } = deps.state()
       return opening === openings && conversation === mine && turn.talking && turn.phase === 'listening'
     }
-    let track: MediaStreamTrack | undefined
-    if (mine && local && deps.state().interrupt && !mine.withoutTrack) {
-      const opened = await trackFor(mine)
-      if (!still()) return
-      if ('track' in opened) track = opened.track
-      else if (opened.problem === 'failed') mine.withoutTrack = true
-      else return deps.dispatch({ type: 'recognition-error', code: opened.problem })
-    }
+    const resolved: { ok: true; track?: MediaStreamTrack } | { ok: false } =
+      mine && local && deps.state().interrupt && !mine.withoutTrack
+        ? await resolveConversationTrack(mine, still)
+        : { ok: true }
+    if (!resolved.ok) return
     await mine?.cue.play()
-    if (still()) listen({ local, giveUpAfterMs: CONVERSATION_SILENCE_MS, track })
-  }
-
-  /** Listens over an answer for the reader, on the conversation's track, while one is open and the answer isn't the last. */
-  const wantsStandby = () => {
-    const current = deps.state()
-    const { phase, talking, asked, local } = current.turn
-    return (
-      phase === 'speaking' &&
-      talking &&
-      local &&
-      asked < MAX_QUESTIONS &&
-      current.interrupt &&
-      live(conversation?.track)
-    )
-  }
-
-  const startStandby = (track: MediaStreamTrack) => {
-    if (!recognition) return
-    let taken = false
-    let heard = ''
-    const lang = deps.lang()
-    const speech = (text: string) => readerSpeech(text, said.join(' '), lang)
-    /**
-     * A standby the browser ended, or that failed, is dropped without a word, and starts again a few times. After that
-     * the microphone closes, so nothing says talking interrupts; the next question opens it again.
-     */
-    const lost = () => {
-      if (standby !== mine) return
-      standby = null
-      if (restarts++ < STANDBY_RESTARTS) syncStandby()
-      else stopTrack()
-      refreshMic()
-    }
-    const finishOrLose = (event: VoiceEvent) => {
-      if (!taken) return lost()
-      listened(event)
-    }
-    const mine: Session = recognition.listen(lang, {
-      local: true,
-      track,
-      standby: true,
-      onInterim: (text) => {
-        if (taken) {
-          heard = speech(text) ?? heard
-          deps.dispatch({ type: 'interim', text: heard })
-          return
-        }
-        const words = speech(text)
-        if (!words || standby !== mine) return
-        taken = true
-        heard = words
-        standby = null
-        session = mine
-        mine.take()
-        deps.dispatch({ type: 'reader-spoke', text: words })
-      },
-      onFinal: (text) => finishOrLose({ type: 'final', text: speech(text) ?? heard }),
-      onError: (code) => finishOrLose({ type: 'recognition-error', code }),
-      onAborted: () => finishOrLose({ type: 'recognition-error', code: 'aborted' }),
-    })
-    standby = mine
-  }
-
-  function syncStandby() {
-    const track = conversation?.track
-    if (wantsStandby() && live(track)) {
-      if (!standby) startStandby(track)
-    } else dropStandby()
+    if (still()) listen({ local, giveUpAfterMs: CONVERSATION_SILENCE_MS, track: resolved.track })
   }
 
   const carryOn = () => {
@@ -335,20 +386,98 @@ function createMicControl(deps: MicControlDeps) {
     carryOn,
     stopTrack,
     disableInterrupt: () => {
-      dropStandby()
+      standby.drop()
       /** A question being heard on the track finishes on it first. */
       if (!session) stopTrack()
       refreshMic()
     },
-    syncStandby,
+    syncStandby: standby.sync,
     refreshMic,
-    resetSpeech: () => {
-      said = []
-      restarts = 0
-    },
-    noteSaid: (text: string) => {
-      said.push(text)
-    },
+    resetSpeech: standby.resetSpeech,
+    noteSaid: standby.noteSaid,
+  }
+}
+
+interface EffectRunnerDeps {
+  recognition: Recognition | null
+  aside: () => Aside
+  storage: Storage | null
+  busy: () => boolean
+  send: (text: string, conversation: boolean) => void
+  stopAnswer: () => void
+  mic: ReturnType<typeof createMicControl>
+  lang: () => string
+  state: () => VoiceState
+  emit: (patch: Partial<VoiceState>) => void
+  dispatch: (event: VoiceEvent) => void
+  ifLangUnchanged: <T>(promise: Promise<T>, use: (value: T) => void) => void
+  say: (utterances: string[]) => void
+  beginAnswering: () => void
+}
+
+function createEffectRunner(deps: EffectRunnerDeps) {
+  return (effect: Effect): void => {
+    switch (effect.type) {
+      case 'hush':
+        deps.aside().hush()
+        return
+      case 'listen':
+        deps.mic.listen({ local: effect.local })
+        return
+      case 'cue-listen':
+        void deps.mic.listenAfterCue(effect.local)
+        return
+      case 'carry-on': {
+        const played = deps.mic.carryOn()
+        deps.emit({ ended: conversationEndFor({ limit: effect.limit, played }) })
+        return
+      }
+      case 'ended':
+        deps.emit({ ended: 'ended' })
+        return
+      case 'stop-listening':
+        deps.mic.stopListening()
+        return
+      case 'abort-listening':
+        deps.mic.abortListening()
+        return
+      case 'install':
+        if (!deps.recognition) return
+        deps.ifLangUnchanged(deps.recognition.install(deps.lang()), (ok) => {
+          if (ok) deps.emit({ mode: 'local' })
+          deps.dispatch({ type: 'installed', ok })
+        })
+        return
+      case 'consented':
+        setOnlineAgreed(deps.storage, true)
+        deps.emit({ consented: true })
+        return
+      case 'send': {
+        const current = deps.state()
+        if (deps.busy()) {
+          deps.dispatch({ type: 'answer-end', outcome: 'failed', utterances: [], speak: current.speak })
+          return
+        }
+        deps.beginAnswering()
+        /** Nothing can interrupt the last question's answer, so the microphone closes now. */
+        if (current.turn.talking && current.turn.asked >= MAX_QUESTIONS) deps.mic.stopTrack()
+        deps.send(effect.text, current.turn.talking)
+        return
+      }
+      case 'say':
+        deps.mic.resetSpeech()
+        deps.say(effect.utterances)
+        return
+      case 'append':
+        deps.aside().append(effect.utterances)
+        return
+      case 'stop-speaking':
+        deps.aside().stop()
+        return
+      case 'stop-answer':
+        deps.stopAnswer()
+        return
+    }
   }
 }
 
@@ -406,67 +535,24 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     })
   }
 
-  const run = (effect: Effect) => {
-    switch (effect.type) {
-      case 'hush':
-        aside().hush()
-        return
-      case 'listen':
-        mic.listen({ local: effect.local })
-        return
-      case 'cue-listen':
-        void mic.listenAfterCue(effect.local)
-        return
-      case 'carry-on': {
-        const played = mic.carryOn()
-        emit({ ended: conversationEndFor({ limit: effect.limit, played }) })
-        return
-      }
-      case 'ended':
-        emit({ ended: 'ended' })
-        return
-      case 'stop-listening':
-        mic.stopListening()
-        return
-      case 'abort-listening':
-        mic.abortListening()
-        return
-      case 'install':
-        if (!recognition) return
-        ifLangUnchanged(recognition.install(lang), (ok) => {
-          if (ok) emit({ mode: 'local' })
-          dispatch({ type: 'installed', ok })
-        })
-        return
-      case 'consented':
-        setOnlineAgreed(storage, true)
-        emit({ consented: true })
-        return
-      case 'send':
-        if (deps.busy()) {
-          dispatch({ type: 'answer-end', outcome: 'failed', utterances: [], speak: state.speak })
-          return
-        }
-        answering = { feed: createSpeechFeed(lang), aloud: state.turn.talking }
-        /** Nothing can interrupt the last question's answer, so the microphone closes now. */
-        if (state.turn.talking && state.turn.asked >= MAX_QUESTIONS) mic.stopTrack()
-        deps.send(effect.text, state.turn.talking)
-        return
-      case 'say':
-        mic.resetSpeech()
-        say(effect.utterances)
-        return
-      case 'append':
-        aside().append(effect.utterances)
-        return
-      case 'stop-speaking':
-        aside().stop()
-        return
-      case 'stop-answer':
-        deps.stopAnswer()
-        return
-    }
-  }
+  const run = createEffectRunner({
+    recognition,
+    aside,
+    storage,
+    busy: deps.busy,
+    send: deps.send,
+    stopAnswer: deps.stopAnswer,
+    mic,
+    lang: () => lang,
+    state: () => state,
+    emit,
+    dispatch,
+    ifLangUnchanged,
+    say,
+    beginAnswering: () => {
+      answering = { feed: createSpeechFeed(lang), aloud: state.turn.talking }
+    },
+  })
 
   function dispatch(event: VoiceEvent) {
     const { talking } = state.turn

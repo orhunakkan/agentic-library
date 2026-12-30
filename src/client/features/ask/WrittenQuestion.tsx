@@ -134,7 +134,6 @@ export function WrittenQuestion({
         <AnswerResult
           question={question}
           marking={marking}
-          failed={failed}
           why={why}
           resultRef={result}
           actions={actions}
@@ -163,10 +162,110 @@ function FailedMarkActions({ onRetry, onMarkAs }: { onRetry: () => void; onMarkA
   )
 }
 
+function MarkedDetails({
+  question,
+  right,
+  onMarkAs,
+  onNavigate,
+  save,
+}: {
+  question: ThreadWritten
+  right: boolean
+  onMarkAs: (right: boolean) => void
+  onNavigate?: () => void
+  save: ReactNode
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <p className="flex items-center gap-1 font-medium" data-testid="quiz-verdict">
+        {right ? <Check className="size-3.5" aria-hidden /> : <X className="size-3.5" aria-hidden />}
+        {t(verdict(question))}
+      </p>
+      {question.feedback && <p data-testid="quiz-feedback">{question.feedback}</p>}
+      <RightAnswer question={question} />
+      <div className="flex gap-1">
+        <span className="shrink-0">{t`Why:`}</span>
+        <div className="min-w-0 flex-1">
+          <AnswerText text={question.why} citations={question.citations} onNavigate={onNavigate} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-end gap-x-3">
+        {save}
+        {question.given && (
+          <button type="button" onClick={() => onMarkAs(!right)} data-testid="quiz-overrule" className={quietButton}>
+            {right ? t`Count it as wrong` : t`Count it as right`}
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
+function FailedMarkDetails({
+  question,
+  why,
+  onRetry,
+  onMarkAs,
+}: {
+  question: ThreadWritten
+  why: string
+  onRetry: () => void
+  onMarkAs: (right: boolean) => void
+}) {
+  return (
+    <>
+      <p data-testid="quiz-mark-problem">{why}</p>
+      <RightAnswer question={question} />
+      <FailedMarkActions onRetry={onRetry} onMarkAs={onMarkAs} />
+    </>
+  )
+}
+
+function ResultDetails({
+  question,
+  marking,
+  why,
+  onRetry,
+  onMarkAs,
+  onOverrule,
+  onNavigate,
+  save,
+}: {
+  question: ThreadWritten
+  marking: Marking | null
+  why: string
+  onRetry: () => void
+  onMarkAs: (right: boolean) => void
+  onOverrule: (right: boolean) => void
+  onNavigate?: () => void
+  save: ReactNode
+}) {
+  const { t } = useLingui()
+  if (question.right !== null) {
+    return (
+      <MarkedDetails
+        question={question}
+        right={question.right}
+        onMarkAs={onOverrule}
+        onNavigate={onNavigate}
+        save={save}
+      />
+    )
+  }
+  if (marking === 'marking') {
+    return (
+      <p className="animate-pulse text-r-muted" data-testid="quiz-marking">
+        {t`Marking…`}
+      </p>
+    )
+  }
+  return <FailedMarkDetails question={question} why={why} onRetry={onRetry} onMarkAs={onMarkAs} />
+}
+
 function AnswerResult({
   question,
   marking,
-  failed,
   why,
   resultRef,
   actions,
@@ -175,7 +274,6 @@ function AnswerResult({
 }: {
   question: ThreadWritten
   marking: Marking | null
-  failed: boolean
   why: string
   resultRef: RefObject<HTMLDivElement | null>
   actions: WrittenActions
@@ -200,55 +298,22 @@ function AnswerResult({
           {given}
         </p>
       )}
-      {marking === 'marking' && right === null && (
-        <p className="animate-pulse text-r-muted" data-testid="quiz-marking">
-          {t`Marking…`}
-        </p>
-      )}
-      {failed && <p data-testid="quiz-mark-problem">{why}</p>}
-      {right !== null && (
-        <p className="flex items-center gap-1 font-medium" data-testid="quiz-verdict">
-          {right ? <Check className="size-3.5" aria-hidden /> : <X className="size-3.5" aria-hidden />}
-          {t(verdict(question))}
-        </p>
-      )}
-      {right !== null && question.feedback && <p data-testid="quiz-feedback">{question.feedback}</p>}
-      {(failed || right !== null) && <RightAnswer question={question} />}
-      {failed && (
-        <FailedMarkActions
-          onRetry={() => {
-            focusResult()
-            actions.retry()
-          }}
-          onMarkAs={(own) => {
-            focusResult()
-            actions.markAs(own)
-          }}
-        />
-      )}
-      {right !== null && (
-        <>
-          <div className="flex gap-1">
-            <span className="shrink-0">{t`Why:`}</span>
-            <div className="min-w-0 flex-1">
-              <AnswerText text={question.why} citations={question.citations} onNavigate={onNavigate} />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-end gap-x-3">
-            {save}
-            {given && (
-              <button
-                type="button"
-                onClick={() => actions.markAs(!right)}
-                data-testid="quiz-overrule"
-                className={quietButton}
-              >
-                {right ? t`Count it as wrong` : t`Count it as right`}
-              </button>
-            )}
-          </div>
-        </>
-      )}
+      <ResultDetails
+        question={question}
+        marking={marking}
+        why={why}
+        onRetry={() => {
+          focusResult()
+          actions.retry()
+        }}
+        onMarkAs={(own) => {
+          focusResult()
+          actions.markAs(own)
+        }}
+        onOverrule={actions.markAs}
+        onNavigate={onNavigate}
+        save={save}
+      />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { readItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
+import { readItem, removeItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
 import { parseThreadValue, type Thread } from '~/shared/ask/thread'
 import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 
@@ -26,9 +26,7 @@ export function saveThread(storage: Storage | null, bookSlug: string, thread: Th
 }
 
 export function clearThread(storage: Storage | null, bookSlug: string): void {
-  try {
-    storage?.removeItem(threadKey(bookSlug))
-  } catch {}
+  removeItem(storage, threadKey(bookSlug))
 }
 
 export function clearPrivateThreads(storage: Storage | null): void {
@@ -48,7 +46,7 @@ export function saveUnsaved(storage: Storage | null, bookSlug: string, id: strin
 }
 
 export function clearUnsaved(storage: Storage | null, bookSlug: string, id: string): void {
-  removeKeys(storage, (key) => key === `${unsavedPrefix(bookSlug)}${id}`)
+  removeItem(storage, `${unsavedPrefix(bookSlug)}${id}`)
 }
 
 /** The book's unsaved copies, in the order storage lists them; one that doesn't read as a thread is left out. */

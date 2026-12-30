@@ -56,6 +56,13 @@ function parseAskEvent(line: string): AskEvent | null {
   }
 }
 
+function* eventsIn(lines: readonly string[]): Generator<AskEvent> {
+  for (const line of lines) {
+    const event = parseAskEvent(line)
+    if (event) yield event
+  }
+}
+
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AskEvent> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
@@ -66,10 +73,7 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
       buffer += decoder.decode(value, { stream: !done })
       const lines = buffer.split('\n')
       buffer = done ? '' : (lines.pop() ?? '')
-      for (const line of lines) {
-        const event = parseAskEvent(line)
-        if (event) yield event
-      }
+      yield* eventsIn(lines)
       if (done) return
     }
   } finally {
