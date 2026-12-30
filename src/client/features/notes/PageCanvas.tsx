@@ -170,10 +170,7 @@ function drawDashed(
 /** Draws a closed dashed rectangle in page units, `SELECTION_LINE` CSS pixels wide whatever the zoom. */
 function drawDashedBox(
   context: CanvasRenderingContext2D,
-  minX: number,
-  minY: number,
-  maxX: number,
-  maxY: number,
+  { minX, minY, maxX, maxY }: Box,
   pixelsPerUnit: number,
   pageColor: PageColor,
 ) {
@@ -195,8 +192,7 @@ function drawLiveOverlay(
       const [dx, dy] = live.by
       context.translate(dx, dy)
       for (const stroke of inDrawOrder(live.strokes)) drawStroke(context, stroke, pageColor)
-      const { minX, minY, maxX, maxY } = live.around
-      drawDashedBox(context, minX, minY, maxX, maxY, pixelsPerUnit, pageColor)
+      drawDashedBox(context, live.around, pixelsPerUnit, pageColor)
       return
     }
     case 'resize': {
@@ -204,9 +200,13 @@ function drawLiveOverlay(
       /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
       for (const stroke of inDrawOrder(scaleStrokes(live.strokes, [minX, minY], live.factor)))
         drawStroke(context, stroke, pageColor)
-      const right = minX + (maxX - minX) * live.factor
-      const bottom = minY + (maxY - minY) * live.factor
-      drawDashedBox(context, minX, minY, right, bottom, pixelsPerUnit, pageColor)
+      const scaled: Box = {
+        minX,
+        minY,
+        maxX: minX + (maxX - minX) * live.factor,
+        maxY: minY + (maxY - minY) * live.factor,
+      }
+      drawDashedBox(context, scaled, pixelsPerUnit, pageColor)
       return
     }
     case 'draw':
@@ -217,33 +217,36 @@ function drawLiveOverlay(
 }
 
 /** Builds the initial `Live` state when a drawing, erasing, or selecting pointer goes down. */
-function startLive(
-  mode: PointerMode,
-  event: ReactPointerEvent<HTMLDivElement>,
-  box: PageBox,
-  camera: Camera,
-  selected: readonly Stroke[],
-  x: number,
-  y: number,
-  pressure: number,
-): Live {
-  const { pointerId } = event
+function startLive({
+  mode,
+  event,
+  box,
+  camera,
+  selected,
+  point,
+}: {
+  mode: PointerMode
+  event: ReactPointerEvent<HTMLDivElement>
+  box: PageBox
+  camera: Camera
+  selected: readonly Stroke[]
+  point: readonly [number, number, number]
+}): Live {
+  const [x, y, pressure] = point
+  const base: LiveBase = { pointerId: event.pointerId, box, camera }
   if (mode.kind === 'ink') {
-    const stroke = { ...mode.ink, points: [x, y, pressure] }
-    return { kind: 'draw', pointerId, box, camera, ended: [], stroke, points: 1 }
+    return { ...base, kind: 'draw', ended: [], stroke: { ...mode.ink, points: [x, y, pressure] }, points: 1 }
   }
-  if (mode.kind === 'erase') {
-    return { kind: 'erase', pointerId, box, camera, at: [x, y] }
-  }
+  if (mode.kind === 'erase') return { ...base, kind: 'erase', at: [x, y] }
   const around = selected.length > 0 ? selectionBox(selected) : null
   const onHandle = event.target instanceof Element && event.target.closest('[data-selection-resize]')
   if (around && onHandle) {
-    return { kind: 'resize', pointerId, box, camera, strokes: selected, around, from: [x, y], factor: 1 }
+    return { ...base, kind: 'resize', strokes: selected, around, from: [x, y], factor: 1 }
   }
   if (around && inside(around, x, y)) {
-    return { kind: 'move', pointerId, box, camera, strokes: selected, around, from: [x, y], by: [0, 0] }
+    return { ...base, kind: 'move', strokes: selected, around, from: [x, y], by: [0, 0] }
   }
-  return { kind: 'lasso', pointerId, box, camera, path: [x, y] }
+  return { ...base, kind: 'lasso', path: [x, y] }
 }
 
 type DrawLive = Extract<Live, { kind: 'draw' }>
@@ -260,21 +263,21 @@ function advanceDrawLive(live: DrawLive, pagePoint: readonly [number, number, nu
   return true
 }
 
+interface StepLiveContext {
+  room: PageRoom
+  moving: boolean
+  onErase: (path: number[] | null) => void
+  onStartMoving: () => void
+}
+
 /** Updates `live` in place for one pointer sample; returns false to stop processing remaining coalesced points. */
-function stepLive(
-  live: Live,
-  pagePoint: readonly [number, number, number],
-  room: PageRoom,
-  moving: boolean,
-  onErase: (path: number[] | null) => void,
-  onStartMoving: () => void,
-): boolean {
+function stepLive(live: Live, pagePoint: readonly [number, number, number], context: StepLiveContext): boolean {
   switch (live.kind) {
     case 'draw':
-      return advanceDrawLive(live, pagePoint, room)
+      return advanceDrawLive(live, pagePoint, context.room)
     case 'erase':
       if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
-        onErase([...live.at, pagePoint[0], pagePoint[1]])
+        context.onErase([...live.at, pagePoint[0], pagePoint[1]])
         live.at = [pagePoint[0], pagePoint[1]]
       }
       return true
@@ -283,13 +286,13 @@ function stepLive(
       return true
     case 'move':
       live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
-      if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) onStartMoving()
+      if (!context.moving && (live.by[0] !== 0 || live.by[1] !== 0)) context.onStartMoving()
       return true
     case 'resize': {
       const { around } = live
       const factor = cornerFactor(around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
       live.factor = clampScale(around, [around.minX, around.minY], factor)
-      if (!moving && live.factor !== 1) onStartMoving()
+      if (!context.moving && live.factor !== 1) context.onStartMoving()
       return true
     }
   }
@@ -298,32 +301,37 @@ function stepLive(
 /** Commits a finished pointer interaction to its page callback and redraws the overlay when one was drawn. */
 function commitLive(
   live: Live,
-  strokes: readonly Stroke[],
-  callbacks: CanvasPointerCallbacks,
-  scheduleDraw: () => void,
-  setMoving: (moving: boolean) => void,
+  {
+    strokes,
+    callbacks,
+    scheduleDraw,
+    setMoving,
+  }: {
+    strokes: readonly Stroke[]
+    callbacks: CanvasPointerCallbacks
+    scheduleDraw: () => void
+    setMoving: (moving: boolean) => void
+  },
 ): void {
+  if (live.kind === 'erase') {
+    callbacks.onErase(null)
+    return
+  }
+  scheduleDraw()
   switch (live.kind) {
-    case 'erase':
-      callbacks.onErase(null)
-      return
     case 'draw':
-      scheduleDraw()
       callbacks.onStrokes([...live.ended, live.stroke])
       return
     case 'lasso':
-      scheduleDraw()
       callbacks.onSelect?.(strokesInLasso(strokes, live.path))
       return
     case 'move': {
-      scheduleDraw()
       setMoving(false)
       const [dx, dy] = live.by
       if (dx !== 0 || dy !== 0) callbacks.onMove?.(dx, dy)
       return
     }
     case 'resize':
-      scheduleDraw()
       setMoving(false)
       if (live.factor !== 1) callbacks.onResize?.(live.factor)
       return
@@ -757,20 +765,25 @@ function useCanvasPointer({
     const box = { left: rect.left, top: rect.top, width: rect.width, shownHeight }
     /** The camera a wheel moved to may not be rendered yet, and the pen draws where the page now is. */
     const camera = cameraRef.current
-    const [x, y, pressure] = toPagePoint(event, box, camera)
-    const live = startLive(mode, event, box, camera, selected, x, y, pressure)
+    const point = toPagePoint(event, box, camera)
+    const live = startLive({ mode, event, box, camera, selected, point })
     liveRef.current = live
     if (live.kind === 'draw') scheduleDraw()
-    else if (live.kind === 'erase') callbacks.onErase([x, y])
+    else if (live.kind === 'erase') callbacks.onErase([point[0], point[1]])
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
-    const startMoving = () => setMoving(true)
+    const stepContext: StepLiveContext = {
+      room,
+      moving,
+      onErase: callbacks.onErase,
+      onStartMoving: () => setMoving(true),
+    }
     for (const point of pointsOf(event.nativeEvent)) {
       const pagePoint = toPagePoint(point, live.box, live.camera)
-      if (!stepLive(live, pagePoint, room, moving, callbacks.onErase, startMoving)) break
+      if (!stepLive(live, pagePoint, stepContext)) break
     }
     if (live.kind !== 'erase') scheduleDraw()
   }
@@ -779,7 +792,7 @@ function useCanvasPointer({
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
     liveRef.current = null
-    commitLive(live, strokes, callbacks, scheduleDraw, setMoving)
+    commitLive(live, { strokes, callbacks, scheduleDraw, setMoving })
   }
 
   return { onPointerDown, onPointerMove, endPointer }

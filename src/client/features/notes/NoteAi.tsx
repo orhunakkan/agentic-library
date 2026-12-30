@@ -93,6 +93,25 @@ const SENT_TEXT: Record<AiProvider, MessageDescriptor> = {
   compatible: msg`Folio draws each page as an image and sends it to your own endpoint. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
 }
 
+/** The summary of the note's pages, with Copy and Report. */
+function NoteSummary({ summary }: { summary: string }) {
+  const { t } = useLingui()
+  return (
+    <section className="mt-5" aria-label={t`Summary`}>
+      <p
+        className="max-h-[45vh] overflow-y-auto text-[14.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+        data-testid="note-ai-summary-text"
+      >
+        {summary}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <CopyButton text={summary} testId="note-ai-copy" statusTestId="note-ai-copied" />
+        <ReportAnswer key={summary} surface="note" text={summary} site />
+      </div>
+    </section>
+  )
+}
+
 /** The cards a note's text gave, each saved to the note's book at its place, one at a time or all together. */
 function NoteCards({ value }: { value: NoteCardsValue }) {
   const { t } = useLingui()
@@ -284,21 +303,28 @@ function useNoteAiSession({
     setCards(null)
   }
 
+  /** Runs one task to completion, retrying once if the server reports unread pages. */
+  const runTask = async (chosen: Task, signal: AbortSignal): Promise<NoteAiStop | null> => {
+    const readStop = await readPages(signal)
+    if (readStop || signal.aborted) return readStop
+    if (chosen === 'read') {
+      setDone(true)
+      return null
+    }
+    const finishStop = await finish(chosen, signal)
+    if (finishStop?.problem !== 'unread' || signal.aborted) return finishStop
+    /** Pages the server has no current text for, though the editor thought so: read them, then try once more. */
+    const retryStop = await readPages(signal, new Set(finishStop.pageIds))
+    if (retryStop || signal.aborted) return retryStop
+    return finish(chosen, signal)
+  }
+
   const start = async (chosen: Task) => {
     const aborts = new AbortController()
     controller.current = aborts
     setTask(chosen)
     clearAnswers()
-    let stopped = await readPages(aborts.signal)
-    if (!stopped && !aborts.signal.aborted) {
-      if (chosen === 'read') setDone(true)
-      else stopped = await finish(chosen, aborts.signal)
-    }
-    /** Pages the server has no current text for, though the editor thought so: read them, then try once more. */
-    if (stopped?.problem === 'unread' && !aborts.signal.aborted && chosen !== 'read') {
-      stopped = await readPages(aborts.signal, new Set(stopped.pageIds))
-      if (!stopped && !aborts.signal.aborted) stopped = await finish(chosen, aborts.signal)
-    }
+    const stopped = await runTask(chosen, aborts.signal)
     if (controller.current !== aborts) return
     controller.current = null
     setTask(null)
@@ -448,20 +474,7 @@ export function NoteAi({
             <NoteAiProblemText stop={session.stop} provider={provider} />
           </Notice>
         )}
-        {session.summary !== null && (
-          <section className="mt-5" aria-label={t`Summary`}>
-            <p
-              className="max-h-[45vh] overflow-y-auto text-[14.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
-              data-testid="note-ai-summary-text"
-            >
-              {session.summary}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <CopyButton text={session.summary} testId="note-ai-copy" statusTestId="note-ai-copied" />
-              <ReportAnswer key={session.summary} surface="note" text={session.summary} site />
-            </div>
-          </section>
-        )}
+        {session.summary !== null && <NoteSummary summary={session.summary} />}
         {session.cards && <NoteCards value={session.cards} />}
         <Answers answered={session.answered} pages={pages} onShowPage={showAnswerPage} />
         <div className="mt-6">
