@@ -37,6 +37,17 @@ const OPENAI_MESSAGES: Partial<Record<AskProblem, MessageDescriptor>> = {
   refusal: msg`GPT couldn’t answer that question.`,
 }
 
+/** What changes when the question went to Gemini: every sentence that names the provider or its models. */
+const GEMINI_MESSAGES: Partial<Record<AskProblem, MessageDescriptor>> = {
+  signed_out: msg`Sign in and add a Gemini API key to ask questions about this book.`,
+  no_key: msg`Add a Gemini API key to ask questions with a Gemini model.`,
+  too_long: msg`This book is too long for Ask on Gemini for now.`,
+  key_rejected: msg`Gemini rejected your API key. Update it on the API keys page.`,
+  billing: msg`Gemini couldn’t bill your account. Check your billing in Google AI Studio.`,
+  busy: msg`Gemini is busy. Try again in a moment.`,
+  refusal: msg`Gemini couldn’t answer that question.`,
+}
+
 /** What changes when the question went to the reader's own endpoint: it is theirs, and so is its model. */
 const COMPATIBLE_MESSAGES: Partial<Record<AskProblem, MessageDescriptor>> = {
   signed_out: msg`Sign in and save your endpoint to ask questions about this book.`,
@@ -51,6 +62,7 @@ const COMPATIBLE_MESSAGES: Partial<Record<AskProblem, MessageDescriptor>> = {
 const PROVIDER_MESSAGES: Record<AiProvider, Partial<Record<AskProblem, MessageDescriptor>>> = {
   anthropic: {},
   openai: OPENAI_MESSAGES,
+  gemini: GEMINI_MESSAGES,
   compatible: COMPATIBLE_MESSAGES,
 }
 

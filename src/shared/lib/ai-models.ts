@@ -1,5 +1,5 @@
-/** Whose model answers: Anthropic's, OpenAI's, or the reader's own OpenAI-compatible endpoint's. */
-export type AiProvider = 'anthropic' | 'openai' | 'compatible'
+/** Whose model answers: Anthropic's, OpenAI's, Google's Gemini, or the reader's own OpenAI-compatible endpoint's. */
+export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'compatible'
 
 interface ProviderTraits {
   name: string
@@ -15,6 +15,7 @@ interface ProviderTraits {
 export const AI_PROVIDERS: Record<AiProvider, ProviderTraits> = {
   anthropic: { name: 'Anthropic', family: 'Claude', citations: true },
   openai: { name: 'OpenAI', family: 'GPT', citations: false },
+  gemini: { name: 'Gemini', family: 'Gemini', citations: false },
   compatible: { name: 'Your endpoint', family: 'Your model', citations: false },
 }
 
@@ -59,6 +60,25 @@ export const AI_MODELS = [
     name: 'GPT-6 Luna',
     description: 'OpenAI’s fastest and cheapest: a few cents for a first question on a long book.',
   },
+  {
+    id: 'gemini-4-carbon',
+    provider: 'gemini',
+    name: 'Gemini 4 Carbon',
+    description:
+      'Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.',
+  },
+  {
+    id: 'gemini-4-neon',
+    provider: 'gemini',
+    name: 'Gemini 4 Neon',
+    description: 'Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.',
+  },
+  {
+    id: 'gemini-helium',
+    provider: 'gemini',
+    name: 'Gemini Helium',
+    description: 'Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.',
+  },
 ] as const satisfies readonly { id: string; provider: AiProvider; name: string; description: string }[]
 
 export type AiModelId = (typeof AI_MODELS)[number]['id']
@@ -72,6 +92,7 @@ export const DEFAULT_AI_MODEL: AiModelId = 'claude-opus-5-5'
 export const XRAY_MODEL: Record<AiProvider, AiChoice> = {
   anthropic: 'claude-haiku-5-5',
   openai: 'gpt-6-luna',
+  gemini: 'gemini-helium',
   compatible: 'compatible',
 }
 

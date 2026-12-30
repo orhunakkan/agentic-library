@@ -71,6 +71,7 @@ describe('xrayProblemText', () => {
       'Anthropic rejected your API key. Update it on the API keys page.',
     )
     expect(english._(xrayProblemText('billing', 'openai'))).toMatch(/^OpenAI couldn’t bill your account/)
+    expect(english._(xrayProblemText('billing', 'gemini'))).toMatch(/^Gemini couldn’t bill your account/)
     expect(english._(xrayProblemText('busy', 'compatible'))).toBe('Your endpoint is busy. Try again in a moment.')
   })
 
@@ -96,6 +97,7 @@ describe('xrayProblemText', () => {
     ] as const)
       expect(english._(xrayProblemText(problem, 'anthropic'))).toMatch(/\.$/)
     expect(english._(xrayProblemText('no_key', 'openai'))).toContain('OpenAI')
+    expect(english._(xrayProblemText('no_key', 'gemini'))).toContain('Gemini')
     expect(english._(xrayProblemText('no_key', 'compatible'))).toContain('endpoint')
   })
 
@@ -123,13 +125,13 @@ describe('xrayProblemText', () => {
           'stopped',
         ] as const
       ).map((problem) => pseudo._(xrayProblemText(problem, 'anthropic'))),
-      ...(['anthropic', 'openai', 'compatible'] as const).map((provider) =>
+      ...(['anthropic', 'openai', 'gemini', 'compatible'] as const).map((provider) =>
         pseudo._(xrayProblemText('no_key', provider)),
       ),
       pseudo._(chaptersLabel([2])),
       pseudo._(chaptersLabel([2, 4])),
       ...groupEntries(ENTRIES, '').map((group) => pseudo._(group.title)),
     ]
-    expect(untranslatedWords(texts, ['Anthropic', 'OpenAI'])).toEqual([])
+    expect(untranslatedWords(texts, ['Anthropic', 'OpenAI', 'Gemini'])).toEqual([])
   })
 })

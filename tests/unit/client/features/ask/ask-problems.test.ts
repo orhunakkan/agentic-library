@@ -64,6 +64,22 @@ describe('problemMessage', () => {
     for (const p of problems) expect(said(p, 'openai')).not.toMatch(/Anthropic|Claude Console/)
   })
 
+  it('names Gemini when the question went to Gemini', () => {
+    const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
+    const gemini = Object.fromEntries(problems.map((p) => [p, said(p, 'gemini')]))
+    expect(gemini).toEqual({
+      ...PROBLEM_TEXT,
+      signed_out: 'Sign in and add a Gemini API key to ask questions about this book.',
+      no_key: 'Add a Gemini API key to ask questions with a Gemini model.',
+      too_long: 'This book is too long for Ask on Gemini for now.',
+      key_rejected: 'Gemini rejected your API key. Update it on the API keys page.',
+      billing: 'Gemini couldn’t bill your account. Check your billing in Google AI Studio.',
+      busy: 'Gemini is busy. Try again in a moment.',
+      refusal: 'Gemini couldn’t answer that question.',
+    })
+    for (const p of problems) expect(said(p, 'gemini')).not.toMatch(/Anthropic|Claude Console|OpenAI/)
+  })
+
   it('names the reader’s own endpoint and model when the question went there', () => {
     const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
     const own = Object.fromEntries(problems.map((p) => [p, said(p, 'compatible')]))
@@ -93,12 +109,27 @@ describe('in another language', () => {
   it('translates every problem for every provider, and the limit with its time', () => {
     const pseudo = testI18n('en-XA')
     const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
-    const texts = (['anthropic', 'openai', 'compatible'] as const).flatMap((provider) =>
+    const texts = (['anthropic', 'openai', 'gemini', 'compatible'] as const).flatMap((provider) =>
       problems.map((p) => pseudo._(problemMessage(p, provider))),
     )
     texts.push(pseudo._(failureMessage('bad_format', undefined, 'flashcards')))
     texts.push(pseudo._(failureMessage('limit', '2026-11-26T15:30:00.000Z', null, 'anthropic', 'en-XA')))
-    expect(untranslatedWords(texts, ['Folio', 'Anthropic', 'OpenAI', 'Claude', 'GPT', 'API', 'AM', 'PM'])).toEqual([])
+    expect(
+      untranslatedWords(texts, [
+        'Folio',
+        'Anthropic',
+        'OpenAI',
+        'Gemini',
+        'Google',
+        'AI',
+        'Studio',
+        'Claude',
+        'GPT',
+        'API',
+        'AM',
+        'PM',
+      ]),
+    ).toEqual([])
   })
 
   it('writes the time asking works again in the page’s locale', () => {

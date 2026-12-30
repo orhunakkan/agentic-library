@@ -459,7 +459,7 @@ const useKept = ({ book, signedIn, active }: KeptProps) => useAsk(book, PAGE_ONE
 const SETUP: AskSetup = {
   signedIn: true,
   hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
+  keys: { anthropic: true, openai: false, gemini: false, compatible: false },
   model: 'claude-opus-5-5',
   endpointModel: null,
   provider: 'anthropic',

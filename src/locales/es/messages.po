@@ -1339,6 +1339,10 @@ msgstr "Unos pocos de tus subrayados cada día, de todos tus libros."
 msgid "A figure was too large to show."
 msgstr "Una figura era demasiado grande para mostrarla."
 
+#: src/routes/account/api-keys.tsx
+msgid "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages."
+msgstr "Una clave de API de Gemini ejecuta Pregunta al libro, Traducir, X-Ray, notas y otras funciones de IA cuando eliges un modelo Gemini abajo. Las respuestas de Gemini no enlazan con páginas."
+
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A highlight"
 msgstr "Un subrayado"
@@ -1559,6 +1563,14 @@ msgstr "activity.exported"
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Add"
 msgstr "Añadir"
+
+#: src/client/features/ask/ask-problems.ts
+msgid "Add a Gemini API key to ask questions with a Gemini model."
+msgstr "Añade una clave de API de Gemini para hacer preguntas con un modelo Gemini."
+
+#: src/client/features/xray/xray-view.ts
+msgid "Add a Gemini API key to build X-Ray."
+msgstr "Añade una clave de API de Gemini para crear el X-Ray."
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Add a key"
@@ -2109,8 +2121,8 @@ msgid "Ask a question about the book"
 msgstr "Haz una pregunta sobre el libro"
 
 #: src/client/features/github-repos/repo-ask-client.ts
-msgid "Ask about a repository works with a Claude or GPT model. Choose one on the API keys page."
-msgstr "Preguntar sobre un repositorio funciona con un modelo de Claude o GPT. Elige uno en la página Claves de API."
+msgid "Ask about a repository works with a Claude, GPT or Gemini model. Choose one on the API keys page."
+msgstr "Preguntar sobre un repositorio funciona con un modelo Claude, GPT o Gemini. Elige uno en la página Claves de API."
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Ask about the code or the docs"
@@ -3757,6 +3769,10 @@ msgid "Create a key in ElevenLabs under Developers → API keys. It needs Text t
 msgstr "Crea una clave en ElevenLabs, en Developers → API keys. Necesita Text to Speech y Voices (read). Con el plan gratuito de ElevenLabs, lo que dice es para tu propio uso no comercial."
 
 #: src/routes/account/api-keys.tsx
+msgid "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it."
+msgstr "Crea una clave en Google AI Studio en Claves de API. Google te cobra por lo que Folio pida con ella."
+
+#: src/routes/account/api-keys.tsx
 msgid "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it."
 msgstr "Crea una clave en la plataforma de OpenAI, en API keys. OpenAI te cobra lo que Folio pide con ella."
 
@@ -4951,6 +4967,10 @@ msgid "Fast and efficient: about $0.20–0.80 for a first question on a long boo
 msgstr "Rápido y eficiente: unos 0,20–0,80 USD por una primera pregunta sobre un libro largo, uno o dos centavos después."
 
 #: src/client/features/account/account-messages.ts
+msgid "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book."
+msgstr "Inteligencia de frontera rápida: unos 0,30–0,80 USD para una primera pregunta sobre un libro largo."
+
+#: src/client/features/account/account-messages.ts
 msgid "Fast, about {cost} an hour of listening"
 msgstr "Rápido, unos {cost} por hora de escucha"
 
@@ -5336,8 +5356,8 @@ msgid "Folio doesn’t browse anyone’s library. To act on a copyright or other
 msgstr ""
 
 #: src/client/features/home/Faq.tsx
-msgid "Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges. Translating on this device, in browsers that offer it, is free and needs no key."
-msgstr "Folio no cobra por ellas. Añades tu propia clave de API de Anthropic u OpenAI, y te cobran por lo que uses: una pregunta a Preguntar cuesta desde un centavo de dólar hasta unos pocos dólares, según el modelo y cuánto del libro lea, y un X-Ray de una novela entera, unos diez centavos. O guarda tu propio endpoint compatible con OpenAI, como OpenRouter: tu texto va entonces a esa dirección, con sus condiciones, y cuesta lo que cobre. Traducir en este dispositivo, en los navegadores que lo ofrecen, es gratis y no necesita clave."
+msgid "Folio doesn’t charge for them. You add your own Anthropic, OpenAI or Gemini API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges. Translating on this device, in browsers that offer it, is free and needs no key."
+msgstr "Folio no cobra por ellas. Añades tu propia clave de API de Anthropic, OpenAI o Gemini y te cobran por lo que usas: una pregunta a Pregunta cuesta desde un centavo hasta unos dólares, según el modelo y cuánto del libro lea, y un X-Ray de toda una novela unos diez centavos. O guarda tu propio endpoint compatible con OpenAI, como OpenRouter: tu texto va entonces a esa dirección, bajo sus condiciones, y cuesta lo que cobre. Traducir en este dispositivo, en los navegadores que lo ofrecen, es gratis y no necesita clave."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
@@ -5350,6 +5370,10 @@ msgstr "Folio no sabe nada de las copias de seguridad de este servidor. La secci
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
 msgstr "Folio dibuja cada página como una imagen y la envía a Anthropic con tu clave. Si la página cambió después de que corrigieras su texto, tu texto va con la imagen. El texto que vuelve se guarda con la nota. Las preguntas también se envían allí, con el texto de las páginas y tus preguntas anteriores y sus respuestas."
+
+#: src/client/features/notes/NoteAi.tsx
+msgid "Folio draws each page as an image and sends it to Google on your Gemini key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
+msgstr "Folio dibuja cada página como una imagen y la envía a Google con tu clave de Gemini. Si la página cambió después de que corrigieras su texto, tu texto va con la imagen. El texto que vuelve se guarda con la nota. Las preguntas también se envían allí, con el texto de las páginas y tus preguntas anteriores y sus respuestas."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio draws each page as an image and sends it to OpenAI on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
@@ -5696,6 +5720,26 @@ msgctxt "flashcard side"
 msgid "Front"
 msgstr "Anverso"
 
+#: src/routes/account/api-keys.tsx
+msgid "Gemini API key"
+msgstr "Clave de API de Gemini"
+
+#: src/client/features/ask/ask-problems.ts
+msgid "Gemini couldn’t answer that question."
+msgstr "Gemini no pudo responder a esa pregunta."
+
+#: src/client/features/ask/ask-problems.ts
+msgid "Gemini couldn’t bill your account. Check your billing in Google AI Studio."
+msgstr "Gemini no pudo cobrar a tu cuenta. Revisa tu facturación en Google AI Studio."
+
+#: src/client/features/ask/ask-problems.ts
+msgid "Gemini is busy. Try again in a moment."
+msgstr "Gemini está ocupado. Inténtalo de nuevo en un momento."
+
+#: src/client/features/ask/ask-problems.ts
+msgid "Gemini rejected your API key. Update it on the API keys page."
+msgstr "Gemini rechazó tu clave de API. Actualízala en la página Claves de API."
+
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Generated from the title"
 msgstr "Generada a partir del título"
@@ -5816,6 +5860,14 @@ msgstr "Bien"
 #: src/client/features/book-details/lookup-problems.ts
 msgid "Google Books"
 msgstr "Google Books"
+
+#: src/client/features/account/account-messages.ts
+msgid "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book."
+msgstr "El modelo diario más rápido y económico de Google: unos pocos centavos para una primera pregunta sobre un libro largo."
+
+#: src/client/features/account/account-messages.ts
+msgid "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents."
+msgstr "El más capaz de Google. Una primera pregunta sobre un libro largo cuesta unos 0,60–1,50 USD; las siguientes, unos pocos centavos."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "GPT couldn’t answer that question."
@@ -7383,6 +7435,10 @@ msgstr "Nueva clave de API de ElevenLabs"
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "New entry"
 msgstr "Nueva entrada"
+
+#: src/routes/account/api-keys.tsx
+msgid "New Gemini API key"
+msgstr "Nueva clave de API de Gemini"
 
 #: src/routes/account/system.tsx
 msgid "New in the last 30 days"
@@ -10602,6 +10658,10 @@ msgid "Sign in again to use your OpenAI voice."
 msgstr "Vuelve a iniciar sesión para usar tu voz de OpenAI."
 
 #: src/client/features/ask/ask-problems.ts
+msgid "Sign in and add a Gemini API key to ask questions about this book."
+msgstr "Inicia sesión y añade una clave de API de Gemini para hacer preguntas sobre este libro."
+
+#: src/client/features/ask/ask-problems.ts
 msgid "Sign in and add an Anthropic API key to ask questions about this book."
 msgstr "Inicia sesión y añade una clave de API de Anthropic para hacer preguntas sobre este libro."
 
@@ -11429,6 +11489,10 @@ msgid "That cover is too large to use. (The description is still applied.)"
 msgstr "Esa portada es demasiado grande para usarla. (La descripción sí se aplica)."
 
 #: src/client/features/account/account-messages.ts
+msgid "That doesn’t look like a Gemini API key. Keys start with AQ. or AIza and have no spaces."
+msgstr "Eso no parece una clave de API de Gemini. Las claves empiezan por AQ. o AIza y no tienen espacios."
+
+#: src/client/features/account/account-messages.ts
 msgid "That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token."
 msgstr "Eso no parece un token de acceso de Readwise. Cópialo de readwise.io/access_token."
 
@@ -11646,6 +11710,10 @@ msgstr "Eso, y además guardar subrayados, cambiarlos junto con sus notas y etiq
 msgid "That’s a Folio address. Open it in Folio instead."
 msgstr "Esa es una dirección de Folio. Ábrela directamente en Folio."
 
+#: src/client/features/account/account-messages.ts
+msgid "That’s a Gemini key. Paste it in the Gemini section below."
+msgstr "Esa es una clave de Gemini. Pégala en la sección Gemini de abajo."
+
 #: src/client/features/articles/article-messages.ts
 msgid "That’s a smart shelf, which fills itself from its rules. The suggestion is gone."
 msgstr "Es una estantería inteligente, que se llena sola según sus reglas. La sugerencia ya no está."
@@ -11657,6 +11725,10 @@ msgstr "Esa ya es tu dirección confirmada."
 #: src/client/features/account/account-messages.ts
 msgid "That’s an Anthropic key. Paste it in the Anthropic section above."
 msgstr "Esa es una clave de Anthropic. Pégala en la sección de Anthropic de arriba."
+
+#: src/client/features/account/account-messages.ts
+msgid "That’s an OpenAI key. Paste it in the OpenAI section above."
+msgstr "Esa es una clave de OpenAI. Pégala en la sección OpenAI de arriba."
 
 #: src/client/features/account/account-messages.ts
 msgid "That’s an OpenAI key. Paste it in the OpenAI section below."
@@ -12306,6 +12378,10 @@ msgstr "Este libro tiene más de 8 MB de texto, lo máximo que puede tener un li
 #: src/client/features/ask/ask-problems.ts
 msgid "This book is too long for Ask for now."
 msgstr "Este libro es demasiado largo para Preguntar por ahora."
+
+#: src/client/features/ask/ask-problems.ts
+msgid "This book is too long for Ask on Gemini for now."
+msgstr "Este libro es demasiado largo para Pregunta en Gemini por ahora."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "This book is too long for Ask on OpenAI for now."
@@ -13406,8 +13482,8 @@ msgid "Uses your endpoint, with the pages up to here."
 msgstr "Usa tu endpoint, con las páginas hasta aquí."
 
 #: src/client/features/home/Features.tsx
-msgid "Uses your own Anthropic or OpenAI key, or your own OpenAI-compatible endpoint, and they bill you directly; Folio adds nothing. Answers link to pages with a Claude model."
-msgstr "Usa tu propia clave de Anthropic u OpenAI, o tu propio endpoint compatible con OpenAI, y te cobran directamente; Folio no añade nada. Con un modelo de Claude, las respuestas enlazan a las páginas."
+msgid "Uses your own Anthropic, OpenAI or Gemini key, or your own OpenAI-compatible endpoint, and they bill you directly; Folio adds nothing. Answers link to pages with a Claude model."
+msgstr "Usa tu propia clave de Anthropic, OpenAI o Gemini, o tu propio endpoint compatible con OpenAI, y te facturan directamente; Folio no añade nada. Las respuestas enlazan con las páginas cuando usas un modelo Claude."
 
 #: src/routes/terms.tsx
 msgid "Using Folio"
@@ -13764,7 +13840,7 @@ msgid "When you share or upload a book’s EPUB, as to a Kindle or Kobo, it goes
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you use Ask the book, Explain, summaries, recaps, quizzes, flashcards, one of your saved prompts or Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic or OpenAI, whichever your chosen model is from, on your own API key and under your own agreement with that provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or turn it off. Otherwise they stay in this browser."
+msgid "When you use Ask the book, Explain, summaries, recaps, quizzes, flashcards, one of your saved prompts or Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic, OpenAI or Google, whichever your chosen model is from, on your own API key and under your own agreement with that provider. Folio asks OpenAI and Google not to store them. Folio doesn’t log your questions or prompts. If you turn on keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or turn it off. Otherwise they stay in this browser."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -15101,8 +15177,8 @@ msgid "Your own font"
 msgstr "Tu propia fuente"
 
 #: src/client/features/ask-prompts/prompt-messages.ts
-msgid "Your own requests for Ask the book, run from the Your prompts menu in the Ask panel. Each one is sent to Anthropic or OpenAI with the book’s text on your own key, as a question you type is."
-msgstr "Tus propias peticiones para Preguntar al libro, que se ejecutan desde el menú Tus prompts del panel Preguntar. Cada una se envía a Anthropic u OpenAI con el texto del libro usando tu propia clave, igual que una pregunta que escribes."
+msgid "Your own requests for Ask the book, run from the Your prompts menu in the Ask panel. Each one is sent to Anthropic, OpenAI or Google with the book’s text on your own key, as a question you type is."
+msgstr "Tus propias peticiones para Pregunta al libro, ejecutadas desde el menú Tus indicaciones en el panel Pregunta. Cada una se envía a Anthropic, OpenAI o Google con el texto del libro usando tu propia clave, igual que una pregunta que escribes."
 
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Your passkeys"

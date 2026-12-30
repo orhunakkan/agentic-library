@@ -4,13 +4,15 @@ import { getConfig } from '~/server/config'
 import { NOTE_CARDS_PROMPT, NOTE_CARDS_SCHEMA, NOTE_SUMMARY_PROMPT } from '~/server/notes/ai-prompt'
 import { anthropicKey, STUB_KEYS } from '../../stubs/anthropic-stub'
 import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../stubs/compatible-stub'
+import { geminiKey, STUB_GEMINI_KEYS } from '../../stubs/gemini-stub'
 import { capturingAi, openAiKey, STUB_OPENAI_KEYS } from '../../stubs/openai-stub'
 
-/** A fetch to the Anthropic and OpenAI stubs that keeps each body it sends. */
-const capturing = () => capturingAi(getConfig().openAiApiBase)
+/** A fetch to the Anthropic, OpenAI and Gemini stubs that keeps each body it sends. */
+const capturing = () => capturingAi(getConfig().openAiApiBase, getConfig().geminiApiBase)
 
 const claude: AiTarget = { provider: 'anthropic', model: 'claude-haiku-5-5' }
 const gpt: AiTarget = { provider: 'openai', model: 'gpt-6.1-terra' }
+const gemini: AiTarget = { provider: 'gemini', model: 'gemini-helium' }
 
 /** A note's summary, as plain text, and its cards, to a schema: the stubs answer both. */
 const PLAIN: AiCall = { system: NOTE_SUMMARY_PROMPT, text: '<page n="1">\nOne\n</page>', maxTokens: 2_000 }
@@ -64,6 +66,29 @@ describe('askOnce', () => {
     })
   })
 
+  it('asks Gemini to the strict schema, with room for its thinking, and handles image input', async () => {
+    const { sent, fetch } = capturing()
+    expect(await askOnce(gemini, TO_SCHEMA, geminiKey(), { log: 'test', fetch })).toMatchObject({
+      text: expect.stringContaining('Stub note card 1?'),
+      inputTokens: 1_200,
+      outputTokens: 20,
+    })
+    expect(sent[0]).toMatchObject({
+      model: 'gemini-helium',
+      store: false,
+      generation_config: { max_output_tokens: 8_000, thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json' },
+    })
+    const withImage: AiCall = { ...PLAIN, png: new Uint8Array([1, 2, 3]) }
+    expect(await askOnce(gemini, withImage, geminiKey(), { log: 'test', fetch })).toMatchObject({
+      text: SUMMARY,
+    })
+    expect(sent[1]?.input).toEqual([
+      { type: 'image', mime_type: 'image/png', data: 'AQID' },
+      { type: 'text', text: PLAIN.text },
+    ])
+  })
+
   it('asks the reader’s endpoint through the guarded fetch, without a key when none is saved', async () => {
     config.aiEndpointPrivate = true
     const from = stub.seen.length
@@ -79,6 +104,9 @@ describe('askOnce', () => {
     [claude, anthropicKey(STUB_KEYS.rejected), 'key_rejected'],
     [claude, anthropicKey(STUB_KEYS.billing), 'billing'],
     [gpt, openAiKey(STUB_OPENAI_KEYS.rateLimited), 'busy'],
+    [gemini, geminiKey(STUB_GEMINI_KEYS.rejected), 'key_rejected'],
+    [gemini, geminiKey(STUB_GEMINI_KEYS.billing), 'billing'],
+    [gemini, geminiKey(STUB_GEMINI_KEYS.rateLimited), 'busy'],
   ] as const)('maps a provider’s error as Ask does: %o with %s is %s', async (target, key, error) => {
     const { fetch } = capturing()
     expect(await askOnce(target, PLAIN, key, { log: 'test', fetch })).toEqual({ error })
@@ -99,6 +127,9 @@ describe('askOnce', () => {
       inputTokens: 1_600,
     })
     expect(await askOnce(gpt, PLAIN, openAiKey(STUB_OPENAI_KEYS.refusal), { log: 'test', fetch })).toMatchObject({
+      text: null,
+    })
+    expect(await askOnce(gemini, PLAIN, geminiKey(STUB_GEMINI_KEYS.refusal), { log: 'test', fetch })).toMatchObject({
       text: null,
     })
   })

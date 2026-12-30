@@ -9,7 +9,7 @@ import {
 } from '~/shared/ask-prompts/prompts'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 
-export const PROMPTS_INTRO = msg`Your own requests for Ask the book, run from the Your prompts menu in the Ask panel. Each one is sent to Anthropic or OpenAI with the book’s text on your own key, as a question you type is.`
+export const PROMPTS_INTRO = msg`Your own requests for Ask the book, run from the Your prompts menu in the Ask panel. Each one is sent to Anthropic, OpenAI or Google with the book’s text on your own key, as a question you type is.`
 
 export const EMPTY_TEXT = msg`You haven’t saved a prompt yet. Start from one of these, or write your own.`
 

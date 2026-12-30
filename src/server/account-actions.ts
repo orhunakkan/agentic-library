@@ -36,6 +36,7 @@ import { getConfig } from './config.ts'
 import { checkCurrentPassword } from './current-password.ts'
 import { type Db, getDb, isDatabaseConfigured, type Pool } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
+import { checkGeminiKey, isGeminiKeyShape } from './gemini.ts'
 import { choosableLocales, i18nFor } from './i18n/locale.ts'
 import { formField, readForm, SIGNED_OUT_FORM_BYTES } from './json-body.ts'
 import { endApp } from './oauth/store.ts'
@@ -265,7 +266,7 @@ export interface ApiKeysOptions {
   fetch?: typeof fetch
 }
 
-type KeyShapeProblem = 'shape' | 'anthropic' | 'openai'
+type KeyShapeProblem = 'shape' | 'anthropic' | 'openai' | 'gemini'
 
 interface ProviderKeyRules {
   shape: (key: string) => KeyShapeProblem | null
@@ -278,12 +279,21 @@ interface ProviderKeyRules {
 function anthropicKeyProblem(key: string): KeyShapeProblem | null {
   if (isAnthropicKeyShape(key)) return null
   if (isOpenAiKeyShape(key)) return 'openai'
+  if (isGeminiKeyShape(key)) return 'gemini'
   return 'shape'
 }
 
 function openAiKeyProblem(key: string): KeyShapeProblem | null {
   if (isOpenAiKeyShape(key)) return null
   if (key.startsWith('sk-ant-')) return 'anthropic'
+  if (isGeminiKeyShape(key)) return 'gemini'
+  return 'shape'
+}
+
+function geminiKeyProblem(key: string): KeyShapeProblem | null {
+  if (isGeminiKeyShape(key)) return null
+  if (key.startsWith('sk-ant-')) return 'anthropic'
+  if (isOpenAiKeyShape(key)) return 'openai'
   return 'shape'
 }
 
@@ -296,6 +306,10 @@ const KEY_RULES: Record<Exclude<Provider, 'compatible'>, ProviderKeyRules> = {
   openai: {
     shape: openAiKeyProblem,
     check: (key, options) => checkOpenAiKey(key, getConfig().openAiApiBase, options.fetch),
+  },
+  gemini: {
+    shape: geminiKeyProblem,
+    check: (key, options) => checkGeminiKey(key, getConfig().geminiApiBase, options.fetch),
   },
   elevenlabs: {
     shape: elevenLabsKeyProblem,

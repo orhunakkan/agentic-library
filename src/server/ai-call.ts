@@ -17,18 +17,19 @@ import { canUse, withApiKey, withOptionalKey } from './api-keys.ts'
 import { askErrorCode } from './ask/stream.ts'
 import { getConfig } from './config.ts'
 import type { Db } from './db.ts'
+import { geminiClient, geminiErrorCode, interactionAnswer } from './gemini.ts'
 import { openAiClient, openAiErrorCode, responseAnswer } from './openai.ts'
 import { logError } from './redact.ts'
 import { getAiModel } from './users.ts'
 
-/** Room for a GPT model's reasoning on top of its answer, as both count toward max_output_tokens. */
+/** Room for a GPT or Gemini model's reasoning on top of its answer, as both count toward max_output_tokens. */
 const GPT_REASONING_TOKENS = 4_000
 
 const TIMEOUT_MS = 5 * 60_000
 
 /** Which model answers: a listed model on the reader's key, or their own endpoint's model. */
 export type AiTarget =
-  | { provider: 'anthropic' | 'openai'; model: AiModelId }
+  | { provider: 'anthropic' | 'openai' | 'gemini'; model: AiModelId }
   | { provider: 'compatible'; endpoint: Pick<AiEndpoint, 'baseUrl' | 'model' | 'contextTokens'> }
 
 export interface AiCallOptions {
@@ -117,6 +118,35 @@ async function askGpt(model: AiModelId, call: AiCall, apiKey: string, options: A
   return responseAnswer(response)
 }
 
+async function askGemini(model: AiModelId, call: AiCall, apiKey: string, options: AiCallOptions): Promise<AiAnswer> {
+  const client = geminiClient({
+    apiKey,
+    apiBase: getConfig().geminiApiBase,
+    timeoutMs: TIMEOUT_MS,
+    fetch: options.fetch,
+  })
+  const input = call.png
+    ? [
+        { type: 'image' as const, mime_type: 'image/png' as const, data: Buffer.from(call.png).toString('base64') },
+        { type: 'text' as const, text: call.text },
+      ]
+    : call.text
+  const interaction = await client.interactions.create(
+    {
+      model,
+      system_instruction: call.system,
+      store: false,
+      input,
+      generation_config: { max_output_tokens: call.maxTokens + GPT_REASONING_TOKENS, thinking_level: 'low' },
+      ...(call.schema && {
+        response_format: { type: 'text', mime_type: 'application/json', schema: call.schema.schema },
+      }),
+    },
+    { signal: options.signal },
+  )
+  return interactionAnswer(interaction)
+}
+
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
 
 /**
@@ -167,7 +197,12 @@ async function askEndpoint(
   return completionAnswer(completion)
 }
 
-const ERROR_CODES = { anthropic: askErrorCode, openai: openAiErrorCode, compatible: compatibleErrorCode }
+const ERROR_CODES = {
+  anthropic: askErrorCode,
+  openai: openAiErrorCode,
+  gemini: geminiErrorCode,
+  compatible: compatibleErrorCode,
+}
 
 /** The model a target names: a listed model's id, or the endpoint's model name. */
 export const modelOf = (target: AiTarget) => (target.provider === 'compatible' ? target.endpoint.model : target.model)
@@ -182,9 +217,9 @@ export async function askOnce<E extends string = never>(
   try {
     if (target.provider === 'compatible') return await askEndpoint(target.endpoint, call, apiKey, options)
     if (apiKey === null) throw new Error(`No ${target.provider} key for the call`)
-    return target.provider === 'anthropic'
-      ? await askClaude(target.model, call, apiKey, options)
-      : await askGpt(target.model, call, apiKey, options)
+    if (target.provider === 'anthropic') return await askClaude(target.model, call, apiKey, options)
+    if (target.provider === 'gemini') return await askGemini(target.model, call, apiKey, options)
+    return await askGpt(target.model, call, apiKey, options)
   } catch (error) {
     const named = options.onError?.(error)
     if (named) return { error: named }

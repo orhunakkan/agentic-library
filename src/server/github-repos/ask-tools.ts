@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
+import type { Interactions } from '@google/genai'
 import type OpenAI from 'openai'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 import type { AskTools } from '../ask/ask.ts'
@@ -42,6 +43,14 @@ export const READ_FILE_OPENAI: OpenAI.Responses.FunctionTool = {
   description: DESCRIPTION,
   parameters: { ...SCHEMA },
   strict: true,
+}
+
+/** The same tool as a Gemini Interactions API function. */
+export const READ_FILE_GEMINI: Interactions.Function = {
+  type: 'function',
+  name: READ_FILE,
+  description: DESCRIPTION,
+  parameters: { ...SCHEMA },
 }
 
 /**
@@ -88,6 +97,7 @@ export function repoTools(read: (path: string, maxChars: number) => Promise<File
   return {
     claude: [READ_FILE_CLAUDE],
     openai: [READ_FILE_OPENAI],
+    gemini: [READ_FILE_GEMINI],
     maxRounds: REPO_ASK_ROUNDS_MAX,
     get done() {
       return spent()

@@ -163,6 +163,7 @@ export const API_KEY_ERRORS = [
   'shape',
   'anthropic',
   'openai',
+  'gemini',
   'rejected',
   'permission',
   'unavailable',
@@ -224,7 +225,7 @@ export function endpointErrorField(error: ApiKeyError | EndpointError | undefine
 const READWISE_TOKEN_REFUSED = msg`Readwise refused your token. Save a new one.`
 
 const COMMON_KEY_ERRORS: Record<
-  Exclude<ApiKeyError, 'shape' | 'anthropic' | 'openai' | 'permission'>,
+  Exclude<ApiKeyError, 'shape' | 'anthropic' | 'openai' | 'gemini' | 'permission'>,
   MessageDescriptor
 > = {
   rejected: msg`This key was rejected.`,
@@ -238,8 +239,11 @@ const COMMON_KEY_ERRORS: Record<
 
 const ANTHROPIC_SHAPE = msg`That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.`
 const OPENAI_SHAPE = msg`That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces.`
+const GEMINI_SHAPE = msg`That doesn’t look like a Gemini API key. Keys start with AQ. or AIza and have no spaces.`
 const ELEVENLABS_SHAPE = msg`That doesn’t look like an ElevenLabs API key.`
 const IN_ANTHROPIC = msg`That’s an Anthropic key. Paste it in the Anthropic section above.`
+const IN_OPENAI_ABOVE = msg`That’s an OpenAI key. Paste it in the OpenAI section above.`
+const IN_GEMINI_BELOW = msg`That’s a Gemini key. Paste it in the Gemini section below.`
 const READWISE_SHAPE = msg`That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.`
 const READWISE_REFUSED = msg`Readwise refused this token. Copy a new one from readwise.io/access_token.`
 const ENDPOINT_REFUSED = msg`Your endpoint refused this key.`
@@ -250,12 +254,15 @@ const PROVIDER_KEY_ERRORS: Record<Provider, Partial<Record<ApiKeyError, MessageD
     shape: ANTHROPIC_SHAPE,
     anthropic: ANTHROPIC_SHAPE,
     openai: msg`That’s an OpenAI key. Paste it in the OpenAI section below.`,
+    gemini: IN_GEMINI_BELOW,
   },
-  openai: { shape: OPENAI_SHAPE, anthropic: IN_ANTHROPIC, openai: OPENAI_SHAPE },
+  openai: { shape: OPENAI_SHAPE, anthropic: IN_ANTHROPIC, openai: OPENAI_SHAPE, gemini: IN_GEMINI_BELOW },
+  gemini: { shape: GEMINI_SHAPE, anthropic: IN_ANTHROPIC, openai: IN_OPENAI_ABOVE, gemini: GEMINI_SHAPE },
   elevenlabs: {
     shape: ELEVENLABS_SHAPE,
     anthropic: IN_ANTHROPIC,
     openai: ELEVENLABS_SHAPE,
+    gemini: ELEVENLABS_SHAPE,
     permission: msg`This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.`,
   },
   compatible: {
@@ -267,6 +274,7 @@ const PROVIDER_KEY_ERRORS: Record<Provider, Partial<Record<ApiKeyError, MessageD
     shape: READWISE_SHAPE,
     anthropic: READWISE_SHAPE,
     openai: READWISE_SHAPE,
+    gemini: READWISE_SHAPE,
     rejected: READWISE_REFUSED,
     permission: READWISE_REFUSED,
     unavailable: msg`Couldn’t check the token with Readwise, try again.`,
@@ -294,6 +302,7 @@ export const API_KEY_STATUS_MESSAGES: Record<ApiKeyStatus, MessageDescriptor> = 
 const KEY_PROVIDERS = [
   'anthropic',
   'openai',
+  'gemini',
   'compatible',
   'elevenlabs',
   'readwise',
@@ -335,7 +344,12 @@ export function apiKeysErrorMessage(
 
 /** True for the errors that are about the key typed, which mark its field as invalid. */
 export const isKeyError = (error: ApiKeyError | EndpointError | undefined) =>
-  error === 'shape' || error === 'anthropic' || error === 'openai' || error === 'rejected' || error === 'permission'
+  error === 'shape' ||
+  error === 'anthropic' ||
+  error === 'openai' ||
+  error === 'gemini' ||
+  error === 'rejected' ||
+  error === 'permission'
 
 /**
  * How many highlights Readwise has taken, the Readwise section's status line, with when it last took one, `last`, as
@@ -390,6 +404,9 @@ export const AI_MODEL_DESCRIPTIONS: Record<AiModelId, MessageDescriptor> = {
   'gpt-6.2-astra': msg`OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents.`,
   'gpt-6.1-terra': msg`Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.`,
   'gpt-6-luna': msg`OpenAI’s fastest and cheapest: a few cents for a first question on a long book.`,
+  'gemini-4-carbon': msg`Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.`,
+  'gemini-4-neon': msg`Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.`,
+  'gemini-helium': msg`Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.`,
 }
 
 /** A voice model's description: what it is like, and about what an hour of listening costs at its rate. */

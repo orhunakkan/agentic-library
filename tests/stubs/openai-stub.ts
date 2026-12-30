@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { anthropicStub } from './anthropic-stub.ts'
+import { geminiStub } from './gemini-stub.ts'
 import {
   isStudyRequest,
   isXrayPrompt,
@@ -507,15 +508,18 @@ export async function openAiStub(request: Request): Promise<Response> {
 }
 
 /**
- * A fetch for a test that may send to either provider: a request to `openAiBase` reaches the OpenAI stub and any other
- * the Anthropic stub, and the JSON body of each POST is kept, in order, in `sent`.
+ * A fetch for a test that may send to any hosted AI provider: a request to `openAiBase` reaches the OpenAI stub, one to
+ * `geminiBase` (defaulting to Google's host) reaches the Gemini stub, and any other the Anthropic stub. The JSON body
+ * of each POST is kept, in order, in `sent`.
  */
-export function capturingAi(openAiBase: string) {
+export function capturingAi(openAiBase: string, geminiBase = 'https://generativelanguage.googleapis.com') {
   const sent: Record<string, unknown>[] = []
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init)
     if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Record<string, unknown>)
-    return request.url.startsWith(openAiBase) ? openAiStub(request) : anthropicStub(request)
+    if (request.url.startsWith(openAiBase)) return openAiStub(request)
+    if (request.url.startsWith(geminiBase)) return geminiStub(request)
+    return anthropicStub(request)
   }) as typeof globalThis.fetch
   return { sent, fetch }
 }

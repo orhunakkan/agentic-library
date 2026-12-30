@@ -49,7 +49,7 @@ export function voiceAt(turn: Partial<VoiceTurn>, change: Partial<AskVoice> = {}
 export const CLAUDE_SETUP: Extract<AskSetup, { signedIn: true }> = {
   signedIn: true,
   hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
+  keys: { anthropic: true, openai: false, gemini: false, compatible: false },
   model: 'claude-opus-5-5',
   endpointModel: null,
   provider: 'anthropic',

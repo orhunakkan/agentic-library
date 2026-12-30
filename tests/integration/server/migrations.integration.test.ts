@@ -153,7 +153,7 @@ describe('migrations', () => {
     expect((await sql`select 1 from ai_endpoints`).count).toBe(0)
   })
 
-  it('take ElevenLabs, OpenAI and Readwise keys beside Anthropic ones, and no other provider', async () => {
+  it('take ElevenLabs, OpenAI, Gemini and Readwise keys beside Anthropic ones, and no other provider', async () => {
     await migrate({ url: databaseUrl })
     const userId = await newMember('reader')
     const key = (provider: string) => sql`
@@ -161,9 +161,10 @@ describe('migrations', () => {
       values (${userId}, ${provider}, ${Buffer.alloc(1)}, ${Buffer.alloc(12)}, ${Buffer.alloc(16)}, 1, 'abcd')`
     await key('anthropic')
     await key('elevenlabs')
+    await key('gemini')
     await key('openai')
     await key('readwise')
-    await expect(key('gemini')).rejects.toThrow(/api_keys_provider_check/)
+    await expect(key('mistral')).rejects.toThrow(/api_keys_provider_check/)
   })
 
   it('take an auditor beside admins and members, and no other role (#147)', async () => {

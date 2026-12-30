@@ -170,7 +170,7 @@ exports[`the repository page’s text > reads in English as it did before transl
     "Ask",
     "Highlights",
     "Ask about this repository",
-    "Ask about a repository works with a Claude or GPT model. Choose one on the API keys page.",
+    "Ask about a repository works with a Claude, GPT or Gemini model. Choose one on the API keys page.",
     "Choose a model",
     "Files",
     "Breadcrumbs",

@@ -155,7 +155,7 @@ describe('askResult', () => {
   it('says what to do with no key, no saved place, or the hour’s questions spent', () => {
     expect(refusal({ refusal: 'no_key', provider: 'anthropic' })).toEqual({
       isError: true,
-      content: [{ type: 'text', text: 'Save an Anthropic or OpenAI key in Folio under API keys first.' }],
+      content: [{ type: 'text', text: 'Save an Anthropic, OpenAI or Gemini key in Folio under API keys first.' }],
     })
     expect(refusal({ refusal: 'no_place' }).content).toEqual([
       { type: 'text', text: 'Open this book in Folio first. Ask only reads up to your place.' },
@@ -179,6 +179,12 @@ describe('askResult', () => {
     })
     expect(text({ refusal: 'billing', provider: 'openai' })).toMatchObject({
       text: 'OpenAI couldn’t bill your account. Check your billing and credits on the OpenAI platform.',
+    })
+    expect(text({ refusal: 'billing', provider: 'gemini' })).toMatchObject({
+      text: 'Gemini couldn’t bill your account. Check your billing in Google AI Studio.',
+    })
+    expect(text({ refusal: 'too_long', provider: 'gemini' })).toMatchObject({
+      text: 'This book is too long for Ask on Gemini for now.',
     })
     expect(text({ refusal: 'busy', provider: 'openai' })).toMatchObject({
       text: 'OpenAI is busy. Try again in a moment.',

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import Anthropic from '@anthropic-ai/sdk'
+import type { Interactions } from '@google/genai'
 import OpenAI from 'openai'
 import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { englishName, type TranslateLanguage } from '../../shared/lookup/languages.ts'
@@ -8,10 +9,12 @@ import { compatibleClient, compatibleErrorCode } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
 import { withApiKey, withOptionalKey } from '../api-keys.ts'
+import { geminiUsage } from '../ask/gemini-stream.ts'
 import { openAiUsage } from '../ask/openai-stream.ts'
 import { askErrorCode } from '../ask/stream.ts'
 import { getConfig } from '../config.ts'
 import type { Db } from '../db.ts'
+import { geminiClient, geminiErrorCode, interactionAnswer } from '../gemini.ts'
 import { openAiClient, openAiErrorCode } from '../openai.ts'
 import { logError } from '../redact.ts'
 
@@ -94,6 +97,23 @@ export function openAiTranslateRequest(job: TranslateJob): OpenAiParams {
   }
 }
 
+type GeminiParams = Interactions.CreateModelInteractionParamsNonStreaming
+
+/** The same prompt and text as Claude's request, for Gemini's Interactions API. */
+export function geminiTranslateRequest(job: TranslateJob): GeminiParams {
+  return {
+    model: job.model,
+    system_instruction: systemPrompt(job.to),
+    store: false,
+    stream: false,
+    input: userText(job),
+    generation_config: {
+      max_output_tokens: isLong(job) ? LONG_OPENAI_MAX_OUTPUT_TOKENS : OPENAI_MAX_OUTPUT_TOKENS,
+      thinking_level: 'low',
+    },
+  }
+}
+
 type CompatibleParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
 
 /** The same prompt and text as Claude's request, as one chat completion; its answer is kept to a quarter of the context. */
@@ -165,16 +185,25 @@ function failure(
   error: unknown,
   signal: AbortSignal | undefined,
   read: (error: unknown) => ReturnType<typeof askErrorCode>,
-  ApiError: typeof Anthropic.APIError | typeof OpenAI.APIError,
+  statusOfError: (error: unknown) => number | undefined,
 ): TranslateOutcome {
   if (signal?.aborted) return { ok: false, code: 'stopped', ...NO_USAGE }
   const asked = read(error)
   const code = asked === null || asked === 'too_long' ? 'failed' : asked
   if (code === 'failed') {
-    const status = error instanceof ApiError ? `status ${error.status ?? 'none'}` : String((error as Error)?.name)
-    logError('translate', new Error(status))
+    const status = statusOfError(error)
+    const label = status !== undefined ? `status ${status}` : String((error as Error)?.name)
+    logError('translate', new Error(label))
   }
   return { ok: false, code, ...NO_USAGE }
+}
+
+const anthropicStatus = (error: unknown) => (error instanceof Anthropic.APIError ? error.status : undefined)
+const openAiStatus = (error: unknown) => (error instanceof OpenAI.APIError ? error.status : undefined)
+const geminiStatus = (error: unknown) => {
+  if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number')
+    return error.status
+  return undefined
 }
 
 export async function runTranslation(
@@ -204,7 +233,7 @@ export async function runTranslation(
     const translation = translationOf(message)
     return translation ? { ok: true, translation, ...usage } : { ok: false, code: 'failed', ...usage }
   } catch (error) {
-    return failure(error, signal, askErrorCode, Anthropic.APIError)
+    return failure(error, signal, askErrorCode, anthropicStatus)
   }
 }
 
@@ -242,7 +271,46 @@ export async function runOpenAiTranslation(
     if (refused) return { ok: false, code: 'refused', ...usage }
     return text ? { ok: true, translation: text, ...usage } : { ok: false, code: 'failed', ...usage }
   } catch (error) {
-    return failure(error, signal, openAiErrorCode, OpenAI.APIError)
+    return failure(error, signal, openAiErrorCode, openAiStatus)
+  }
+}
+
+export function geminiTranslateUsage(interaction: Pick<Interactions.Interaction, 'model' | 'usage'>): TranslateUsage {
+  const { inputTokens, outputTokens } = geminiUsage(interaction.usage)
+  return { servedBy: interaction.model ?? null, inputTokens, outputTokens }
+}
+
+export async function runGeminiTranslation(
+  db: Db,
+  userId: number,
+  job: TranslateJob,
+  { signal, fetch: doFetch }: RunOptions = {},
+): Promise<TranslateOutcome> {
+  const params = geminiTranslateRequest(job)
+  const timeoutMs = translateTimeoutMs(job)
+  const abort = deadlineFor(signal, timeoutMs)
+  try {
+    const interaction = await withApiKey(
+      userId,
+      'gemini',
+      (apiKey) => {
+        const client = geminiClient({
+          apiKey,
+          apiBase: getConfig().geminiApiBase,
+          timeoutMs,
+          fetch: doFetch,
+        })
+        return client.interactions.create({ ...params, stream: false }, { signal: abort })
+      },
+      db,
+    )
+    const usage = geminiTranslateUsage(interaction)
+    const { text } = interactionAnswer(interaction)
+    if (text === null) return { ok: false, code: 'refused', ...usage }
+    const translation = capped(text.trim())
+    return translation ? { ok: true, translation, ...usage } : { ok: false, code: 'failed', ...usage }
+  } catch (error) {
+    return failure(error, signal, geminiErrorCode, geminiStatus)
   }
 }
 
@@ -277,6 +345,6 @@ export async function runCompatibleTranslation(
     const translation = capped((choice?.message.content ?? '').trim())
     return translation ? { ok: true, translation, ...usage } : { ok: false, code: 'failed', ...usage }
   } catch (error) {
-    return failure(error, signal, compatibleErrorCode, OpenAI.APIError)
+    return failure(error, signal, compatibleErrorCode, openAiStatus)
   }
 }

@@ -27,6 +27,7 @@ import {
   STUB_ENDPOINT_KEY,
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
+import { geminiKey, geminiStub, STUB_GEMINI_KEYS } from '../../../stubs/gemini-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { MIXED_ORDER } from '../../../stubs/prompt-stub'
 import { it, raw } from '../../../support/server/db-test'
@@ -42,7 +43,9 @@ afterAll(async () => {
 const origin = getConfig().appOrigin
 const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
-  return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
+  if (request.url.startsWith(getConfig().openAiApiBase)) return openAiStub(request)
+  if (request.url.startsWith(getConfig().geminiApiBase)) return geminiStub(request)
+  return anthropicStub(request)
 }) as typeof fetch
 
 /** A plain member: no grant and no subscription, so every case shows Ask works for any account with a key. */
@@ -1030,6 +1033,72 @@ describe('Ask on a GPT model', () => {
     await saveKey(db(), user.id, 'anthropic', anthropicKey())
     expect(await setup()).toMatchObject({ hasKey: true, keys: { anthropic: true, openai: true } })
   })
+})
+
+describe('Ask on a Gemini model', () => {
+  async function geminiReader({ model = 'gemini-helium', gemini = geminiKey() as string | null } = {}) {
+    const found = await reader({ withKey: null })
+    if (gemini) await saveKey(db(), found.user.id, 'gemini', gemini)
+    await setAiModel(db(), found.user.id, model as Parameters<typeof setAiModel>[2])
+    return found
+  }
+
+  it('streams the answer through Gemini on the reader’s key, with no citation events', async () => {
+    const { user, cookie } = await geminiReader()
+    const setup = await askSetup(new Request(`${origin}/read/pride-and-prejudice`, { headers: { cookie } }))
+    expect(setup).toMatchObject({
+      signedIn: true,
+      hasKey: true,
+      keys: { anthropic: false, openai: false, gemini: true },
+      model: 'gemini-helium',
+      provider: 'gemini',
+    })
+    const response = await ask('pride-and-prejudice', cookie)
+    expect(response.status).toBe(200)
+    const out = await events(response)
+    expect(out.map((e) => e.type)).toEqual(['text', 'text', 'done'])
+    expect(out[0]?.text).toMatch(/^Gemini can see \d+ pages of the book\. $/)
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    const [audit] = await askedEvents(user.id)
+    expect(audit).toMatchObject({
+      model: 'gemini-helium',
+      provider: 'gemini',
+      servedBy: 'gemini-helium',
+      inputTokens: 200,
+      cacheReadTokens: 1_000,
+      outputTokens: 64,
+      stop: 'end_turn',
+    })
+  })
+
+  it('returns structured quiz output and maps Gemini errors', async () => {
+    const { cookie } = await geminiReader()
+    const quizResponse = await ask(
+      'pride-and-prejudice',
+      cookie,
+      body({ question: 'Quiz me on what I’ve read so far.', action: 'quiz' }),
+    )
+    const quizEvents = await events(quizResponse)
+    expect(quizEvents.some((e) => e.type === 'quiz')).toBe(true)
+    expect(quizEvents.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+
+    const { cookie: badCookie } = await geminiReader({ gemini: geminiKey(STUB_GEMINI_KEYS.billing) })
+    const badEvents = await events(await ask('pride-and-prejudice', badCookie))
+    expect(badEvents).toEqual([{ type: 'error', code: 'billing' }])
+
+    const { cookie: refusedCookie } = await geminiReader({ gemini: geminiKey(STUB_GEMINI_KEYS.refusal) })
+    const refusedEvents = await events(await ask('pride-and-prejudice', refusedCookie))
+    expect(refusedEvents).toEqual([{ type: 'done', stop: 'refusal' }])
+  })
+})
+
+describe('Ask on a GPT model (continued)', () => {
+  async function gptReader({ model = 'gpt-6-luna', openai = openAiKey() as string | null, anthropic = false } = {}) {
+    const found = await reader({ withKey: anthropic ? anthropicKey() : null })
+    if (openai) await saveKey(db(), found.user.id, 'openai', openai)
+    await setAiModel(db(), found.user.id, model as Parameters<typeof setAiModel>[2])
+    return found
+  }
 
   it('streams the answer through OpenAI on the reader’s key, with no citation events', async () => {
     const { user, cookie } = await gptReader()

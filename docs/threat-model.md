@@ -11,7 +11,7 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 - **Accounts**: usernames, password hashes, two-step sign-in secrets, sessions, passkeys, access tokens, e-reader keys,
   connected apps, roles. An admin account reaches every other account's metadata and can delete accounts.
 - **Books**: readers' private books, articles and their pictures, kept in Postgres.
-- **Readers' AI keys**: Anthropic, OpenAI, ElevenLabs and endpoint keys, which cost the reader money if stolen.
+- **Readers' AI keys**: Anthropic, OpenAI, Gemini, ElevenLabs and endpoint keys, which cost the reader money if stolen.
 - **Notes**: highlights, notes, journals, Ask conversations, flashcards: what a reader thinks, which they'd least want
   read by someone else.
 - **Audiobooks**: the uploaded audio in `AUDIOBOOKS_DIR`, large and the reader's own.

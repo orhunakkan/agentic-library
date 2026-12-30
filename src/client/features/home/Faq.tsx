@@ -32,10 +32,10 @@ function questions(sourceUrl: string | null): { key: string; question: MessageDe
       question: msg`What do the AI features cost?`,
       answer: (
         <Trans>
-          Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you
-          use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the
-          book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint,
-          such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges.
+          Folio doesn’t charge for them. You add your own Anthropic, OpenAI or Gemini API key, and they bill you for
+          what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much
+          of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible
+          endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges.
           Translating on this device, in browsers that offer it, is free and needs no key.
         </Trans>
       ),

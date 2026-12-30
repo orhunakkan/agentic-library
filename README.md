@@ -192,8 +192,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   a mistake. Books keep their own language, and the legal pages stay in English.
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, article summaries, suggested shelves and tags,
-  translating a word or a passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
-  OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
+  translating a word or a passage, and explaining a word) runs on the reader’s own Anthropic, OpenAI or Gemini key, or on any OpenAI-compatible endpoint they save, such as
+  OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude, GPT or Gemini
   model). ElevenLabs voices run on their own ElevenLabs key, OpenAI’s voices on their OpenAI key, and their endpoint
   can read aloud too when they give it a speech model, such as Kokoro-FastAPI’s `kokoro`. Transcribing an audiobook
   runs on their OpenAI key, or on a transcription server you set up.
@@ -806,7 +806,7 @@ site's own port always answers `/metrics` with 404. The metrics are:
 - `http_requests_total{method,route,status}` and `http_request_duration_seconds{method,route}`: each request the app
   answers. `route` is the route the request matched, such as `/read/$book/$part/{-$n}`, never the path, and
   `unmatched` when none did.
-- `folio_ai_requests_total{provider,outcome}`: each request Folio's AI features send to Anthropic, OpenAI, or a
+- `folio_ai_requests_total{provider,outcome}`: each request Folio's AI features send to Anthropic, OpenAI, Gemini, or a
   reader's own endpoint or your transcription server (both `endpoint`), retries included, with `ok`, `rate_limited`, `auth`, `error` or `cancelled`. `cancelled`
   counts a request the reader stopped and one that timed out, which the providers' libraries stop the same way. The
   check made when a reader saves a key isn't counted.

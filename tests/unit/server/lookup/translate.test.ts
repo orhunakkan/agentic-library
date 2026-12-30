@@ -2,6 +2,8 @@ import type OpenAI from 'openai'
 import { describe, expect, it } from 'vitest'
 import {
   compatibleTranslateRequest,
+  geminiTranslateRequest,
+  geminiTranslateUsage,
   openAiTranslateRequest,
   openAiTranslateUsage,
   openAiTranslationOf,
@@ -191,6 +193,39 @@ describe('openAiTranslateUsage', () => {
   it('counts nothing when OpenAI sends no usage', () => {
     expect(openAiTranslateUsage({ model: 'gpt-6.1-terra', usage: undefined })).toEqual({
       servedBy: 'gpt-6.1-terra',
+      inputTokens: 0,
+      outputTokens: 0,
+    })
+  })
+})
+
+describe('geminiTranslateRequest and geminiTranslateUsage', () => {
+  it('sends Claude’s prompt and text to Gemini’s Interactions API, at low thinking, not stored', () => {
+    const job = { ...JOB, model: 'gemini-helium' }
+    const params = geminiTranslateRequest(job)
+    const claude = translateRequest(job)
+    expect(params).toEqual({
+      model: 'gemini-helium',
+      system_instruction: systemPrompt('tr'),
+      store: false,
+      stream: false,
+      input: claude.messages[0]?.content,
+      generation_config: { max_output_tokens: 4000, thinking_level: 'low' },
+    })
+    expect(
+      geminiTranslateRequest({ ...job, text: passage(1001), context: null }).generation_config?.max_output_tokens,
+    ).toBe(12_000)
+  })
+
+  it('counts Gemini input tokens without cached tokens', () => {
+    expect(
+      geminiTranslateUsage({
+        model: 'gemini-helium',
+        usage: { total_input_tokens: 1200, total_cached_tokens: 1000, total_output_tokens: 12 },
+      }),
+    ).toEqual({ servedBy: 'gemini-helium', inputTokens: 200, outputTokens: 12 })
+    expect(geminiTranslateUsage({ model: undefined, usage: undefined })).toEqual({
+      servedBy: null,
       inputTokens: 0,
       outputTokens: 0,
     })

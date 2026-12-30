@@ -103,9 +103,9 @@ describe('repoAskMessage', () => {
     expect(repoAskText('github_unavailable', 'openai')).toBe('Couldn’t reach GitHub. Try again.')
   })
 
-  it('says a reader on their own endpoint needs Claude or GPT for a repository', () => {
+  it('says a reader on their own endpoint needs Claude, GPT or Gemini for a repository', () => {
     expect(repoAskText('no_key', 'compatible')).toBe(
-      'Ask about a repository works with a Claude or GPT model. Choose one on the API keys page.',
+      'Ask about a repository works with a Claude, GPT or Gemini model. Choose one on the API keys page.',
     )
   })
 

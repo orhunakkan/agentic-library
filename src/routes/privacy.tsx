@@ -382,11 +382,11 @@ function PrivacyPage() {
         <p>
           <Trans>
             When you use Ask the book, Explain, summaries, recaps, quizzes, flashcards, one of your saved prompts or
-            Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic or
-            OpenAI, whichever your chosen model is from, on your own API key and under your own agreement with that
-            provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on
-            keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or
-            turn it off. Otherwise they stay in this browser.
+            Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic,
+            OpenAI or Google, whichever your chosen model is from, on your own API key and under your own agreement with
+            that provider. Folio asks OpenAI and Google not to store them. Folio doesn’t log your questions or prompts.
+            If you turn on keeping your conversations in Ask, Folio keeps them in your account, as said above, until you
+            delete them or turn it off. Otherwise they stay in this browser.
           </Trans>
         </p>
         <p>

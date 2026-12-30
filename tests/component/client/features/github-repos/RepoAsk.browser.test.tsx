@@ -21,7 +21,7 @@ vi.mock('~/server/account-functions', () => ({ getAskSetup: setupMock.getAskSetu
 const CLAUDE: AskSetup = {
   signedIn: true,
   hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
+  keys: { anthropic: true, openai: false, gemini: false, compatible: false },
   model: 'claude-opus-5-5',
   endpointModel: null,
   provider: 'anthropic',
@@ -162,7 +162,7 @@ describe('Ask on the repository page', () => {
     await expect.element(page.getByTestId('repo-ask-question')).not.toBeInTheDocument()
   })
 
-  it('asks a reader on their own endpoint to choose Claude or GPT', async () => {
+  it('asks a reader on their own endpoint to choose Claude, GPT or Gemini', async () => {
     setupMock.getAskSetup.mockResolvedValue({
       ...CLAUDE,
       keys: { ...CLAUDE.keys, compatible: true },
@@ -172,7 +172,7 @@ describe('Ask on the repository page', () => {
     })
     await open()
     await userEvent.click(page.getByTestId('repo-ask-toggle'))
-    await textOf('repo-ask-blocked').toContain('works with a Claude or GPT model')
+    await textOf('repo-ask-blocked').toContain('works with a Claude, GPT or Gemini model')
   })
 
   it('says when to try again over the quota', async () => {

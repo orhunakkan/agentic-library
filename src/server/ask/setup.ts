@@ -47,6 +47,7 @@ export async function askSetup(request: Request): Promise<AskSetup> {
     const keys = {
       anthropic: saved.some((k) => k.provider === 'anthropic'),
       openai: saved.some((k) => k.provider === 'openai'),
+      gemini: saved.some((k) => k.provider === 'gemini'),
       compatible: endpoint !== null,
     }
     const provider = providerOf(model)

@@ -47,6 +47,7 @@ import {
 } from '~/server/users'
 import { anthropicStub } from '../../stubs/anthropic-stub'
 import { elevenLabsKey, elevenLabsStub, STUB_ELEVENLABS_KEYS } from '../../stubs/elevenlabs-stub'
+import { geminiKey, geminiStub, STUB_GEMINI_KEYS } from '../../stubs/gemini-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub'
 import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../stubs/readwise-stub'
 import { databaseUrl } from '../../support/server/db'
@@ -504,6 +505,7 @@ describe('the key form posts', () => {
     const url = String(input instanceof Request ? input.url : input)
     if (url.includes('elevenlabs')) return elevenLabsStub(new Request(url, init))
     if (url.includes('openai')) return openAiStub(new Request(url, init))
+    if (url.includes('generativelanguage') || url.includes('gemini')) return geminiStub(new Request(url, init))
     if (url.includes('readwise')) return readwiseStub(new Request(url, init))
     return anthropicStub(new Request(url, init))
   }) as typeof fetch
@@ -591,7 +593,7 @@ describe('the key form posts', () => {
     expect(rejected.headers.get('location')).toBe(at('error=rejected&provider=anthropic', 'anthropic'))
     const unknown = await post(cookie, { intent: 'rotate', provider: 'anthropic' })
     expect(unknown.headers.get('location')).toBe(at('error=invalid&provider=anthropic', 'anthropic'))
-    const provider = await post(cookie, { intent: 'save', provider: 'gemini', key: 'sk-whatever-long-enough' })
+    const provider = await post(cookie, { intent: 'save', provider: 'mistral', key: 'sk-whatever-long-enough' })
     expect(provider.headers.get('location')).toBe('/account/api-keys?error=invalid')
   })
 
@@ -658,6 +660,66 @@ describe('the key form posts', () => {
     }) as typeof fetch
     await post(cookie, { intent: 'save', provider: 'openai', key: openAiKey('7777') }, asked)
     expect(seen).toEqual([`${getConfig().openAiApiBase}/v1/models Bearer ${openAiKey('7777')}`])
+  })
+
+  it('saves, replaces and deletes a Gemini key Gemini accepts', async () => {
+    const { user, cookie } = await signedIn()
+    const saved = await save(cookie, 'gemini', `  ${geminiKey('1234')}  `)
+    expect(saved.headers.get('location')).toBe(at('status=saved&provider=gemini', 'gemini'))
+    const replaced = await save(cookie, 'gemini', geminiKey('5678'))
+    expect(replaced.headers.get('location')).toBe(at('status=saved&provider=gemini', 'gemini'))
+    expect(await getKeyStatuses(db(), user.id)).toMatchObject([{ provider: 'gemini', last4: '5678' }])
+    expect(await withApiKey(user.id, 'gemini', async (k) => k)).toBe(geminiKey('5678'))
+    const deleted = await post(cookie, { intent: 'delete', provider: 'gemini' })
+    expect(deleted.headers.get('location')).toBe(at('status=deleted&provider=gemini', 'gemini'))
+    expect(await getKeyStatuses(db(), user.id)).toEqual([])
+    expect((await keyEvents(user.id)).map((e) => [e.event, e.detail])).toEqual([
+      ['api_key.saved', { provider: 'gemini' }],
+      ['api_key.saved', { provider: 'gemini' }],
+      ['api_key.deleted', { provider: 'gemini' }],
+    ])
+  })
+
+  it('sends Anthropic, OpenAI and Gemini keys to their own sections before asking anyone', async () => {
+    const { user, cookie } = await signedIn()
+    const asked = vi.fn(stubs)
+    for (const [provider, key, error] of [
+      ['gemini', 'sk-ant-api03-a-test-key-that-is-long-enough-0001', 'anthropic'],
+      ['gemini', openAiKey(), 'openai'],
+      ['gemini', 'not-a-key-at-all-but-long', 'shape'],
+      ['anthropic', geminiKey(), 'gemini'],
+      ['openai', geminiKey(), 'gemini'],
+    ] as const) {
+      const response = await post(cookie, { intent: 'save', provider, key }, asked)
+      expect(response.headers.get('location'), `${provider}:${key}`).toBe(
+        at(`error=${error}&provider=${provider}`, provider),
+      )
+    }
+    expect(asked).not.toHaveBeenCalled()
+    expect(await getKeyStatuses(db(), user.id)).toEqual([])
+  })
+
+  it('maps what Gemini says about a key and checks at the configured base with x-goog-api-key', async () => {
+    const { user, cookie } = await signedIn()
+    const rejected = await save(cookie, 'gemini', 'AIzaSyFakeKeyThatIsRejectedByGemini00')
+    expect(rejected.headers.get('location')).toBe(at('error=rejected&provider=gemini', 'gemini'))
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const down = await save(cookie, 'gemini', geminiKey(STUB_GEMINI_KEYS.down))
+    expect(down.headers.get('location')).toBe(at('error=unavailable&provider=gemini', 'gemini'))
+    const logged = errors.mock.calls.join(' ')
+    errors.mockRestore()
+    expect(logged).toContain('gemini check failed with status 503')
+    expect(logged).not.toContain(geminiKey(STUB_GEMINI_KEYS.down))
+    expect(await getKeyStatuses(db(), user.id)).toEqual([])
+
+    const seen: string[] = []
+    const asked = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input)
+      seen.push(`${url} ${new Headers(init?.headers).get('x-goog-api-key')}`)
+      return stubs(input, init)
+    }) as typeof fetch
+    await post(cookie, { intent: 'save', provider: 'gemini', key: geminiKey('9999') }, asked)
+    expect(seen).toEqual([`${getConfig().geminiApiBase}/v1/models?pageSize=1 ${geminiKey('9999')}`])
   })
 
   it('saves, replaces and deletes a Readwise token Readwise accepts, sealed like the AI keys', async () => {

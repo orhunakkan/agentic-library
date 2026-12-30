@@ -7,8 +7,8 @@ import { associatedData, open, resealRows, type SealedColumns, seal } from './ke
  * Whose key a row holds: the AI providers', the reader's own endpoint's, ElevenLabs' for read aloud, or Readwise's,
  * where highlights are sent.
  */
-export type Provider = 'anthropic' | 'compatible' | 'elevenlabs' | 'openai' | 'readwise'
-export const PROVIDERS: readonly Provider[] = ['anthropic', 'openai', 'compatible', 'elevenlabs', 'readwise']
+export type Provider = 'anthropic' | 'compatible' | 'elevenlabs' | 'gemini' | 'openai' | 'readwise'
+export const PROVIDERS: readonly Provider[] = ['anthropic', 'openai', 'gemini', 'compatible', 'elevenlabs', 'readwise']
 
 export interface ApiKeyStatus {
   provider: Provider

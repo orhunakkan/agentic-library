@@ -27,6 +27,7 @@ import {
   STUB_ENDPOINT_KEY,
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
+import { geminiKey, geminiStub, STUB_GEMINI_KEYS } from '../../../stubs/gemini-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
 import { brokenPool } from '../../../support/server/broken-db'
@@ -85,7 +86,9 @@ const wikimediaFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch
 const anthropicFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
-  return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
+  if (request.url.startsWith(getConfig().openAiApiBase)) return openAiStub(request)
+  if (request.url.startsWith(getConfig().geminiApiBase)) return geminiStub(request)
+  return anthropicStub(request)
 }) as typeof fetch
 
 function post(path: string, cookie: string | null, payload: unknown) {
@@ -496,6 +499,58 @@ describe('POST /account/lookup/translate on a GPT model', () => {
     expect(logged).toContain('[translate]')
     expect(logged).not.toContain('Netherfield')
     expect(logged).not.toContain('sk-test-openai')
+  })
+})
+
+describe('POST /account/lookup/translate on a Gemini model', () => {
+  async function geminiReader({ gemini = geminiKey() as string | null } = {}) {
+    const found = await reader({ withKey: null })
+    if (gemini) await saveKey(db(), found.user.id, 'gemini', gemini)
+    await setAiModel(db(), found.user.id, 'gemini-helium')
+    return found
+  }
+
+  it('translates through Gemini on the reader’s key and audits usage without the text', async () => {
+    const { user, cookie } = await geminiReader()
+    const res = await translate(cookie, {
+      book: BOOK,
+      text: 'chaise',
+      context: 'He came down on Monday in a chaise and four.',
+      to: 'tr',
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ translation: '[tr] chaise\nSense: He', model: 'gemini-helium' })
+    expect(await details('word.translated', user.id)).toEqual([
+      {
+        book: BOOK,
+        kind: 'term',
+        to: 'tr',
+        model: 'gemini-helium',
+        provider: 'gemini',
+        servedBy: 'gemini-helium',
+        inputTokens: 200,
+        outputTokens: 12,
+        error: null,
+      },
+    ])
+  })
+
+  it('maps Gemini errors', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const cases = [
+      [STUB_GEMINI_KEYS.rejected, 502, 'key_rejected'],
+      [STUB_GEMINI_KEYS.billing, 502, 'billing'],
+      [STUB_GEMINI_KEYS.rateLimited, 503, 'busy'],
+      [STUB_GEMINI_KEYS.refusal, 502, 'refused'],
+      [STUB_GEMINI_KEYS.tooLong, 502, 'failed'],
+    ] as const
+    for (const [ending, status, error] of cases) {
+      const { user, cookie } = await geminiReader({ gemini: geminiKey(ending) })
+      const res = await translate(cookie, { book: BOOK, text: 'Netherfield is let at last', to: 'de' })
+      expect([res.status, await res.json()], ending).toEqual([status, { error }])
+      expect((await details('word.translated', user.id))[0]).toMatchObject({ error, provider: 'gemini' })
+    }
+    errors.mockRestore()
   })
 })
 

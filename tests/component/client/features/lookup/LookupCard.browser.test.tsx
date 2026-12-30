@@ -279,7 +279,11 @@ function deviceTranslator(
   return translator
 }
 
-const NO_KEY: Setup = { ...CLAUDE_SETUP, hasKey: false, keys: { anthropic: false, openai: false, compatible: false } }
+const NO_KEY: Setup = {
+  ...CLAUDE_SETUP,
+  hasKey: false,
+  keys: { anthropic: false, openai: false, gemini: false, compatible: false },
+}
 const DEVICE_CREDIT = 'Translated on this device by your browser.'
 const DEVICE_PRIVACY = 'The text is translated on this device. It isn’t sent anywhere.'
 
@@ -802,7 +806,7 @@ describe('LookupCard', () => {
       localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de', engine: 'device' }))
       setupMock.getAskSetup.mockResolvedValue({
         ...CLAUDE_SETUP,
-        keys: { anthropic: false, openai: false, compatible: true },
+        keys: { anthropic: false, openai: false, gemini: false, compatible: true },
         model: 'compatible',
         endpointModel: 'llama-4-scout',
         provider: 'compatible',
@@ -960,7 +964,7 @@ const accentedWord: Reply = (request) =>
 const accentedTranslation: Reply = () => translateJson(200, { translation: 'Ŝéŕéńđĩṕĩţé.', model: 'claude-opus-5-5' })
 const ENDPOINT: Setup = {
   ...CLAUDE_SETUP,
-  keys: { anthropic: false, openai: false, compatible: true },
+  keys: { anthropic: false, openai: false, gemini: false, compatible: true },
   model: 'compatible',
   endpointModel: 'łłàḿà-4',
   provider: 'compatible',

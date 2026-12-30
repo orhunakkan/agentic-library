@@ -9,13 +9,14 @@ import {
   STUB_ENDPOINT_KEY,
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
+import { geminiKey, STUB_GEMINI_KEYS } from '../../../stubs/gemini-stub'
 import { capturingAi, openAiKey, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { XRAY_JUNK } from '../../../stubs/prompt-stub'
 
 type Sent = Record<string, unknown>
 
-/** A fetch to the Anthropic and OpenAI stubs that keeps each body it sends. */
-const capturing = () => capturingAi(getConfig().openAiApiBase)
+/** A fetch to the Anthropic, OpenAI and Gemini stubs that keeps each body it sends. */
+const capturing = () => capturingAi(getConfig().openAiApiBase, getConfig().geminiApiBase)
 
 const job = (over: Partial<ExtractJob> = {}): ExtractJob => ({
   target: { provider: 'anthropic', model: 'claude-haiku-5-5' },
@@ -164,6 +165,35 @@ describe('extractChapter with GPT', () => {
     expect(await extractChapter(job({ target: gpt }), 'sk-test-openai-wrong', { fetch })).toMatchObject({
       error: 'key_rejected',
     })
+  })
+})
+
+describe('extractChapter with Gemini', () => {
+  const gemini = { provider: 'gemini', model: 'gemini-helium' } as const
+
+  it('asks for the strict schema, not stored, and reads the entries', async () => {
+    const { sent, fetch } = capturing()
+    const result = await extractChapter(job({ target: gemini }), geminiKey(), { fetch })
+    expect(result).toMatchObject({ model: 'gemini-helium', inputTokens: 1_200, outputTokens: 300 })
+    if (!('entries' in result)) throw new Error('expected entries')
+    expect(result.entries.map((e) => e.name)).toContain('Person of chapter 2')
+    expect(sent[0]).toMatchObject({
+      model: 'gemini-helium',
+      store: false,
+      system_instruction: XRAY_SYSTEM_PROMPT,
+      generation_config: { max_output_tokens: 16_000, thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json' },
+    })
+  })
+
+  it.each([
+    [STUB_GEMINI_KEYS.rejected, 'key_rejected'],
+    [STUB_GEMINI_KEYS.billing, 'billing'],
+    [STUB_GEMINI_KEYS.rateLimited, 'busy'],
+    [STUB_GEMINI_KEYS.refusal, 'failed'],
+  ])('answers the error for a key ending %s: %s', async (ending, code) => {
+    const { fetch } = capturing()
+    expect(await extractChapter(job({ target: gemini }), geminiKey(ending), { fetch })).toMatchObject({ error: code })
   })
 })
 

@@ -12,7 +12,7 @@ import {
 } from '~/shared/lib/ai-models'
 
 describe('ai models', () => {
-  it('offers Opus 5.5 (the default), Sonnet 5.5 and Haiku 5.5, then three GPT models', () => {
+  it('offers Opus 5.5 (the default), Sonnet 5.5 and Haiku 5.5, then three GPT and three Gemini models', () => {
     expect(AI_MODELS.map((m) => m.id)).toEqual([
       'claude-opus-5-5',
       'claude-sonnet-5-5',
@@ -20,6 +20,9 @@ describe('ai models', () => {
       'gpt-6.2-astra',
       'gpt-6.1-terra',
       'gpt-6-luna',
+      'gemini-4-carbon',
+      'gemini-4-neon',
+      'gemini-helium',
     ])
     expect(DEFAULT_AI_MODEL).toBe('claude-opus-5-5')
   })
@@ -27,19 +30,25 @@ describe('ai models', () => {
   it('says which provider serves each model, and so which key it needs', () => {
     expect(providerOf('claude-sonnet-5-5')).toBe('anthropic')
     expect(providerOf('gpt-6.1-terra')).toBe('openai')
+    expect(providerOf('gemini-4-neon')).toBe('gemini')
     expect(AI_MODELS.filter((m) => m.provider === 'openai').every((m) => m.id.startsWith('gpt-'))).toBe(true)
+    expect(AI_MODELS.filter((m) => m.provider === 'gemini').every((m) => m.id.startsWith('gemini-'))).toBe(true)
     expect(providerName('openai')).toBe('OpenAI')
     expect(providerName('anthropic')).toBe('Anthropic')
+    expect(providerName('gemini')).toBe('Gemini')
   })
 
   it('says which providers’ answers link to pages', () => {
     expect(AI_PROVIDERS.anthropic.citations).toBe(true)
     expect(AI_PROVIDERS.openai.citations).toBe(false)
+    expect(AI_PROVIDERS.gemini.citations).toBe(false)
   })
 
-  it('reads a GPT model as stored, like a Claude one', () => {
+  it('reads GPT and Gemini models as stored, like Claude ones', () => {
     expect(resolveAiChoice('gpt-6-luna')).toBe('gpt-6-luna')
     expect(aiModelName('gpt-6.2-astra')).toBe('GPT-6.2 Astra')
+    expect(resolveAiChoice('gemini-helium')).toBe('gemini-helium')
+    expect(aiModelName('gemini-4-carbon')).toBe('Gemini 4 Carbon')
   })
 
   it('reads null and unknown stored values as the default', () => {

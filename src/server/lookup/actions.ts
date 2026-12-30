@@ -9,7 +9,13 @@ import type { Db } from '../db.ts'
 import { take } from '../quota.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { parseTranslateInput, parseWordInput } from './input.ts'
-import { runCompatibleTranslation, runOpenAiTranslation, runTranslation, type TranslateJob } from './translate.ts'
+import {
+  runCompatibleTranslation,
+  runGeminiTranslation,
+  runOpenAiTranslation,
+  runTranslation,
+  type TranslateJob,
+} from './translate.ts'
 import {
   definition,
   summary,
@@ -92,13 +98,15 @@ export const handleWordLookup = (request: Request, options: LookupOptions = {}) 
 const TRANSLATORS: Record<AiProvider, typeof runTranslation> = {
   anthropic: runTranslation,
   openai: runOpenAiTranslation,
+  gemini: runGeminiTranslation,
   compatible: runCompatibleTranslation,
 }
 
-/** The model to credit: Claude's as served, which may be a fallback; GPT's as chosen, not its dated snapshot. */
+/** The model to credit: Claude's as served, which may be a fallback; GPT's and Gemini's as chosen. */
 const CREDITED: Record<AiProvider, (servedBy: string | null, model: string) => string> = {
   anthropic: (servedBy, model) => servedBy ?? model,
   openai: (servedBy, model) => (isAiModel(servedBy) ? servedBy : model),
+  gemini: (servedBy, model) => (isAiModel(servedBy) ? servedBy : model),
   compatible: (_servedBy, model) => model,
 }
 

@@ -136,6 +136,7 @@ describe('/account/api-keys messages', () => {
       shape: 'That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.',
       anthropic: 'That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces.',
       openai: 'That’s an OpenAI key. Paste it in the OpenAI section below.',
+      gemini: 'That’s a Gemini key. Paste it in the Gemini section below.',
       rejected: 'This key was rejected.',
       permission: 'This key was rejected.',
       unavailable: 'Couldn’t check the key, try again.',
@@ -154,6 +155,7 @@ describe('/account/api-keys messages', () => {
       shape: 'That doesn’t look like an ElevenLabs API key.',
       anthropic: 'That’s an Anthropic key. Paste it in the Anthropic section above.',
       openai: 'That doesn’t look like an ElevenLabs API key.',
+      gemini: 'That doesn’t look like an ElevenLabs API key.',
       rejected: 'This key was rejected.',
       permission: 'This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.',
       unavailable: 'Couldn’t check the key, try again.',
@@ -170,6 +172,25 @@ describe('/account/api-keys messages', () => {
       shape: 'That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces.',
       anthropic: 'That’s an Anthropic key. Paste it in the Anthropic section above.',
       openai: 'That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces.',
+      gemini: 'That’s a Gemini key. Paste it in the Gemini section below.',
+      rejected: 'This key was rejected.',
+      permission: 'This key was rejected.',
+      unavailable: 'Couldn’t check the key, try again.',
+      limit: 'Too many key changes in the last hour. Try again later.',
+      invalid: 'That request wasn’t understood. Try again.',
+      failed: 'Something went wrong. Try again in a few minutes.',
+      'readwise-refused': 'Readwise refused your token. Save a new one.',
+      'readwise-busy': 'Readwise isn’t taking highlights right now. Folio will try again later.',
+    })
+  })
+
+  it('has a sentence for every error in the Gemini section, pointing Anthropic and OpenAI keys above', () => {
+    const geminiShape = 'That doesn’t look like a Gemini API key. Keys start with AQ. or AIza and have no spaces.'
+    expect(Object.fromEntries(API_KEY_ERRORS.map((e) => [e, apiKeyErrorText(e, 'gemini')]))).toEqual({
+      shape: geminiShape,
+      anthropic: 'That’s an Anthropic key. Paste it in the Anthropic section above.',
+      openai: 'That’s an OpenAI key. Paste it in the OpenAI section above.',
+      gemini: geminiShape,
       rejected: 'This key was rejected.',
       permission: 'This key was rejected.',
       unavailable: 'Couldn’t check the key, try again.',
@@ -187,6 +208,7 @@ describe('/account/api-keys messages', () => {
       shape: readwiseShape,
       anthropic: readwiseShape,
       openai: readwiseShape,
+      gemini: readwiseShape,
       rejected: 'Readwise refused this token. Copy a new one from readwise.io/access_token.',
       permission: 'Readwise refused this token. Copy a new one from readwise.io/access_token.',
       unavailable: 'Couldn’t check the token with Readwise, try again.',
@@ -302,7 +324,14 @@ describe('apiKeysSearch', () => {
 
 describe('isKeyError', () => {
   it('marks the field for an error about the key typed, and not for the rest', () => {
-    expect(API_KEY_ERRORS.filter(isKeyError)).toEqual(['shape', 'anthropic', 'openai', 'rejected', 'permission'])
+    expect(API_KEY_ERRORS.filter(isKeyError)).toEqual([
+      'shape',
+      'anthropic',
+      'openai',
+      'gemini',
+      'rejected',
+      'permission',
+    ])
     expect(isKeyError(undefined)).toBe(false)
   })
 })

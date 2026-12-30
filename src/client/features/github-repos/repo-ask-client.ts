@@ -93,7 +93,7 @@ export function repoAskMessage(
   if (problem === 'github_busy') return repoProblemMessage('busy', retryAt, { locale })
   if (problem === 'github_unavailable') return repoProblemMessage('unavailable')
   if (problem === 'no_key' && provider === 'compatible')
-    return msg`Ask about a repository works with a Claude or GPT model. Choose one on the API keys page.`
+    return msg`Ask about a repository works with a Claude, GPT or Gemini model. Choose one on the API keys page.`
   return failureMessage(problem, retryAt, null, provider, locale)
 }
 

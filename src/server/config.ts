@@ -23,6 +23,7 @@ export interface Config {
   cookieSecure: boolean
   anthropicApiBase: string
   openAiApiBase: string
+  geminiApiBase: string
   elevenLabsApiBase: string
   readwiseApiBase: string
   openLibraryBase: string
@@ -468,6 +469,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     cookieSecure,
     anthropicApiBase: (env.ANTHROPIC_API_BASE?.trim() || 'https://api.anthropic.com').replace(/\/+$/, ''),
     openAiApiBase: parseBase(env.OPENAI_API_BASE, 'https://api.openai.com', 'OPENAI_API_BASE'),
+    geminiApiBase: parseBase(env.GEMINI_API_BASE, 'https://generativelanguage.googleapis.com', 'GEMINI_API_BASE'),
     elevenLabsApiBase: parseBase(env.ELEVENLABS_API_BASE, 'https://api.elevenlabs.io', 'ELEVENLABS_API_BASE'),
     readwiseApiBase: parseBase(env.READWISE_API_BASE, 'https://readwise.io', 'READWISE_API_BASE'),
     openLibraryBase: parseBase(env.OPEN_LIBRARY_BASE, 'https://openlibrary.org', 'OPEN_LIBRARY_BASE'),

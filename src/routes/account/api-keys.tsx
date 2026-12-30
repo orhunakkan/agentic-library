@@ -85,6 +85,27 @@ const KEY_PROVIDERS: Record<KeyProvider, KeyProviderConfig> = {
       </p>
     ),
   },
+  gemini: {
+    name: 'Gemini',
+    keyLabel: msg`Gemini API key`,
+    newKeyLabel: msg`New Gemini API key`,
+    saveLabel: msg`Save`,
+    prefix: '',
+    placeholder: 'AQ.…',
+    about: (
+      <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
+        <Trans>
+          A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini
+          model below. Gemini answers don’t link to pages.
+        </Trans>
+      </p>
+    ),
+    note: (
+      <p className="text-[13.5px] leading-relaxed text-muted">
+        <Trans>Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.</Trans>
+      </p>
+    ),
+  },
   elevenlabs: {
     name: 'ElevenLabs',
     keyLabel: msg`ElevenLabs API key`,
@@ -163,6 +184,7 @@ function ApiKeysScreen() {
   const keysByProvider = new Map(page.keys.map((entry) => [entry.provider, entry]))
   const anthropic = keysByProvider.get('anthropic')
   const openai = keysByProvider.get('openai')
+  const gemini = keysByProvider.get('gemini')
   const elevenlabs = keysByProvider.get('elevenlabs')
   const readwise = keysByProvider.get('readwise')
   const saved = new Set(page.keys.filter((entry) => entry.saved).map((entry) => entry.provider))
@@ -186,6 +208,11 @@ function ApiKeysScreen() {
       {openai && (
         <ProviderKey entry={openai} invalid={invalid('openai')}>
           {notices('openai')}
+        </ProviderKey>
+      )}
+      {gemini && (
+        <ProviderKey entry={gemini} invalid={invalid('gemini')}>
+          {notices('gemini')}
         </ProviderKey>
       )}
       <EndpointSection

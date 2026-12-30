@@ -525,7 +525,7 @@ describe('the MCP server at /api/mcp', () => {
     await placeAt(user.id, 'chapter-1', 1)
     expect(await call(client, 'ask_book', { book: 'pride-and-prejudice', question })).toEqual({
       isError: true,
-      content: [{ type: 'text', text: 'Save an Anthropic or OpenAI key in Folio under API keys first.' }],
+      content: [{ type: 'text', text: 'Save an Anthropic, OpenAI or Gemini key in Folio under API keys first.' }],
     })
     expect(await call(client, 'ask_book', { book: audio, question })).toEqual({
       isError: true,

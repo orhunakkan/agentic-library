@@ -12,6 +12,7 @@ import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { ASK_LIMIT, REPO_VIEW_LIMIT } from '~/server/rate-limit'
 import { setAiModel } from '~/server/users'
 import { anthropicKey, anthropicStub } from '../../../stubs/anthropic-stub'
+import { geminiKey, geminiStub } from '../../../stubs/gemini-stub'
 import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
@@ -40,17 +41,23 @@ function providers() {
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init)
     if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()))
-    return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
+    if (request.url.startsWith(getConfig().openAiApiBase)) return openAiStub(request)
+    if (request.url.startsWith(getConfig().geminiApiBase)) return geminiStub(request)
+    return anthropicStub(request)
   }) as typeof globalThis.fetch
   return { sent, fetch }
 }
 
-async function reader({ key = 'anthropic' as 'anthropic' | 'openai' | null } = {}) {
+async function reader({ key = 'anthropic' as 'anthropic' | 'openai' | 'gemini' | null } = {}) {
   const user = await newReader(db())
   if (key === 'anthropic') await saveKey(db(), user.id, 'anthropic', anthropicKey())
   if (key === 'openai') {
     await saveKey(db(), user.id, 'openai', openAiKey())
     await setAiModel(db(), user.id, 'gpt-6-luna')
+  }
+  if (key === 'gemini') {
+    await saveKey(db(), user.id, 'gemini', geminiKey())
+    await setAiModel(db(), user.id, 'gemini-helium')
   }
   return { user, cookie: await sessionCookie(db(), user.id) }
 }
@@ -453,5 +460,30 @@ describe('reading files when the answer needs them', () => {
     ])
     expect(second.input.at(-1)?.output).toMatch(/^<file path="src\/index.ts">/)
     expect(await askedDetail(user.id)).toMatchObject({ provider: 'openai', reads: 1 })
+  })
+
+  it('reads a file Gemini asks for, sending back its thought signature, calls and function results', async () => {
+    const { user, cookie } = await reader({ key: 'gemini' })
+    const id = await saved(user.id)
+    const { sent, fetch } = providers()
+    const streamed = await events(
+      await ask(id, cookie, body({ path: null, question: 'What is add? read: src/index.ts' }), fetch),
+    )
+    expect(streamed.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    expect(textOf(streamed)).toMatch(/^Reading src\/index\.ts\.\n\nGemini can see/)
+    expect(sent).toHaveLength(2)
+    const second = sent[1] as { store: boolean; input: { type?: string; result?: string; signature?: string }[] }
+    expect(second.store).toBe(false)
+    expect(second.input.map((step) => step.type)).toEqual([
+      'user_input',
+      'user_input',
+      'thought',
+      'model_output',
+      'function_call',
+      'function_result',
+    ])
+    expect(second.input[2]?.signature).toBe('sig_stub_1')
+    expect(second.input.at(-1)?.result).toMatch(/^<file path="src\/index.ts">/)
+    expect(await askedDetail(user.id)).toMatchObject({ provider: 'gemini', reads: 1 })
   })
 })

@@ -56,13 +56,13 @@ const ASK_URL = `/read/${VIEW.book.slug}/ask`
 
 const GPT: AskSetup = {
   ...CLAUDE_SETUP,
-  keys: { anthropic: false, openai: true, compatible: false },
+  keys: { anthropic: false, openai: true, gemini: false, compatible: false },
   model: 'gpt-6.2-astra',
   provider: 'openai',
 }
 const ENDPOINT: AskSetup = {
   ...CLAUDE_SETUP,
-  keys: { anthropic: false, openai: false, compatible: true },
+  keys: { anthropic: false, openai: false, gemini: false, compatible: true },
   model: 'compatible',
   endpointModel: 'llama3.3',
   provider: 'compatible',

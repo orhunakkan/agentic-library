@@ -90,6 +90,7 @@ export function NoteAiProblemText({ stop, provider }: { stop: NoteAiStop; provid
 const SENT_TEXT: Record<AiProvider, MessageDescriptor> = {
   anthropic: msg`Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
   openai: msg`Folio draws each page as an image and sends it to OpenAI on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
+  gemini: msg`Folio draws each page as an image and sends it to Google on your Gemini key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
   compatible: msg`Folio draws each page as an image and sends it to your own endpoint. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
 }
 

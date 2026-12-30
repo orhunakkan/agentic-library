@@ -24,7 +24,7 @@ interface ApiKeysPage {
     nextAttemptAt: string | null
   } | null
   keys: {
-    provider: 'anthropic' | 'openai' | 'elevenlabs' | 'readwise'
+    provider: 'anthropic' | 'openai' | 'gemini' | 'elevenlabs' | 'readwise'
     saved: { last4: string; createdAt: string; lastUsedAt: string | null } | null
   }[]
   /** The reader's own endpoint, if saved, with its key's last four characters, or null when it has none. */
@@ -56,6 +56,7 @@ const NO_KEYS: ApiKeysPage = {
   keys: [
     { provider: 'anthropic', saved: null },
     { provider: 'openai', saved: null },
+    { provider: 'gemini', saved: null },
     { provider: 'elevenlabs', saved: null },
     { provider: 'readwise', saved: null },
   ],
@@ -67,7 +68,9 @@ const SAVED = { last4: 'abcd', createdAt: '2026-03-14T09:30:00Z', lastUsedAt: nu
 
 /** The page with `saved` keys for the providers named, and `rest` of the answer changed. */
 function withKeys(
-  saved: Partial<Record<'anthropic' | 'openai' | 'elevenlabs' | 'readwise', ApiKeysPage['keys'][number]['saved']>>,
+  saved: Partial<
+    Record<'anthropic' | 'openai' | 'gemini' | 'elevenlabs' | 'readwise', ApiKeysPage['keys'][number]['saved']>
+  >,
   rest: Partial<ApiKeysPage> = {},
 ): ApiKeysPage {
   return { ...NO_KEYS, ...rest, keys: NO_KEYS.keys.map((k) => ({ ...k, saved: saved[k.provider] ?? null })) }
@@ -83,6 +86,7 @@ const openPage = (query = '', context: TestRouteContext = SIGNED_IN) =>
 const section = (name: string) => page.getByRole('region', { name, exact: true })
 const anthropic = section('Anthropic')
 const openai = section('OpenAI')
+const gemini = section('Gemini')
 const elevenlabs = section('ElevenLabs')
 const readwise = section('Readwise')
 const modelSection = section('Model for agent features')
@@ -106,6 +110,8 @@ describe('the API keys page', () => {
     await expect.element(anthropic.getByRole('button', { name: 'Save' })).toBeVisible()
     await expect.element(openai.getByLabelText('OpenAI API key')).toHaveAttribute('placeholder', 'sk-…')
     await expect.element(openai.getByText(/runs Ask the book and Translate/)).toBeVisible()
+    await expect.element(gemini.getByLabelText('Gemini API key')).toHaveAttribute('placeholder', 'AQ.…')
+    await expect.element(gemini.getByText(/runs Ask the book, Translate, X-Ray/)).toBeVisible()
     await expect.element(elevenlabs.getByLabelText('ElevenLabs API key')).toBeVisible()
     await expect.element(elevenlabs.getByRole('button', { name: 'Save key' })).toBeVisible()
     expect(elevenlabs.getByText(/^Read aloud (used|hasn’t used)/).query()).toBeNull()
@@ -120,7 +126,10 @@ describe('the API keys page', () => {
     await expect
       .element(modelSection.getByRole('radio', { name: /GPT-6\.2 Astra/ }))
       .toHaveAccessibleDescription(/No OpenAI key saved yet\.$/)
-    await expect.element(modelSection.getByRole('radio')).toHaveLength(7)
+    await expect
+      .element(modelSection.getByRole('radio', { name: /Gemini 4 Carbon/ }))
+      .toHaveAccessibleDescription(/No Gemini key saved yet\.$/)
+    await expect.element(modelSection.getByRole('radio')).toHaveLength(10)
     await expect.element(modelSection.getByRole('button', { name: 'Save model' })).toBeVisible()
   })
 
@@ -248,10 +257,10 @@ describe('the endpoint section', () => {
     savedAt: '2026-03-14T09:30:00Z',
   }
 
-  it('comes after OpenAI and before the models, with a field for each setting and no Remove', async () => {
+  it('comes after Gemini and before the models, with a field for each setting and no Remove', async () => {
     await openPage()
     const sections = [...document.querySelectorAll('section[id]')].map((s) => s.id)
-    expect(sections.slice(0, 4)).toEqual(['anthropic', 'openai', 'compatible', 'model'])
+    expect(sections.slice(0, 5)).toEqual(['anthropic', 'openai', 'gemini', 'compatible', 'model'])
     await expect.element(endpointSection.getByLabelText('Base URL')).toHaveAttribute('type', 'url')
     await expect.element(endpointSection.getByLabelText('Base URL')).toBeRequired()
     await expect.element(endpointSection.getByLabelText('Model name')).toBeRequired()
@@ -673,7 +682,7 @@ const NOTICE_QUERIES = [
   ...['endpoint-saved', 'endpoint-unlisted', 'endpoint-removed'].map(
     (status) => `?status=${status}&provider=compatible`,
   ),
-  ...[undefined, 'anthropic', 'openai', 'elevenlabs', 'readwise', 'compatible'].flatMap((provider) =>
+  ...[undefined, 'anthropic', 'openai', 'gemini', 'elevenlabs', 'readwise', 'compatible'].flatMap((provider) =>
     [...API_KEY_ERRORS, ...ENDPOINT_ERRORS].map((error) => `?error=${error}${provider ? `&provider=${provider}` : ''}`),
   ),
 ]
@@ -702,9 +711,37 @@ describe('the API keys page’s text', () => {
  * and voices the fields hold as placeholders, and the saved keys' last characters.
  */
 const NAMES = [
-  ...['Folio', 'Anthropic', 'OpenAI', 'ElevenLabs', 'Readwise', 'Claude', 'Opus', 'Sonnet', 'Haiku', 'GPT'],
-  ...['Astra', 'Terra', 'Luna', 'Eleven', 'Turbo', 'OpenRouter', 'Ollama', 'LM', 'Studio', 'vLLM'],
-  ...['https', 'http', 'openrouter', 'ai', 'api', 'localhost', 'sk', 'ant'],
+  ...[
+    'Folio',
+    'Anthropic',
+    'OpenAI',
+    'Gemini',
+    'Google',
+    'AI',
+    'ElevenLabs',
+    'Readwise',
+    'Claude',
+    'Opus',
+    'Sonnet',
+    'Haiku',
+    'GPT',
+  ],
+  ...[
+    'Astra',
+    'Terra',
+    'Luna',
+    'Carbon',
+    'Neon',
+    'Helium',
+    'Eleven',
+    'Turbo',
+    'OpenRouter',
+    'Ollama',
+    'LM',
+    'Studio',
+    'vLLM',
+  ],
+  ...['https', 'http', 'openrouter', 'ai', 'api', 'localhost', 'sk', 'ant', 'AQ', 'AIza'],
   ...['llama', 'kokoro', 'af', 'heart', 'am', 'michael', 'abcd', 'wxyz'],
 ]
 

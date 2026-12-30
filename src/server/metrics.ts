@@ -10,7 +10,7 @@ import { logError } from './log.ts'
  * first.
  */
 
-export type AiProvider = 'anthropic' | 'openai' | 'endpoint'
+export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'endpoint'
 export type AiOutcome = 'ok' | 'rate_limited' | 'auth' | 'error' | 'cancelled'
 export type TaskOutcome = 'succeeded' | 'failed' | 'busy'
 

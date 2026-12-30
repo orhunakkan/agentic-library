@@ -26,6 +26,11 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Saved 14 Mar 2026, hh:mm · last used 15 Mar 2026, hh:mm",
     "Replace",
     "Delete",
+    "Gemini",
+    "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages.",
+    "Gemini API key",
+    "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.",
+    "Save",
     "Your own endpoint",
     "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · key …éƒĝĥ · reads aloud with ķóķóŕó, 2 voices",
     "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
@@ -62,6 +67,15 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
     "GPT-6 Luna · OpenAI",
     "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "Gemini 4 Carbon · Gemini",
+    "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.",
+    "No Gemini key saved yet.",
+    "Gemini 4 Neon · Gemini",
+    "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.",
+    "No Gemini key saved yet.",
+    "Gemini Helium · Gemini",
+    "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.",
+    "No Gemini key saved yet.",
     "Your endpoint: ļļáḿá",
     "The model you saved under Your own endpoint, at the address you gave.",
     "Save model",
@@ -88,6 +102,7 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Readwise refused your token. Save a new one.",
     "Send now",
     "Account",
+    "AQ.…",
     "https://openrouter.ai/api/v1",
     "llama3.3",
     "kokoro",
@@ -123,6 +138,11 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Saved 14 Mar 2026, hh:mm · last used 15 Mar 2026, hh:mm",
     "Replace",
     "Delete",
+    "Gemini",
+    "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages.",
+    "Gemini API key",
+    "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.",
+    "Save",
     "Your own endpoint",
     "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · no key · reads aloud with ķóķóŕó, 1 voice",
     "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
@@ -158,6 +178,15 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
     "GPT-6 Luna · OpenAI",
     "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "Gemini 4 Carbon · Gemini",
+    "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.",
+    "No Gemini key saved yet.",
+    "Gemini 4 Neon · Gemini",
+    "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.",
+    "No Gemini key saved yet.",
+    "Gemini Helium · Gemini",
+    "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.",
+    "No Gemini key saved yet.",
     "Your endpoint: ļļáḿá",
     "The model you saved under Your own endpoint, at the address you gave.",
     "Save model",
@@ -183,6 +212,7 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Readwise didn’t answer. Folio will try again with your next highlight, or when you send now.",
     "Send now",
     "Account",
+    "AQ.…",
     "https://openrouter.ai/api/v1",
     "llama3.3",
     "kokoro",
@@ -216,6 +246,11 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on the audiobook’s page. OpenAI bills you for both.",
     "OpenAI API key",
     "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.",
+    "Save",
+    "Gemini",
+    "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages.",
+    "Gemini API key",
+    "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.",
     "Save",
     "Your own endpoint",
     "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · no key",
@@ -258,6 +293,15 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "GPT-6 Luna · OpenAI",
     "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
     "No OpenAI key saved yet.",
+    "Gemini 4 Carbon · Gemini",
+    "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.",
+    "No Gemini key saved yet.",
+    "Gemini 4 Neon · Gemini",
+    "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.",
+    "No Gemini key saved yet.",
+    "Gemini Helium · Gemini",
+    "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.",
+    "No Gemini key saved yet.",
     "Your endpoint: ļļáḿá",
     "The model you saved under Your own endpoint, at the address you gave.",
     "Save model",
@@ -281,6 +325,7 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Account",
     "sk-ant-…",
     "sk-…",
+    "AQ.…",
     "https://openrouter.ai/api/v1",
     "llama3.3",
     "kokoro",
@@ -318,6 +363,11 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Saved 14 Mar 2026, hh:mm · last used 15 Mar 2026, hh:mm",
     "Replace",
     "Delete",
+    "Gemini",
+    "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages.",
+    "Gemini API key",
+    "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.",
+    "Save",
     "Your own endpoint",
     "ļļáḿá at https://ƒóļíó.éxámƥļé/v1 · 64,000 tokens · key …éƒĝĥ · reads aloud with ķóķóŕó, 2 voices",
     "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
@@ -354,6 +404,15 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that.",
     "GPT-6 Luna · OpenAI",
     "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
+    "Gemini 4 Carbon · Gemini",
+    "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.",
+    "No Gemini key saved yet.",
+    "Gemini 4 Neon · Gemini",
+    "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.",
+    "No Gemini key saved yet.",
+    "Gemini Helium · Gemini",
+    "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.",
+    "No Gemini key saved yet.",
     "Your endpoint: ļļáḿá",
     "The model you saved under Your own endpoint, at the address you gave.",
     "Save model",
@@ -380,6 +439,7 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Readwise is busy. Folio can send again after 15 Mar 2026, hh:mm, with your next highlight or when you send now.",
     "Send now",
     "Account",
+    "AQ.…",
     "https://openrouter.ai/api/v1",
     "llama3.3",
     "kokoro",
@@ -413,6 +473,11 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on the audiobook’s page. OpenAI bills you for both.",
     "OpenAI API key",
     "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.",
+    "Save",
+    "Gemini",
+    "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages.",
+    "Gemini API key",
+    "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.",
     "Save",
     "Your own endpoint",
     "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
@@ -453,6 +518,15 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "GPT-6 Luna · OpenAI",
     "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
     "No OpenAI key saved yet.",
+    "Gemini 4 Carbon · Gemini",
+    "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.",
+    "No Gemini key saved yet.",
+    "Gemini 4 Neon · Gemini",
+    "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.",
+    "No Gemini key saved yet.",
+    "Gemini Helium · Gemini",
+    "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.",
+    "No Gemini key saved yet.",
     "Your endpoint",
     "The model you saved under Your own endpoint, at the address you gave.",
     "Save your endpoint above first.",
@@ -477,6 +551,7 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Account",
     "sk-ant-…",
     "sk-…",
+    "AQ.…",
     "https://openrouter.ai/api/v1",
     "llama3.3",
     "kokoro",
@@ -512,6 +587,11 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on the audiobook’s page. OpenAI bills you for both.",
     "OpenAI API key",
     "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.",
+    "Save",
+    "Gemini",
+    "A Gemini API key runs Ask the book, Translate, X-Ray, notes and other AI features when you choose a Gemini model below. Gemini answers don’t link to pages.",
+    "Gemini API key",
+    "Create a key in Google AI Studio under API keys. Google bills you for what Folio asks on it.",
     "Save",
     "Your own endpoint",
     "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:",
@@ -551,6 +631,15 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "GPT-6 Luna · OpenAI",
     "OpenAI’s fastest and cheapest: a few cents for a first question on a long book.",
     "No OpenAI key saved yet.",
+    "Gemini 4 Carbon · Gemini",
+    "Google’s most capable. A first question on a long book costs about $0.60–1.50, follow-ups a few cents.",
+    "No Gemini key saved yet.",
+    "Gemini 4 Neon · Gemini",
+    "Fast frontier intelligence: about $0.30–0.80 for a first question on a long book.",
+    "No Gemini key saved yet.",
+    "Gemini Helium · Gemini",
+    "Google’s fastest and cheapest everyday model: a few cents for a first question on a long book.",
+    "No Gemini key saved yet.",
     "Your endpoint",
     "The model you saved under Your own endpoint, at the address you gave.",
     "Save your endpoint above first.",
@@ -575,6 +664,7 @@ exports[`the API keys page’s text > reads in English as it did before translat
     "Account",
     "sk-ant-…",
     "sk-…",
+    "AQ.…",
     "https://openrouter.ai/api/v1",
     "llama3.3",
     "kokoro",
@@ -601,6 +691,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=compatible 1`] = `[]`;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=elevenlabs 1`] = `
+[
+  "That’s an Anthropic key. Paste it in the Anthropic section above.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=anthropic&provider=gemini 1`] = `
 [
   "That’s an Anthropic key. Paste it in the Anthropic section above.",
 ]
@@ -642,6 +738,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=gemini 1`] = `
+[
+  "Folio won’t call that address: it is on a private, local or reserved network.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-address&provider=openai 1`] = `
 [
   "Folio won’t call that address: it is on a private, local or reserved network.",
@@ -673,6 +775,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=elevenlabs 1`] = `
+[
+  "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-context&provider=gemini 1`] = `
 [
   "Enter the context size in tokens, a whole number from 4,000 to 2,000,000.",
 ]
@@ -714,6 +822,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=gemini 1`] = `
+[
+  "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-model&provider=openai 1`] = `
 [
   "Enter the model’s name as your endpoint lists it, in at most 200 characters.",
@@ -745,6 +859,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=elevenlabs 1`] = `
+[
+  "That’s this Folio server’s own address.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-own-host&provider=gemini 1`] = `
 [
   "That’s this Folio server’s own address.",
 ]
@@ -786,6 +906,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=gemini 1`] = `
+[
+  "That address redirects somewhere else. Enter the address it redirects to.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-redirect&provider=openai 1`] = `
 [
   "That address redirects somewhere else. Enter the address it redirects to.",
@@ -817,6 +943,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=elevenlabs 1`] = `
+[
+  "This server calls endpoints over https:// only.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-scheme&provider=gemini 1`] = `
 [
   "This server calls endpoints over https:// only.",
 ]
@@ -858,6 +990,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=gemini 1`] = `
+[
+  "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-speech-model&provider=openai 1`] = `
 [
   "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty.",
@@ -889,6 +1027,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=elevenlabs 1`] = `
+[
+  "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-url&provider=gemini 1`] = `
 [
   "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query.",
 ]
@@ -930,6 +1074,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=gemini 1`] = `
+[
+  "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voice&provider=openai 1`] = `
 [
   "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50.",
@@ -961,6 +1111,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=elevenlabs 1`] = `
+[
+  "Name at least one voice for read aloud.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=endpoint-voices&provider=gemini 1`] = `
 [
   "Name at least one voice for read aloud.",
 ]
@@ -1002,6 +1158,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=gemini 1`] = `
+[
+  "Something went wrong. Try again in a few minutes.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=openai 1`] = `
 [
   "Something went wrong. Try again in a few minutes.",
@@ -1011,6 +1173,44 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 exports[`the API keys page’s text > says each notice in English as before: ?error=failed&provider=readwise 1`] = `
 [
   "Something went wrong. Try again in a few minutes.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini 1`] = `
+[
+  "That’s a Gemini key. Paste it in the Gemini section below.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini&provider=anthropic 1`] = `
+[
+  "That’s a Gemini key. Paste it in the Gemini section below.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini&provider=compatible 1`] = `[]`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini&provider=elevenlabs 1`] = `
+[
+  "That doesn’t look like an ElevenLabs API key.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini&provider=gemini 1`] = `
+[
+  "That doesn’t look like a Gemini API key. Keys start with AQ. or AIza and have no spaces.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini&provider=openai 1`] = `
+[
+  "That’s a Gemini key. Paste it in the Gemini section below.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=gemini&provider=readwise 1`] = `
+[
+  "That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token.",
 ]
 `;
 
@@ -1033,6 +1233,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=elevenlabs 1`] = `
+[
+  "That request wasn’t understood. Try again.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=invalid&provider=gemini 1`] = `
 [
   "That request wasn’t understood. Try again.",
 ]
@@ -1074,6 +1280,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=gemini 1`] = `
+[
+  "Too many key changes in the last hour. Try again later.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=limit&provider=openai 1`] = `
 [
   "Too many key changes in the last hour. Try again later.",
@@ -1103,6 +1315,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=elevenlabs 1`] = `
 [
   "That doesn’t look like an ElevenLabs API key.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=openai&provider=gemini 1`] = `
+[
+  "That’s an OpenAI key. Paste it in the OpenAI section above.",
 ]
 `;
 
@@ -1142,6 +1360,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=gemini 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=permission&provider=openai 1`] = `
 [
   "This key was rejected.",
@@ -1173,6 +1397,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=elevenlabs 1`] = `
+[
+  "Readwise isn’t taking highlights right now. Folio will try again later.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-busy&provider=gemini 1`] = `
 [
   "Readwise isn’t taking highlights right now. Folio will try again later.",
 ]
@@ -1214,6 +1444,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=gemini 1`] = `
+[
+  "Readwise refused your token. Save a new one.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=readwise-refused&provider=openai 1`] = `
 [
   "Readwise refused your token. Save a new one.",
@@ -1245,6 +1481,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=elevenlabs 1`] = `
+[
+  "This key was rejected.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=rejected&provider=gemini 1`] = `
 [
   "This key was rejected.",
 ]
@@ -1286,6 +1528,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=gemini 1`] = `
+[
+  "That doesn’t look like a Gemini API key. Keys start with AQ. or AIza and have no spaces.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=shape&provider=openai 1`] = `
 [
   "That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces.",
@@ -1322,6 +1570,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 ]
 `;
 
+exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=gemini 1`] = `
+[
+  "Couldn’t check the key, try again.",
+]
+`;
+
 exports[`the API keys page’s text > says each notice in English as before: ?error=unavailable&provider=openai 1`] = `
 [
   "Couldn’t check the key, try again.",
@@ -1353,6 +1607,12 @@ exports[`the API keys page’s text > says each notice in English as before: ?er
 `;
 
 exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=elevenlabs 1`] = `
+[
+  "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
+]
+`;
+
+exports[`the API keys page’s text > says each notice in English as before: ?error=unreachable&provider=gemini 1`] = `
 [
   "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it.",
 ]

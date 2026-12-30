@@ -150,12 +150,14 @@ export function searchHitsOf(hits: readonly BookSearchHit[]): { hits: McpSearchH
 const BILLING: Record<AiProvider, string> = {
   anthropic: 'Check your plan or credits in the Claude Console.',
   openai: 'Check your billing and credits on the OpenAI platform.',
+  gemini: 'Check your billing in Google AI Studio.',
   compatible: 'Check your account with the provider of your endpoint.',
 }
 const TRY_AGAIN = 'Couldn’t get an answer. Try again.'
 const TOO_LONG: Record<AiProvider, string> = {
   anthropic: 'This book is too long for Ask for now.',
   openai: 'This book is too long for Ask on OpenAI for now.',
+  gemini: 'This book is too long for Ask on Gemini for now.',
   compatible:
     'That’s more than your endpoint’s model can read at once. Raise its context size on the API keys page in Folio, or ask about less.',
 }
@@ -169,7 +171,7 @@ function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
     no_key:
       provider === 'compatible'
         ? 'Save your own endpoint in Folio under API keys first.'
-        : 'Save an Anthropic or OpenAI key in Folio under API keys first.',
+        : 'Save an Anthropic, OpenAI or Gemini key in Folio under API keys first.',
     limit: `You’ve asked ${ASK_LIMIT.max} questions this hour.${answer.retryAt ? ` Try again after ${retryTime(answer.retryAt)}.` : ''}`,
     too_long: TOO_LONG[provider],
     key_rejected: `${providerName(provider)} rejected your API key. Update it on the API keys page in Folio.`,
@@ -334,7 +336,7 @@ function registerSearchAndAskTools(server: McpServer, reader: McpReader): void {
     'ask_book',
     {
       title: 'Ask about a book',
-      description: `Asks a question about one of the reader’s books, as Folio’s Ask does, and answers with the pages it cites. It reads the book only up to the reader’s saved place in Folio, never past it, so the answer gives nothing away; the reader has to have opened the book in Folio. Each call uses the reader’s own AI key (Anthropic or OpenAI, for the model they chose) and counts against their ${ASK_LIMIT.max} questions an hour.`,
+      description: `Asks a question about one of the reader’s books, as Folio’s Ask does, and answers with the pages it cites. It reads the book only up to the reader’s saved place in Folio, never past it, so the answer gives nothing away; the reader has to have opened the book in Folio. Each call uses the reader’s own AI key (Anthropic, OpenAI or Gemini, for the model they chose) and counts against their ${ASK_LIMIT.max} questions an hour.`,
       inputSchema: askInput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

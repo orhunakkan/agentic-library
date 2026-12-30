@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
+import type { Interactions } from '@google/genai'
 import type OpenAI from 'openai'
 import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
 import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/events'
@@ -21,6 +22,7 @@ import { NO_STORE, requestIp } from '../auth.ts'
 import { type Book, openTextBook, type TextBook } from '../books/book.ts'
 import { getConfig } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
+import { GeminiResponseError, geminiClient, geminiErrorCode } from '../gemini.ts'
 import { resolvedHighlights } from '../highlights/resolve.ts'
 import { OpenAiResponseError, openAiClient, openAiErrorCode } from '../openai.ts'
 import { databaseTime, saveGuide } from '../quizzes/guides.ts'
@@ -50,6 +52,7 @@ import {
   SYSTEM_PROMPT,
   studyScope,
 } from './context.ts'
+import { geminiEventMapper, geminiInput, geminiUsage } from './gemini-stream.ts'
 import { type AskAction, type AskInput, askedAloud, isStudyAction, parseAskInput } from './input.ts'
 import { openAiEventMapper, openAiInput, openAiUsage } from './openai-stream.ts'
 import { type AskErrorCode, type AskEvent, askErrorCode, encodeEvent, eventMapper, studyEvent } from './stream.ts'
@@ -76,6 +79,7 @@ const { fail: refuse } = asks
 
 type AskParams = Omit<Anthropic.Beta.Messages.MessageCreateParamsStreaming, 'stream'>
 type OpenAiAskParams = Omit<OpenAI.Responses.ResponseCreateParamsStreaming, 'stream'>
+type GeminiAskParams = Omit<Interactions.CreateModelInteractionParamsStreaming, 'stream'>
 
 type CompatibleAskParams = Omit<
   OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
@@ -85,6 +89,7 @@ type CompatibleAskParams = Omit<
 type AskRequest =
   | { provider: 'anthropic'; params: AskParams }
   | { provider: 'openai'; params: OpenAiAskParams }
+  | { provider: 'gemini'; params: GeminiAskParams }
   | { provider: 'compatible'; params: CompatibleAskParams; baseUrl: string }
 
 /** The share of a reader's endpoint's context the book may fill, leaving room for the question and the answer. */
@@ -140,6 +145,24 @@ const ASK_REQUESTS = {
       ...(study ? { text: { format: { type: 'json_schema', ...STUDY_SCHEMAS[study], strict: true } } } : {}),
     },
   }),
+  gemini: (
+    model: AiModelId,
+    messages: AskMessages,
+    study: StudyKind | null,
+    prompts: AskPrompts = BOOK_PROMPTS,
+  ): AskRequest => ({
+    provider: 'gemini',
+    params: {
+      model,
+      system_instruction: prompts.openai,
+      store: false,
+      input: geminiInput(messages),
+      generation_config: { max_output_tokens: MAX_TOKENS, thinking_level: 'medium' },
+      ...(study
+        ? { response_format: { type: 'text', mime_type: 'application/json', schema: STUDY_SCHEMAS[study].schema } }
+        : {}),
+    },
+  }),
   compatible: (endpoint: EndpointTarget, messages: AskMessages, study: StudyKind | null): AskRequest => ({
     provider: 'compatible',
     baseUrl: endpoint.baseUrl,
@@ -165,9 +188,9 @@ function endpointBookTokens(endpoint: EndpointTarget, asked: Omit<AskMessagesInp
   return Math.floor(endpoint.contextTokens * ENDPOINT_BOOK_SHARE) - besides
 }
 
-/** A question to Claude or GPT, with its own system prompts and nothing to study: what repository Ask sends. */
+/** A question to Claude, GPT or Gemini, with its own system prompts and nothing to study: what repository Ask sends. */
 export const modelRequest = (
-  provider: 'anthropic' | 'openai',
+  provider: 'anthropic' | 'openai' | 'gemini',
   model: AiModelId,
   messages: AskMessages,
   prompts: AskPrompts,
@@ -508,6 +531,7 @@ export interface AnswerJob {
 export interface AskTools {
   claude: Anthropic.Beta.BetaToolUnion[]
   openai: OpenAI.Responses.Tool[]
+  gemini: Interactions.Tool[]
   maxRounds: number
   /** No call can be answered with data any more. */
   readonly done: boolean
@@ -833,9 +857,90 @@ const endpointRunner: Runner<AskRequest & { provider: 'compatible' }> = {
   errorCode: compatibleErrorCode,
 }
 
+/** Streams one Gemini Interactions round and adds its usage to `meter`, even if the stream ends early. */
+async function streamGeminiRound(
+  client: ReturnType<typeof geminiClient>,
+  sent: GeminiAskParams,
+  signal: AbortSignal,
+  rounds: ReturnType<typeof roundsSender>,
+  meter: Meter,
+): Promise<ReturnType<typeof geminiEventMapper>> {
+  const mapper = geminiEventMapper()
+  try {
+    const stream = await client.interactions.create({ ...sent, stream: true }, { signal })
+    for await (const event of stream) {
+      for (const mapped of mapper.map(event)) rounds.send(mapped)
+    }
+    return mapper
+  } finally {
+    const interaction = mapper.interaction
+    if (interaction) addRound(meter, { servedBy: interaction.model, ...geminiUsage(interaction.usage) })
+  }
+}
+
+/** Runs Gemini tool calls sequentially so stateful tool budgets and call ordering are preserved. */
+async function callGeminiTools(
+  calls: Interactions.FunctionCallStep[],
+  tools: AskTools,
+): Promise<Interactions.FunctionResultStep[]> {
+  const answers: Interactions.FunctionResultStep[] = []
+  for (const call of calls) {
+    answers.push({
+      type: 'function_result',
+      call_id: call.id,
+      name: call.name,
+      result: await tools.call(call.name, call.arguments),
+    })
+  }
+  return answers
+}
+
+/**
+ * Gemini through the Interactions API. With tools, while it calls functions, it appends the round's steps (thought
+ * signatures, text output and function calls) and a function_result per call to the input, and calls again without
+ * storing anything at Google.
+ */
+const geminiRunner: Runner<AskRequest & { provider: 'gemini' }> = {
+  async run(job, { params }, apiKey, meter) {
+    const out = collector(job)
+    const rounds = roundsSender(out.send)
+    const client = geminiClient({
+      apiKey,
+      apiBase: getConfig().geminiApiBase,
+      timeoutMs: OPENAI_TIMEOUT_MS,
+      fetch: job.fetch,
+    })
+    const { tools } = job
+    let input = Array.isArray(params.input) ? (params.input as Interactions.Step[]) : []
+    for (let round = 1; ; round++) {
+      const sent: GeminiAskParams = tools
+        ? {
+            ...params,
+            input,
+            tools: tools.gemini,
+            generation_config: {
+              ...params.generation_config,
+              tool_choice: mayCall(tools, round) ? 'auto' : 'none',
+            },
+          }
+        : params
+      const mapper = await streamGeminiRound(client, sent, job.signal, rounds, meter)
+      const stop = mapper.stop()
+      if (stop === null) throw new GeminiResponseError(null)
+      const calls = mapper.calls
+      if (!tools || stop !== 'end_turn' || !calls.length || round >= tools.maxRounds) return { stop, read: out.read() }
+      const answers = await callGeminiTools(calls, tools)
+      input = [...input, ...mapper.steps, ...answers]
+      rounds.nextRound()
+    }
+  },
+  errorCode: geminiErrorCode,
+}
+
 const RUNNERS: { [P in AiProvider]: Runner<AskRequest & { provider: P }> } = {
   anthropic: claude,
   openai: gpt,
+  gemini: geminiRunner,
   compatible: endpointRunner,
 }
 

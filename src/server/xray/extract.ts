@@ -19,6 +19,7 @@ import { anthropicClient, messageAnswer } from '../anthropic.ts'
 import { askErrorCode } from '../ask/stream.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import { getConfig } from '../config.ts'
+import { geminiClient, geminiErrorCode, interactionAnswer } from '../gemini.ts'
 import { openAiClient, openAiErrorCode, responseAnswer } from '../openai.ts'
 import { logError } from '../redact.ts'
 import { parseChapterEntries } from './parse.ts'
@@ -29,7 +30,7 @@ const OPENAI_TIMEOUT_MS = 10 * 60_000
 
 /** Which model indexes a chapter: a listed model on the reader's key, or their own endpoint's model. */
 export type XrayTarget =
-  | { provider: 'anthropic' | 'openai'; model: AiModelId }
+  | { provider: 'anthropic' | 'openai' | 'gemini'; model: AiModelId }
   | { provider: 'compatible'; endpoint: Pick<AiEndpoint, 'baseUrl' | 'model' | 'contextTokens'> }
 
 export interface ExtractJob {
@@ -112,6 +113,37 @@ async function askGpt(model: AiModelId, messages: Messages, apiKey: string, job:
   return responseAnswer(response)
 }
 
+/** Gemini, to the strict schema, with nothing stored at Google. */
+async function askGemini(
+  model: AiModelId,
+  messages: Messages,
+  apiKey: string,
+  job: ExtractJob,
+  options: ExtractOptions,
+) {
+  const client = geminiClient({
+    apiKey,
+    apiBase: getConfig().geminiApiBase,
+    timeoutMs: OPENAI_TIMEOUT_MS,
+    fetch: options.fetch,
+  })
+  const interaction = await client.interactions.create(
+    {
+      model,
+      system_instruction: XRAY_SYSTEM_PROMPT,
+      store: false,
+      input: messages.map((message) => ({
+        type: 'user_input' as const,
+        content: [{ type: 'text' as const, text: message.content }],
+      })),
+      generation_config: { max_output_tokens: MAX_TOKENS, thinking_level: 'low' },
+      response_format: { type: 'text', mime_type: 'application/json', schema: XRAY_SCHEMA },
+    },
+    { signal: job.signal },
+  )
+  return interactionAnswer(interaction)
+}
+
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
 
 /**
@@ -155,12 +187,17 @@ function askPart(job: ExtractJob, messages: Messages, apiKey: string | null, opt
   const { target } = job
   if (target.provider === 'compatible') return askEndpoint(target.endpoint, messages, apiKey, job)
   if (apiKey === null) throw new Error(`No ${target.provider} key for X-Ray`)
-  return target.provider === 'anthropic'
-    ? askClaude(target.model, messages, apiKey, job, options)
-    : askGpt(target.model, messages, apiKey, job, options)
+  if (target.provider === 'anthropic') return askClaude(target.model, messages, apiKey, job, options)
+  if (target.provider === 'gemini') return askGemini(target.model, messages, apiKey, job, options)
+  return askGpt(target.model, messages, apiKey, job, options)
 }
 
-const ERROR_CODES = { anthropic: askErrorCode, openai: openAiErrorCode, compatible: compatibleErrorCode }
+const ERROR_CODES = {
+  anthropic: askErrorCode,
+  openai: openAiErrorCode,
+  gemini: geminiErrorCode,
+  compatible: compatibleErrorCode,
+}
 
 /** The known names with these entries' names and aliases added, each once, case folded, at most KNOWN_NAMES_MAX. */
 function withNames(known: readonly string[], entries: readonly XrayChapterEntry[]): string[] {

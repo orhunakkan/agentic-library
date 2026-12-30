@@ -61,6 +61,7 @@ const TEXT: Record<FixedProblem, MessageDescriptor> = {
 const NO_KEY: Record<AiProvider, MessageDescriptor> = {
   anthropic: msg`Add an Anthropic API key to build X-Ray.`,
   openai: msg`Add an OpenAI API key to build X-Ray.`,
+  gemini: msg`Add a Gemini API key to build X-Ray.`,
   compatible: msg`Save your endpoint on the API keys page to build X-Ray with it.`,
 }
 
