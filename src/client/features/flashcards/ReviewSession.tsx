@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { FlashcardView } from '~/shared/flashcards/contract'
@@ -178,6 +178,63 @@ function ReviewIdle({
   )
 }
 
+function ReviewBody({
+  hydrated,
+  finished,
+  queue,
+  card,
+  live,
+  cards,
+  shown,
+  sending,
+  failed,
+  frontRef,
+  answerRef,
+  endRef,
+  onStart,
+  onShowAnswer,
+  onGrade,
+}: {
+  hydrated: boolean
+  finished: boolean
+  queue: ReviewQueue | null
+  card: FlashcardView | null
+  live: readonly FlashcardView[]
+  cards: readonly FlashcardView[]
+  shown: boolean
+  sending: ReviewResult | null
+  failed: ReviewResult | null
+  frontRef: RefObject<HTMLParagraphElement | null>
+  answerRef: RefObject<HTMLParagraphElement | null>
+  endRef: RefObject<HTMLParagraphElement | null>
+  onStart: () => void
+  onShowAnswer: () => void
+  onGrade: (result: ReviewResult) => void
+}) {
+  if (!hydrated) {
+    return (
+      <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
+        <Trans>Reviewing needs JavaScript.</Trans>
+      </p>
+    )
+  }
+  if (finished) return <ReviewFinished cards={cards} endRef={endRef} />
+  if (!queue || !card) return <ReviewIdle live={live} cards={cards} onStart={onStart} />
+  return (
+    <ActiveReviewCard
+      queue={queue}
+      card={card}
+      shown={shown}
+      sending={sending}
+      failed={failed}
+      frontRef={frontRef}
+      answerRef={answerRef}
+      onShowAnswer={onShowAnswer}
+      onGrade={onGrade}
+    />
+  )
+}
+
 export function ReviewSession({
   due,
   cards,
@@ -248,33 +305,6 @@ export function ReviewSession({
     setShown(false)
   }
 
-  let body: ReactNode
-  if (!hydrated) {
-    body = (
-      <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
-        <Trans>Reviewing needs JavaScript.</Trans>
-      </p>
-    )
-  } else if (finished) {
-    body = <ReviewFinished cards={cards} endRef={end} />
-  } else if (!queue || !card) {
-    body = <ReviewIdle live={live} cards={cards} onStart={start} />
-  } else {
-    body = (
-      <ActiveReviewCard
-        queue={queue}
-        card={card}
-        shown={shown}
-        sending={sending}
-        failed={failed}
-        frontRef={front}
-        answerRef={answer}
-        onShowAnswer={() => setShown(true)}
-        onGrade={(result) => void send(result)}
-      />
-    )
-  }
-
   return (
     <section
       aria-labelledby="review-title"
@@ -284,7 +314,23 @@ export function ReviewSession({
       <h2 id="review-title" className="mb-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
         <Trans>Review</Trans>
       </h2>
-      {body}
+      <ReviewBody
+        hydrated={hydrated}
+        finished={finished}
+        queue={queue}
+        card={card}
+        live={live}
+        cards={cards}
+        shown={shown}
+        sending={sending}
+        failed={failed}
+        frontRef={front}
+        answerRef={answer}
+        endRef={end}
+        onStart={start}
+        onShowAnswer={() => setShown(true)}
+        onGrade={(result) => void send(result)}
+      />
     </section>
   )
 }

@@ -12,7 +12,7 @@ import {
   TWO_STEP_ERRORS,
 } from './account-messages'
 import { useSubmitOnce } from './submit-once'
-import { Button, DateTime, mutedText, Notice, Section, TextField } from './ui'
+import { Button, CurrentPasswordField, DateTime, mutedText, Notice, Section, TextField } from './ui'
 
 const ACTION = '/account/two-step'
 const ERROR_ID = 'two-step-error'
@@ -73,18 +73,12 @@ export function TwoStepSection({
         </dl>
       )}
       <form method="post" action={ACTION} onSubmit={submitOnce} className="mt-6 space-y-5">
-        <input type="hidden" name="username" autoComplete="username" value={username} />
-        <TextField
+        <CurrentPasswordField
           id="field-two-step-current"
-          data-testid="two-step-current-password"
-          label={t`Current password`}
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-          aria-invalid={shown === 'two-step-current' || undefined}
-          aria-describedby={describedBy}
+          testId="two-step-current-password"
+          username={username}
+          invalid={shown === 'two-step-current'}
+          describedBy={describedBy}
         />
         {twoStep.since ? (
           <>

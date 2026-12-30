@@ -615,8 +615,8 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
         <select
           data-testid="lookup-language"
           value={to ?? ''}
-          onChange={(e) => {
-            const choice = e.target.value as TranslateLanguage
+          onChange={(event) => {
+            const choice = event.target.value as TranslateLanguage
             if (!choice) return
             writeTarget(choice)
             lookup.dispatch({ type: 'to', to: choice })
@@ -624,9 +624,9 @@ function TranslatePanel({ lookup, currentHref }: { lookup: LookupState; currentH
           className="h-11 w-full rounded-xl border border-r-line bg-r-paper px-3 text-[14.5px] text-r-ink focus-visible:outline-2 focus-visible:outline-r-accent"
         >
           {!to && <option value="">{t`Choose a language`}</option>}
-          {options.map((o) => (
-            <option key={o.code} value={o.code}>
-              {o.label}
+          {options.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
             </option>
           ))}
         </select>

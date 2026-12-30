@@ -7,7 +7,7 @@ import {
   isSsoError,
   SSO_ERRORS,
 } from './account-messages'
-import { Button, DateTime, mutedText, Notice, Section, TextField } from './ui'
+import { Button, CurrentPasswordField, DateTime, mutedText, Notice, Section } from './ui'
 
 /** The account page's single sign-on, as `getAccountPage` sends it. */
 export interface SsoState {
@@ -70,7 +70,6 @@ function UnlinkedSso({
   hasPassword: boolean
   shown: AccountError | undefined
 }) {
-  const { t } = useLingui()
   if (!hasPassword)
     return (
       <p className={`${mutedText} mt-6 first:mt-0`}>
@@ -88,17 +87,11 @@ function UnlinkedSso({
       </p>
       <form method="post" action="/oidc/start" className="mt-5 space-y-5">
         <input type="hidden" name="intent" value="link" />
-        <TextField
+        <CurrentPasswordField
           id="field-sso-current"
-          data-testid="account-sso-current-password"
-          label={t`Current password`}
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-          aria-invalid={shown === 'sso-current' || undefined}
-          aria-describedby={shown ? 'sso-error' : undefined}
+          testId="account-sso-current-password"
+          invalid={shown === 'sso-current'}
+          describedBy={shown ? 'sso-error' : undefined}
         />
         <Button variant="secondary" data-testid="account-sso-link">
           <Link2 className="size-4" aria-hidden />

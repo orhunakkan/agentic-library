@@ -88,6 +88,21 @@ export function inspect(value: unknown): string {
     return `${head}${open}\n${items.map((i) => pad + i).join(',\n')}\n${'  '.repeat(depth)}${close}`
   }
 
+  const descriptorOf = (object: object, key: string | symbol): PropertyDescriptor | undefined => {
+    try {
+      return Object.getOwnPropertyDescriptor(object, key)
+    } catch {
+      return undefined
+    }
+  }
+
+  const formatDescriptor = (descriptor: PropertyDescriptor, seen: object[], depth: number): string => {
+    if (descriptor.get && descriptor.set) return '[Getter/Setter]'
+    if (descriptor.get) return '[Getter]'
+    if (descriptor.set) return '[Setter]'
+    return format(descriptor.value, seen, depth + 1)
+  }
+
   const props = (object: object, seen: object[], depth: number, skip: (key: string) => boolean): string[] => {
     const out: string[] = []
     let keys: (string | symbol)[] = []
@@ -98,17 +113,9 @@ export function inspect(value: unknown): string {
     }
     for (const key of keys) {
       if (typeof key === 'string' && skip(key)) continue
-      let descriptor: PropertyDescriptor | undefined
-      try {
-        descriptor = Object.getOwnPropertyDescriptor(object, key)
-      } catch {}
+      const descriptor = descriptorOf(object, key)
       if (!descriptor?.enumerable) continue
-      let shown: string
-      if (descriptor.get && descriptor.set) shown = '[Getter/Setter]'
-      else if (descriptor.get) shown = '[Getter]'
-      else if (descriptor.set) shown = '[Setter]'
-      else shown = format(descriptor.value, seen, depth + 1)
-      out.push(`${keyOf(key)}: ${shown}`)
+      out.push(`${keyOf(key)}: ${formatDescriptor(descriptor, seen, depth)}`)
     }
     return out
   }

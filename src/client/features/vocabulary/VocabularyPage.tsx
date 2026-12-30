@@ -6,7 +6,14 @@ import { BookA } from 'lucide-react'
 import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { FAILED_MESSAGE, INVALID_MESSAGE } from '~/client/features/account/account-messages'
-import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
+import {
+  AccountPage,
+  Button,
+  InlineDeleteConfirm,
+  Notice,
+  Section,
+  useInlineDelete,
+} from '~/client/features/account/ui'
 import { saveProblemMessage } from '~/client/features/flashcards/flashcard-problems'
 import { placeLabel } from '~/client/features/highlights/highlight-text'
 import { cn } from '~/client/lib/cn'
@@ -268,7 +275,6 @@ export function BookVocabularyPage({
 
 const small =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50'
-const danger = `${small} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`
 
 /** "Make card" for a word without one, or "Card made" linking to the book's flashcards. */
 function WordCard({ word, bookSlug, onCard }: { word: WordView; bookSlug: string; onCard: (word: WordView) => void }) {
@@ -318,77 +324,6 @@ function WordCard({ word, bookSlug, onCard }: { word: WordView; bookSlug: string
   )
 }
 
-function useWordDelete(id: string, onDeleted: () => void) {
-  const [confirming, setConfirming] = useState(false)
-  const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
-
-  const remove = async () => {
-    setState('deleting')
-    const result = await deleteWord(id)
-    if (result.ok || result.problem === 'not_found') onDeleted()
-    else setState('failed')
-  }
-
-  const cancel = () => {
-    setConfirming(false)
-    setState('idle')
-  }
-
-  return { confirming, state, ask: () => setConfirming(true), cancel, remove }
-}
-
-function DeleteWordButtons({
-  wordId,
-  confirming,
-  deleting,
-  onAsk,
-  onConfirm,
-  onCancel,
-}: {
-  wordId: string
-  confirming: boolean
-  deleting: boolean
-  onAsk: () => void
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  if (!confirming) {
-    return (
-      <button type="button" onClick={onAsk} className={danger} data-testid="vocabulary-word-delete" data-key={wordId}>
-        <Trans>
-          Delete<span className="sr-only"> this word</span>
-        </Trans>
-      </button>
-    )
-  }
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <span className="text-ink">
-        <Trans>Delete this word?</Trans>
-      </span>
-      <button
-        type="button"
-        onClick={onConfirm}
-        disabled={deleting}
-        className={danger}
-        data-testid="vocabulary-word-delete-confirm"
-        data-key={wordId}
-      >
-        <Trans>Delete</Trans>
-      </button>
-      <button
-        type="button"
-        onClick={onCancel}
-        className={`${small} text-ink hover:bg-panel/60`}
-        data-testid="vocabulary-word-delete-cancel"
-        data-key={wordId}
-      >
-        <Trans>Cancel</Trans>
-      </button>
-    </span>
-  )
-}
-
 function WordItem({
   word,
   bookSlug,
@@ -403,7 +338,7 @@ function WordItem({
   onCard: (word: WordView) => void
 }) {
   const { t, i18n } = useLingui()
-  const deletion = useWordDelete(word.id, onDeleted)
+  const deletion = useInlineDelete(() => deleteWord(word.id), onDeleted)
   const place = word.source ? placeLabel(i18n, word.source.label) : ''
   return (
     <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="vocabulary-word" data-key={word.id}>
@@ -436,10 +371,17 @@ function WordItem({
           <Plural value={word.lookups} one="Looked up once" other="Looked up # times" />
         </span>
         <WordCard word={word} bookSlug={bookSlug} onCard={onCard} />
-        <DeleteWordButtons
-          wordId={word.id}
+        <InlineDeleteConfirm
+          itemKey={word.id}
+          testIdPrefix="vocabulary-word-delete"
           confirming={deletion.confirming}
           deleting={deletion.state === 'deleting'}
+          label={
+            <Trans>
+              Delete<span className="sr-only"> this word</span>
+            </Trans>
+          }
+          question={<Trans>Delete this word?</Trans>}
           onAsk={deletion.ask}
           onConfirm={() => void deletion.remove()}
           onCancel={deletion.cancel}

@@ -3,6 +3,18 @@ import type { ChangeResult } from './post'
 /** Where a reader-owned list stands: off when embedded, signed out, loading, ready, or failed to load. */
 export type CollectionState = 'off' | 'signed_out' | 'loading' | 'ready' | 'unavailable'
 
+/** The first state a reader-owned list starts in, before its effect runs `start`. */
+export function initialListState({
+  signedIn,
+  embedded,
+}: {
+  signedIn: boolean
+  embedded: boolean
+}): 'off' | 'loading' | 'signed_out' {
+  if (embedded) return 'off'
+  return signedIn ? 'loading' : 'signed_out'
+}
+
 /** One saved thing, under the key the list shows it by: its id, or the temporary key it was created under. */
 export type Entry<T> = T & { key: string; pending: boolean }
 

@@ -4,8 +4,17 @@ import type { ReactNode } from 'react'
 import { CONFIRM_AGAIN } from '~/client/features/account/account-messages'
 import { ConfirmFirst } from '~/client/features/account/ConfirmFirst'
 import { useSubmitOnce } from '~/client/features/account/submit-once'
-import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
-import type { AddProblem, WebhookShown, WebhooksPageData } from '~/server/webhooks/actions'
+import {
+  AccountPage,
+  Button,
+  CurrentPasswordField,
+  DateTime,
+  mutedText,
+  Notice,
+  Section,
+  TextField,
+} from '~/client/features/account/ui'
+import type { WebhookShown, WebhooksPageData } from '~/server/webhooks/actions'
 import {
   MAX_WEBHOOKS,
   WEBHOOK_EVENTS,
@@ -61,44 +70,12 @@ function EventChoices({ chosen, describedBy }: { chosen: readonly WebhookEvent[]
   )
 }
 
-/** The current password, asked for again; an account with none has confirmed at its provider instead. */
-function PasswordField({
-  id,
-  testId,
-  username,
-  problem,
-}: {
-  id: string
-  testId: string
-  username: string
-  problem?: AddProblem
-}) {
-  const { t } = useLingui()
-  const wrong = problem === 'current'
-  return (
-    <>
-      <input type="hidden" name="username" autoComplete="username" value={username} />
-      <TextField
-        id={id}
-        data-testid={testId}
-        label={t`Current password`}
-        name="current"
-        type="password"
-        autoComplete="current-password"
-        required
-        maxLength={1024}
-        aria-invalid={wrong || undefined}
-        aria-describedby={wrong ? ADD_ERROR : undefined}
-      />
-    </>
-  )
-}
-
 function AddForm({ page, refused }: { page: WebhooksPageData; refused: Refused | undefined }) {
   const { t } = useLingui()
   const submitOnce = useSubmitOnce()
   const wrongAddress = refused !== undefined && isAddressProblem(refused.problem)
   const noEvents = refused?.problem === 'events'
+  const wrongPassword = refused?.problem === 'current'
   return (
     <form method="post" action={PAGE} onSubmit={submitOnce} className="mt-5 space-y-5" data-testid="webhook-add">
       <input type="hidden" name="intent" value="add" />
@@ -123,11 +100,12 @@ function AddForm({ page, refused }: { page: WebhooksPageData; refused: Refused |
       />
       <EventChoices chosen={refused?.events ?? WEBHOOK_EVENTS} describedBy={noEvents ? ADD_ERROR : undefined} />
       {!page.confirmation && (
-        <PasswordField
+        <CurrentPasswordField
           id="field-webhook-current"
           testId="webhook-password"
           username={page.username}
-          problem={refused?.problem}
+          invalid={wrongPassword}
+          describedBy={wrongPassword ? ADD_ERROR : undefined}
         />
       )}
       <Button data-testid="webhook-add-submit">
@@ -262,7 +240,7 @@ function Row({ webhook, page }: { webhook: WebhookView; page: WebhooksPageData }
             <input type="hidden" name="intent" value="renew" />
             <input type="hidden" name="id" value={webhook.id} />
             {!page.confirmation && (
-              <PasswordField
+              <CurrentPasswordField
                 id={`field-webhook-renew-${webhook.id}`}
                 testId="webhook-renew-password"
                 username={page.username}

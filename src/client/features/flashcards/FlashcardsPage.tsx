@@ -3,10 +3,11 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Layers } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { FAILED_MESSAGE, INVALID_MESSAGE } from '~/client/features/account/account-messages'
 import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
+import { useReturnFocus } from '~/client/features/highlights/NoteEditor'
 import type { BookFlashcards, FlashcardBookSummary, FlashcardView } from '~/shared/flashcards/contract'
 import { formatNumber } from '~/shared/i18n/intl-format'
 import { CardEditor } from './CardEditor'
@@ -137,18 +138,10 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
 function NewCard({ book, onSaved }: { book: string; onSaved: (card: FlashcardView) => void }) {
   const { t } = useLingui()
   const [writing, setWriting] = useState(false)
-  const holder = useRef<HTMLDivElement>(null)
-  /** Set when the editor closes, so focus goes back to New card. */
-  const refocus = useRef(false)
-
-  useEffect(() => {
-    if (writing || !refocus.current) return
-    refocus.current = false
-    holder.current?.querySelector('button')?.focus()
-  }, [writing])
+  const newCardFocus = useReturnFocus(writing)
 
   const close = () => {
-    refocus.current = true
+    newCardFocus.arm()
     setWriting(false)
   }
 
@@ -172,11 +165,16 @@ function NewCard({ book, onSaved }: { book: string; onSaved: (card: FlashcardVie
       </div>
     )
   return (
-    <div ref={holder} className="mb-5">
-      <Button type="button" variant="secondary" data-testid="flashcards-new" onClick={() => setWriting(true)}>
-        <Trans>New card</Trans>
-      </Button>
-    </div>
+    <Button
+      ref={newCardFocus.ref}
+      type="button"
+      variant="secondary"
+      className="mb-5"
+      data-testid="flashcards-new"
+      onClick={() => setWriting(true)}
+    >
+      <Trans>New card</Trans>
+    </Button>
   )
 }
 

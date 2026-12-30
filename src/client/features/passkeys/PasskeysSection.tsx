@@ -6,7 +6,7 @@ import { formatShortDate } from '~/shared/i18n/intl-format'
 import type { PasskeyView } from '~/shared/passkeys/passkeys'
 import { ACCOUNT_STATUS_MESSAGES } from '../account/account-messages'
 import { type Confirmation, ConfirmFirst } from '../account/ConfirmFirst'
-import { AccountActionRow, Button, mutedText, Notice, Section, TextField } from '../account/ui'
+import { AccountActionRow, Button, CurrentPasswordField, mutedText, Notice, Section } from '../account/ui'
 import { ADDED_MESSAGE, addProblemMessage, QUOTA_MESSAGE } from './passkey-problems'
 import { addPasskey } from './passkeys-client'
 import { canUsePasskeys } from './support'
@@ -124,18 +124,12 @@ function AddPasskeyArea({
         </Notice>
       )}
       {!confirmation && (
-        <TextField
+        <CurrentPasswordField
           id="field-passkey-current"
-          data-testid="passkey-current-password"
-          label={t`Current password`}
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
+          testId="passkey-current-password"
           autoFocus
-          aria-invalid={problem?.password || undefined}
-          aria-describedby={problem?.password ? 'passkey-password-error' : undefined}
+          invalid={problem?.password}
+          describedBy={problem?.password ? 'passkey-password-error' : undefined}
         />
       )}
       <Button disabled={busy} data-testid="passkey-continue">

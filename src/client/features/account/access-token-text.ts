@@ -62,3 +62,9 @@ export function tokenExpiryMessage(token: { expiresAt: string }, locale: string)
   const expires = formatShortDate(locale, token.expiresAt)
   return msg`Expires ${expires}`
 }
+
+/** Reads a string field from `form`, or `''` when absent or not a string. */
+export function formField(form: FormData, name: string): string {
+  const value = form.get(name)
+  return typeof value === 'string' ? value : ''
+}

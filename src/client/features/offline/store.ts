@@ -87,6 +87,8 @@ export async function parseCached<T>(
   }
 }
 
+export const pathnameOf = (request: Request): string => new URL(request.url).pathname
+
 const pathOf = (request: Request) => {
   const url = new URL(request.url)
   return { pathname: url.pathname, key: url.pathname + url.search }
@@ -111,32 +113,66 @@ export async function inBatches<T>(items: readonly T[], limit: number, task: (it
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
 }
 
-export async function listDownloads(env: OfflineEnv = offlineEnv()): Promise<OfflineSummary[]> {
-  const cache = await booksCache(env)
+/** Lists valid cached summaries from `cacheName`, newest first; returns `[]` without creating the cache. */
+export async function listCachedSummaries<T extends { savedAt: number }>(
+  env: OfflineEnv,
+  {
+    cacheName,
+    header,
+    idOfPathname,
+    decode,
+    matches,
+  }: {
+    cacheName: string
+    header: string
+    idOfPathname: (pathname: string) => string | null
+    decode: (raw: string | null) => T | null
+    matches: (summary: T, id: string) => boolean
+  },
+): Promise<T[]> {
+  const cache = await existingCache(env, cacheName)
   if (!cache) return []
-  const summaries: OfflineSummary[] = []
+  const summaries: T[] = []
   for (const request of await cache.keys()) {
-    const { pathname } = pathOf(request)
-    const slug = bookOfUrl(pathname)
-    if (!slug || pathname !== offlineBookUrl(slug)) continue
-    const summary = decodeSummary((await cache.match(request))?.headers.get(SUMMARY_HEADER) ?? null)
-    if (summary?.slug === slug) summaries.push(summary)
+    const id = idOfPathname(pathnameOf(request))
+    if (!id) continue
+    const summary = decode((await cache.match(request))?.headers.get(header) ?? null)
+    if (summary && matches(summary, id)) summaries.push(summary)
   }
   return summaries.sort((a, b) => b.savedAt - a.savedAt)
 }
 
-/** Whether this browser holds a downloaded repository: a copy entry in the repositories cache. */
-export async function hasRepoCopies(env: OfflineEnv = offlineEnv()): Promise<boolean> {
-  const cache = await existingCache(env, REPOS_CACHE)
+export function listDownloads(env: OfflineEnv = offlineEnv()): Promise<OfflineSummary[]> {
+  return listCachedSummaries(env, {
+    cacheName: BOOKS_CACHE,
+    header: SUMMARY_HEADER,
+    idOfPathname: (pathname) => {
+      const slug = bookOfUrl(pathname)
+      return slug && pathname === offlineBookUrl(slug) ? slug : null
+    },
+    decode: decodeSummary,
+    matches: (summary, slug) => summary.slug === slug,
+  })
+}
+
+async function hasCacheCopy(
+  env: OfflineEnv,
+  cacheName: string,
+  keyOf: (pathname: string) => { kind: string } | null,
+): Promise<boolean> {
+  const cache = await existingCache(env, cacheName)
   if (!cache) return false
-  return (await cache.keys()).some((request) => repoKeyOf(pathOf(request).pathname)?.kind === 'copy')
+  return (await cache.keys()).some((request) => keyOf(pathnameOf(request))?.kind === 'copy')
+}
+
+/** Whether this browser holds a downloaded repository: a copy entry in the repositories cache. */
+export function hasRepoCopies(env: OfflineEnv = offlineEnv()): Promise<boolean> {
+  return hasCacheCopy(env, REPOS_CACHE, repoKeyOf)
 }
 
 /** Whether this browser holds a downloaded audiobook: a copy entry in the audio cache. */
-async function hasAudioCopies(env: OfflineEnv): Promise<boolean> {
-  const cache = await existingCache(env, AUDIO_CACHE)
-  if (!cache) return false
-  return (await cache.keys()).some((request) => audioKeyOf(pathOf(request).pathname)?.kind === 'copy')
+function hasAudioCopies(env: OfflineEnv): Promise<boolean> {
+  return hasCacheCopy(env, AUDIO_CACHE, audioKeyOf)
 }
 
 /**
@@ -259,7 +295,7 @@ async function forgetAudioCopies(env: OfflineEnv): Promise<void> {
   const cache = await existingCache(env, AUDIO_CACHE)
   const ids: string[] = []
   for (const request of (await cache?.keys()) ?? []) {
-    const key = audioKeyOf(pathOf(request).pathname)
+    const key = audioKeyOf(pathnameOf(request))
     if (key?.kind === 'copy') ids.push(key.id)
   }
   for (const id of ids) announceAudioChange({ kind: 'removing', id })
@@ -277,7 +313,7 @@ export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Pr
   const cache = await booksCache(env)
   if (cache) {
     for (const request of await cache.keys()) {
-      const slug = bookOfUrl(pathOf(request).pathname)
+      const slug = bookOfUrl(pathnameOf(request))
       if (slug && isPrivateBookSlug(slug)) await cache.delete(request)
     }
   }
@@ -306,7 +342,7 @@ export async function sweepOrphans(env: OfflineEnv = offlineEnv()): Promise<void
   if (cache) {
     const books = new Set((await listDownloads(env)).map((d) => d.slug))
     for (const request of await cache.keys()) {
-      const slug = bookOfUrl(pathOf(request).pathname)
+      const slug = bookOfUrl(pathnameOf(request))
       if (slug && !books.has(slug)) await cache.delete(request)
     }
   }

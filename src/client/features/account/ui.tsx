@@ -1,10 +1,11 @@
 import { msg } from '@lingui/core/macro'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useRouteContext } from '@tanstack/react-router'
 import { CircleAlert, CircleCheck, type LucideIcon, TriangleAlert } from 'lucide-react'
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { type ComponentProps, type FormEvent, type InputHTMLAttributes, type ReactNode, useState } from 'react'
 import { PageFrame } from '~/client/components/PageFrame'
 import { cn } from '~/client/lib/cn'
+import type { ChangeResult } from '~/client/lib/post'
 import { formatDate } from '~/shared/i18n/intl-format'
 import { can } from '~/shared/permissions'
 
@@ -146,12 +147,13 @@ export function Notice({
 }
 
 export function TextField({
+  id: inputId,
   label,
   hint,
   className,
   ...input
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; name: string; hint?: string; 'data-testid'?: string }) {
-  const id = input.id ?? `field-${input.name}`
+  const id = inputId ?? `field-${input.name}`
   const hintId = hint ? `${id}-hint` : undefined
   return (
     <div className={className}>
@@ -174,11 +176,53 @@ export function TextField({
   )
 }
 
+/** The current password field that confirms a sensitive account change, optionally preceded by a hidden username input. */
+export function CurrentPasswordField({
+  id,
+  name = 'current',
+  testId,
+  username,
+  invalid,
+  describedBy,
+  autoFocus,
+  ...rest
+}: {
+  id?: string
+  name?: string
+  testId?: string
+  username?: string
+  invalid?: boolean
+  describedBy?: string
+  autoFocus?: boolean
+  maxLength?: number
+}) {
+  const { t } = useLingui()
+  const maxLength = 'maxLength' in rest ? rest.maxLength : 1024
+  return (
+    <>
+      {username !== undefined && <input type="hidden" name="username" autoComplete="username" value={username} />}
+      <TextField
+        id={id}
+        data-testid={testId}
+        label={t`Current password`}
+        name={name}
+        type="password"
+        autoComplete="current-password"
+        required
+        maxLength={maxLength}
+        autoFocus={autoFocus}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+      />
+    </>
+  )
+}
+
 export function Button({
   variant = 'primary',
   className,
   ...button
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<'button'> & {
   variant?: 'primary' | 'secondary' | 'danger'
   'data-testid': string
 }) {
@@ -277,4 +321,123 @@ export function LocalDate({ iso }: { iso: string }) {
       {formatDate(i18n.locale, iso, { day: 'numeric', month: 'short', year: 'numeric' })}
     </time>
   )
+}
+
+const inlineAction =
+  'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50'
+const inlineDanger = `${inlineAction} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`
+
+/** Two-step inline delete state machine: idle, confirming, deleting, or failed. */
+export function useInlineDelete(
+  onDelete: () => Promise<{ ok: true } | { ok: false; problem: string }>,
+  onDeleted: () => void,
+) {
+  const [confirming, setConfirming] = useState(false)
+  const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+
+  const remove = async () => {
+    setState('deleting')
+    const result = await onDelete()
+    if (result.ok || result.problem === 'not_found') onDeleted()
+    else setState('failed')
+  }
+
+  const cancel = () => {
+    setConfirming(false)
+    setState('idle')
+  }
+
+  return { confirming, state, ask: () => setConfirming(true), cancel, remove }
+}
+
+/** Inline Delete button that expands in place into a question with Delete and Cancel buttons. */
+export function InlineDeleteConfirm({
+  itemKey,
+  testIdPrefix,
+  confirming,
+  deleting,
+  label,
+  question,
+  onAsk,
+  onConfirm,
+  onCancel,
+}: {
+  itemKey: string
+  testIdPrefix: string
+  confirming: boolean
+  deleting: boolean
+  label: ReactNode
+  question: ReactNode
+  onAsk: () => void
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  if (!confirming) {
+    return (
+      <button type="button" onClick={onAsk} className={inlineDanger} data-testid={testIdPrefix} data-key={itemKey}>
+        {label}
+      </button>
+    )
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="text-ink">{question}</span>
+      <button
+        type="button"
+        onClick={onConfirm}
+        disabled={deleting}
+        className={inlineDanger}
+        data-testid={`${testIdPrefix}-confirm`}
+        data-key={itemKey}
+      >
+        <Trans>Delete</Trans>
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className={`${inlineAction} text-ink hover:bg-panel/60`}
+        data-testid={`${testIdPrefix}-cancel`}
+        data-key={itemKey}
+      >
+        <Trans>Cancel</Trans>
+      </button>
+    </span>
+  )
+}
+
+/** State machine for a shown-once secret creation form (access tokens, e-reader keys). */
+export function useCreateSecret<P extends string>({
+  create,
+  onMade,
+  onResult,
+}: {
+  create: (form: FormData) => Promise<ChangeResult<string, P>>
+  onMade: () => void
+  onResult?: (result: ChangeResult<string, P>) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<P | null>(null)
+  const [secret, setSecret] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    setProblem(null)
+    const made = await create(form)
+    setBusy(false)
+    onResult?.(made)
+    if (!made.ok) return setProblem(made.problem)
+    setSecret(made.value)
+    onMade()
+  }
+
+  const close = () => {
+    setOpen(false)
+    setSecret(null)
+    setProblem(null)
+  }
+
+  return { open, busy, problem, secret, openForm: () => setOpen(true), submit, close }
 }

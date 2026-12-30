@@ -1,7 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { InlineDeleteConfirm, useInlineDelete } from '~/client/features/account/ui'
 import { placeLabel } from '~/client/features/highlights/highlight-text'
+import { useReturnFocus } from '~/client/features/highlights/NoteEditor'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import { CardEditor } from './CardEditor'
 import { dueLabel } from './dates'
@@ -34,59 +36,6 @@ export function CardList({
 
 const small =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50'
-const danger = `${small} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`
-
-function CardDeleteControl({
-  cardId,
-  confirming,
-  deleting,
-  onStart,
-  onConfirm,
-  onCancel,
-}: {
-  cardId: string
-  confirming: boolean
-  deleting: boolean
-  onStart: () => void
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  if (!confirming) {
-    return (
-      <button type="button" onClick={onStart} className={danger} data-testid="flashcards-card-delete" data-key={cardId}>
-        <Trans>
-          Delete<span className="sr-only"> this card</span>
-        </Trans>
-      </button>
-    )
-  }
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <span className="text-ink">
-        <Trans>Delete this card?</Trans>
-      </span>
-      <button
-        type="button"
-        onClick={onConfirm}
-        disabled={deleting}
-        className={danger}
-        data-testid="flashcards-card-delete-confirm"
-        data-key={cardId}
-      >
-        <Trans>Delete</Trans>
-      </button>
-      <button
-        type="button"
-        onClick={onCancel}
-        className={`${small} text-ink hover:bg-panel/60`}
-        data-testid="flashcards-card-delete-cancel"
-        data-key={cardId}
-      >
-        <Trans>Cancel</Trans>
-      </button>
-    </span>
-  )
-}
 
 function CardViewItem({
   card,
@@ -100,16 +49,8 @@ function CardViewItem({
   onDeleted: () => void
 }) {
   const { t, i18n } = useLingui()
-  const [confirming, setConfirming] = useState(false)
-  const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+  const deletion = useInlineDelete(() => deleteCard(card.id), onDeleted)
   const place = card.source ? placeLabel(i18n, card.source.label) : ''
-
-  const remove = async () => {
-    setState('deleting')
-    const result = await deleteCard(card.id)
-    if (result.ok || result.problem === 'not_found') onDeleted()
-    else setState('failed')
-  }
 
   return (
     <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
@@ -142,19 +83,23 @@ function CardViewItem({
             Edit<span className="sr-only"> this card</span>
           </Trans>
         </button>
-        <CardDeleteControl
-          cardId={card.id}
-          confirming={confirming}
-          deleting={state === 'deleting'}
-          onStart={() => setConfirming(true)}
-          onConfirm={() => void remove()}
-          onCancel={() => {
-            setConfirming(false)
-            setState('idle')
-          }}
+        <InlineDeleteConfirm
+          itemKey={card.id}
+          testIdPrefix="flashcards-card-delete"
+          confirming={deletion.confirming}
+          deleting={deletion.state === 'deleting'}
+          label={
+            <Trans>
+              Delete<span className="sr-only"> this card</span>
+            </Trans>
+          }
+          question={<Trans>Delete this card?</Trans>}
+          onAsk={deletion.ask}
+          onConfirm={() => void deletion.remove()}
+          onCancel={deletion.cancel}
         />
       </div>
-      {state === 'failed' && (
+      {deletion.state === 'failed' && (
         <p
           role="alert"
           className="mt-1 text-[13px] text-ink"
@@ -178,18 +123,10 @@ function CardItem({
   onEdited: (card: FlashcardView) => void
 }) {
   const [editing, setEditing] = useState(false)
-  const editButton = useRef<HTMLButtonElement>(null)
-  /** Set when the editor closes, so focus goes back to Edit once the card is shown again. */
-  const refocus = useRef(false)
-
-  useEffect(() => {
-    if (editing || !refocus.current) return
-    refocus.current = false
-    editButton.current?.focus()
-  }, [editing])
+  const editFocus = useReturnFocus(editing)
 
   const close = () => {
-    refocus.current = true
+    editFocus.arm()
     setEditing(false)
   }
 
@@ -212,5 +149,5 @@ function CardItem({
     )
   }
 
-  return <CardViewItem card={card} editButton={editButton} onEdit={() => setEditing(true)} onDeleted={onDeleted} />
+  return <CardViewItem card={card} editButton={editFocus.ref} onEdit={() => setEditing(true)} onDeleted={onDeleted} />
 }

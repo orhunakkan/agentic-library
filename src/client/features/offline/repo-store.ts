@@ -24,9 +24,11 @@ import {
   existingCache,
   forgetChecked,
   inBatches,
+  listCachedSummaries,
   type OfflineEnv,
   offlineEnv,
   parseCached,
+  pathnameOf,
   siteUrl,
   stampChecked,
 } from './store'
@@ -36,22 +38,20 @@ const PICTURE_CONCURRENCY = 2
 
 const reposCache = (env: OfflineEnv) => existingCache(env, REPOS_CACHE)
 
-const pathnameOf = (request: Request) => new URL(request.url).pathname
-
 const json = (body: string, headers: Record<string, string> = {}) =>
   new Response(body, { headers: { 'content-type': 'application/json', ...headers } })
 
-export async function listRepoCopies(env: OfflineEnv = offlineEnv()): Promise<RepoCopySummary[]> {
-  const cache = await reposCache(env)
-  if (!cache) return []
-  const copies: RepoCopySummary[] = []
-  for (const request of await cache.keys()) {
-    const key = repoKeyOf(pathnameOf(request))
-    if (key?.kind !== 'copy') continue
-    const summary = decodeRepoSummary((await cache.match(request))?.headers.get(REPO_SUMMARY_HEADER) ?? null)
-    if (summary?.id === key.id) copies.push(summary)
-  }
-  return copies.sort((a, b) => b.savedAt - a.savedAt)
+export function listRepoCopies(env: OfflineEnv = offlineEnv()): Promise<RepoCopySummary[]> {
+  return listCachedSummaries(env, {
+    cacheName: REPOS_CACHE,
+    header: REPO_SUMMARY_HEADER,
+    idOfPathname: (pathname) => {
+      const key = repoKeyOf(pathname)
+      return key?.kind === 'copy' ? key.id : null
+    },
+    decode: decodeRepoSummary,
+    matches: (summary, id) => summary.id === id,
+  })
 }
 
 export async function readRepoCopy(id: string, env: OfflineEnv = offlineEnv()): Promise<RepoCopy | null> {

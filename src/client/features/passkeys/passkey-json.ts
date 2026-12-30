@@ -30,10 +30,10 @@ export function toBase64url(value: Bytes): string {
 }
 
 const descriptors = (list: CreationOptionsJSON['excludeCredentials']): PublicKeyCredentialDescriptor[] =>
-  (list ?? []).map((d) => ({
+  (list ?? []).map((descriptor) => ({
     type: 'public-key',
-    id: fromBase64url(d.id),
-    ...(d.transports ? { transports: d.transports as AuthenticatorTransport[] } : {}),
+    id: fromBase64url(descriptor.id),
+    ...(descriptor.transports ? { transports: descriptor.transports as AuthenticatorTransport[] } : {}),
   }))
 
 export function creationOptions(json: CreationOptionsJSON): PublicKeyCredentialCreationOptions {

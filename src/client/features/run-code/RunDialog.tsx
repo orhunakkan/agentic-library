@@ -403,9 +403,9 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
         wrap="off"
         rows={8}
         onChange={(e) => change(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-            e.preventDefault()
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault()
             if (!busy) start()
           }
         }}

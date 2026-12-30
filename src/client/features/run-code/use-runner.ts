@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
 import type { RunLang } from '~/shared/run-code/langs'
 import type { ChapterListing } from '~/shared/run-code/listings'
 import { hintFor, type RunStatus } from './run-messages'
@@ -91,6 +91,79 @@ async function transpileTypeScript(code: string): Promise<TranspileOutcome> {
     }
   }
   return { kind: 'ok', code: result.code }
+}
+
+function resolveRunSource(lang: RunLang, code: string): TranspileOutcome | Promise<TranspileOutcome> {
+  return lang === 'typescript' ? transpileTypeScript(code) : { kind: 'ok', code }
+}
+
+interface FrameMessageContext {
+  lang: RunLang
+  session: RunSession
+  run: CurrentRun
+  options: RunnerOptions
+  locale: string
+  armTimeout: (run: CurrentRun, status: RunStatus, ms: number) => void
+  end: (status: RunStatus, extra?: Partial<RunnerState>) => void
+  setState: Dispatch<SetStateAction<RunnerState>>
+}
+
+function dispatchFrameMessage(message: Exclude<FrameMessage, { kind: 'ready' }>, context: FrameMessageContext): void {
+  const { lang, session, run, options, locale, armTimeout, end, setState } = context
+  switch (message.kind) {
+    case 'loading': {
+      const packages = message.packages
+      if (packages) armTimeout(run, 'packages_timeout', ENGINE_LOAD_LIMIT)
+      setState((previous) => ({ ...previous, status: 'loading', packages: packages ?? previous.packages }))
+      return
+    }
+    case 'started':
+      armTimeout(run, 'timeout', RUN_TIME_LIMIT[lang])
+      setState((previous) => ({ ...previous, status: 'running' }))
+      return
+    case 'output':
+      run.output = appendOutput(run.output, message.entries)
+      if (run.output.capped) end('capped')
+      else if (run.shows) setState((previous) => ({ ...previous, output: run.output }))
+      return
+    case 'done': {
+      const error = message.error ?? null
+      const { noteScope, offersAbove = false } = options
+      /** Those who ran the examples above already needn't be told they can. */
+      const couldRunAbove = offersAbove && run.shows?.above === null
+      const hints = error ? hintFor(lang, error.message, session.place, locale, couldRunAbove) : []
+      if (!error && isSessionLang(lang)) session.noteRun(lang, noteKey(noteScope, run.key), run.code)
+      end(error ? 'error' : 'done', { error, hints, ms: message.ms })
+      return
+    }
+    case 'failed':
+      end(FAILED_STATUS[message.reason])
+  }
+}
+
+interface AboveActions {
+  clearGoingAbove: () => void
+  setState: Dispatch<SetStateAction<RunnerState>>
+  runTarget: (above: AboveNote) => Promise<Ending>
+}
+
+async function applyAboveOutcome(outcome: AboveOutcome, actions: AboveActions): Promise<void> {
+  if (outcome.kind === 'aborted') return
+  actions.clearGoingAbove()
+  if (outcome.kind === 'fetch_failed') {
+    actions.setState({ ...IDLE, above: { t: 'fetch_failed' } })
+    return
+  }
+  if (outcome.kind === 'stopped') {
+    actions.setState((previous) => ({
+      ...IDLE,
+      status: outcome.status,
+      packages: previous.packages,
+      above: outcome.note,
+    }))
+    return
+  }
+  await actions.runTarget(outcome.note)
 }
 
 function useFrameSlot(lang: RunLang, session: RunSession) {
@@ -218,35 +291,16 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
       }
       const run = currentRun.current
       if (!run || message.id !== run.id) return
-      switch (message.kind) {
-        case 'loading': {
-          const packages = message.packages
-          if (packages) armTimeout(run, 'packages_timeout', ENGINE_LOAD_LIMIT)
-          setState((previous) => ({ ...previous, status: 'loading', packages: packages ?? previous.packages }))
-          return
-        }
-        case 'started':
-          armTimeout(run, 'timeout', RUN_TIME_LIMIT[lang])
-          setState((previous) => ({ ...previous, status: 'running' }))
-          return
-        case 'output':
-          run.output = appendOutput(run.output, message.entries)
-          if (run.output.capped) end('capped')
-          else if (run.shows) setState((previous) => ({ ...previous, output: run.output }))
-          return
-        case 'done': {
-          const error = message.error ?? null
-          const { noteScope, offersAbove = false } = latestOptions.current
-          /** Those who ran the examples above already needn't be told they can. */
-          const couldRunAbove = offersAbove && run.shows?.above === null
-          const hints = error ? hintFor(lang, error.message, session.place, locale.current, couldRunAbove) : []
-          if (!error && isSessionLang(lang)) session.noteRun(lang, noteKey(noteScope, run.key), run.code)
-          end(error ? 'error' : 'done', { error, hints, ms: message.ms })
-          return
-        }
-        case 'failed':
-          end(FAILED_STATUS[message.reason])
-      }
+      dispatchFrameMessage(message, {
+        lang,
+        session,
+        run,
+        options: latestOptions.current,
+        locale: locale.current,
+        armTimeout,
+        end,
+        setState,
+      })
     },
     [lang, session, frame, end, armTimeout],
   )
@@ -271,16 +325,13 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
   /** Sends a run to its frame. It ends through `end`, or by being taken out of `currentRun`. */
   const send = useCallback(
     async (started: CurrentRun) => {
-      let source = started.code
-      if (lang === 'typescript') {
-        const outcome = await transpileTypeScript(started.code)
-        if (currentRun.current !== started) return
-        if (outcome.kind === 'failed') return end('failed')
-        if (outcome.kind === 'error') {
-          started.output = outcome.output
-          return end('error', { error: outcome.error })
-        }
-        source = outcome.code
+      const resolved = resolveRunSource(lang, started.code)
+      const outcome = resolved instanceof Promise ? await resolved : resolved
+      if (currentRun.current !== started) return
+      if (outcome.kind === 'failed') return end('failed')
+      if (outcome.kind === 'error') {
+        started.output = outcome.output
+        return end('error', { error: outcome.error })
       }
       const own = isSessionLang(lang) ? session.frame(lang) : createRunFrame()
       frame.current = own
@@ -291,7 +342,7 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
       armTimeout(started, isSessionLang(lang) ? 'engine_failed' : 'failed', ENGINE_LOAD_LIMIT)
       await own.ready
       if (currentRun.current !== started || frame.current !== own) return
-      own.send(runRequest(started.id, lang, source, window.location.origin))
+      own.send(runRequest(started.id, lang, outcome.code, window.location.origin))
     },
     [lang, session, frame, end, watchFrame, removeFrame, armTimeout],
   )
@@ -341,17 +392,13 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
           setState((previous) => ({ ...previous, status: 'running', above: { t: 'running', index, count } })),
         ended: () => goingAbove.current !== own,
       })
-      if (outcome.kind === 'aborted') return
-      goingAbove.current = null
-      if (outcome.kind === 'fetch_failed') {
-        setState({ ...IDLE, above: { t: 'fetch_failed' } })
-        return
-      }
-      if (outcome.kind === 'stopped') {
-        setState((previous) => ({ ...IDLE, status: outcome.status, packages: previous.packages, above: outcome.note }))
-        return
-      }
-      await start(code, key, { above: outcome.note })
+      await applyAboveOutcome(outcome, {
+        clearGoingAbove: () => {
+          goingAbove.current = null
+        },
+        setState,
+        runTarget: (above) => start(code, key, { above }),
+      })
     },
     [lang, session, end, start],
   )

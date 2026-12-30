@@ -179,24 +179,20 @@ function PaletteTextHits({
   )
 }
 
-function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: string; onClose: () => void }) {
+function usePaletteNavigation({
+  optionHrefs,
+  query,
+  entries,
+  onClose,
+}: {
+  optionHrefs: readonly string[]
+  query: string
+  entries: Entry[] | null
+  onClose: () => void
+}) {
   const router = useRouter()
-  const entries = useSearchEntries(signedIn)
-  const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
-  const { t } = useLingui()
-  const shownQuery = query.trim()
-
-  const results = useMemo(() => filterSearchEntries(entries, shownQuery), [entries, shownQuery])
-
-  /** Pages of the reader's own books whose text matched; null signed out, under two characters, or while searching. */
-  const textHits = useLibrarySearch(shownQuery, signedIn)
-  const searchingText = searchesText(shownQuery, signedIn) && textHits === null
-  const optionHrefs = useMemo(
-    () => [...results.map((entry) => entry.href), ...(textHits ?? []).map((hit) => hit.href)],
-    [results, textHits],
-  )
 
   /** The list the highlight is in changes under it when the query changes or the titles arrive after the text hits. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset the highlight whenever the query or the titles change.
@@ -223,6 +219,68 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
       navigateTo(optionHrefs[active])
     }
   }
+
+  return { active, setActive, listRef, navigateTo, handleKeyDown }
+}
+
+function PaletteCatalogueResults({
+  results,
+  active,
+  onHover,
+  onSelect,
+}: {
+  results: readonly Entry[]
+  active: number
+  onHover: (index: number) => void
+  onSelect: (href: string) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      {results.map((entry, i) => (
+        <PaletteOptionRow
+          key={`${entry.kind}:${entry.href}`}
+          index={i}
+          active={i === active}
+          icon={KIND_ICON[entry.kind]}
+          testId="search-result"
+          dataKey={`${entry.kind}:${entry.href}`}
+          align="center"
+          onHover={() => onHover(i)}
+          onSelect={() => onSelect(entry.href)}
+        >
+          <span className="block truncate font-medium text-ink">{entry.title}</span>
+          <span className="block truncate text-[13px] text-subtle">
+            {t(KIND_LABEL[entry.kind])} ·{' '}
+            {entry.bookCount === undefined ? entry.context : t(seriesBooks(entry.bookCount))}
+          </span>
+        </PaletteOptionRow>
+      ))}
+    </>
+  )
+}
+
+function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: string; onClose: () => void }) {
+  const entries = useSearchEntries(signedIn)
+  const [query, setQuery] = useState('')
+  const { t } = useLingui()
+  const shownQuery = query.trim()
+
+  const results = useMemo(() => filterSearchEntries(entries, shownQuery), [entries, shownQuery])
+
+  /** Pages of the reader's own books whose text matched; null signed out, under two characters, or while searching. */
+  const textHits = useLibrarySearch(shownQuery, signedIn)
+  const searchingText = searchesText(shownQuery, signedIn) && textHits === null
+  const optionHrefs = useMemo(
+    () => [...results.map((entry) => entry.href), ...(textHits ?? []).map((hit) => hit.href)],
+    [results, textHits],
+  )
+  const { active, setActive, listRef, navigateTo, handleKeyDown } = usePaletteNavigation({
+    optionHrefs,
+    query,
+    entries,
+    onClose,
+  })
 
   return (
     <div>
@@ -263,25 +321,7 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
             <Trans>No results for “{shownQuery}”. Try another word.</Trans>
           </p>
         )}
-        {results.map((entry, i) => (
-          <PaletteOptionRow
-            key={`${entry.kind}:${entry.href}`}
-            index={i}
-            active={i === active}
-            icon={KIND_ICON[entry.kind]}
-            testId="search-result"
-            dataKey={`${entry.kind}:${entry.href}`}
-            align="center"
-            onHover={() => setActive(i)}
-            onSelect={() => navigateTo(entry.href)}
-          >
-            <span className="block truncate font-medium text-ink">{entry.title}</span>
-            <span className="block truncate text-[13px] text-subtle">
-              {t(KIND_LABEL[entry.kind])} ·{' '}
-              {entry.bookCount === undefined ? entry.context : t(seriesBooks(entry.bookCount))}
-            </span>
-          </PaletteOptionRow>
-        ))}
+        <PaletteCatalogueResults results={results} active={active} onHover={setActive} onSelect={navigateTo} />
         {textHits && textHits.length > 0 && (
           <PaletteTextHits
             hits={textHits}

@@ -29,21 +29,23 @@ export function useFocusNext<K extends string>(refs: Record<K, RefObject<HTMLBut
   return focusNext
 }
 
-function DownloadProgress({
+export function DownloadProgress({
   percent,
   title,
   cancelRef,
   onCancel,
+  testIdPrefix = 'download',
 }: {
   percent: number
   title: string
   cancelRef: RefObject<HTMLButtonElement | null>
   onCancel: () => void
+  testIdPrefix?: 'download' | 'audio-download'
 }) {
   const { t } = useLingui()
   return (
     <div className="inline-flex h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4">
-      <span className="text-[14.5px] font-semibold text-ink tabular-nums" data-testid="download-progress">
+      <span className="text-[14.5px] font-semibold text-ink tabular-nums" data-testid={`${testIdPrefix}-progress`}>
         <Trans>Downloading… {percent}%</Trans>
       </span>
       <progress
@@ -52,46 +54,75 @@ function DownloadProgress({
         aria-label={t`Downloading ${title}`}
         className="h-1.5 w-20 overflow-hidden rounded-full accent-accent"
       />
-      <button ref={cancelRef} type="button" onClick={onCancel} className={TEXT_BUTTON} data-testid="download-cancel">
+      <button
+        ref={cancelRef}
+        type="button"
+        onClick={onCancel}
+        className={TEXT_BUTTON}
+        data-testid={`${testIdPrefix}-cancel`}
+      >
         <Trans>Cancel</Trans>
       </button>
     </div>
   )
 }
 
-function DownloadedControls({
+export function DownloadedBadge({
+  size,
+  testIdPrefix = 'download',
+}: {
+  size: string
+  testIdPrefix?: 'download' | 'audio-download'
+}) {
+  return (
+    <span
+      className="inline-flex h-12 items-center gap-2 text-[15px] font-semibold text-ink"
+      data-testid={`${testIdPrefix}-done`}
+    >
+      <CircleCheck className="size-[18px] text-accent" aria-hidden />
+      <Trans>Downloaded · {size}</Trans>
+    </span>
+  )
+}
+
+export function DownloadedControls({
   size,
   isPrivate,
   showSafariNote,
   removeRef,
   onRemove,
+  testIdPrefix = 'download',
 }: {
   size: string
   isPrivate: boolean
   showSafariNote: boolean
   removeRef: RefObject<HTMLButtonElement | null>
   onRemove: () => void
+  testIdPrefix?: 'download' | 'audio-download'
 }) {
   return (
     <>
       <div className="inline-flex h-12 items-center gap-4">
-        <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink" data-testid="download-done">
-          <CircleCheck className="size-[18px] text-accent" aria-hidden />
-          <Trans>Downloaded · {size}</Trans>
-        </span>
-        <button ref={removeRef} type="button" onClick={onRemove} className={TEXT_BUTTON} data-testid="download-remove">
+        <DownloadedBadge size={size} testIdPrefix={testIdPrefix} />
+        <button
+          ref={removeRef}
+          type="button"
+          onClick={onRemove}
+          className={TEXT_BUTTON}
+          data-testid={`${testIdPrefix}-remove`}
+        >
           <Trans>Remove download</Trans>
         </button>
       </div>
       {(isPrivate || showSafariNote) && (
         <div className="basis-full space-y-1 text-[14px] text-muted">
           {isPrivate && (
-            <p data-testid="download-private-note">
+            <p data-testid={`${testIdPrefix}-private-note`}>
               <Trans>Removed when you sign out.</Trans>
             </p>
           )}
           {showSafariNote && (
-            <p data-testid="download-safari-note">
+            <p data-testid={`${testIdPrefix}-safari-note`}>
               <Trans>
                 Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
               </Trans>

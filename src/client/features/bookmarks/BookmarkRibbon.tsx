@@ -10,6 +10,13 @@ const TITLE: Partial<Record<BookmarksState, MessageDescriptor>> = {
   unavailable: msg`Your bookmarks couldn’t be loaded`,
 }
 
+function ribbonTitle(state: BookmarksState, pressed: boolean): MessageDescriptor {
+  const message = TITLE[state]
+  if (message) return message
+  if (pressed) return msg`Remove bookmark`
+  return msg`Bookmark this page`
+}
+
 export function BookmarkRibbon({
   pressed,
   state,
@@ -20,18 +27,13 @@ export function BookmarkRibbon({
   onToggle: () => void
 }) {
   const { t } = useLingui()
-  const message = TITLE[state]
-  let title: string
-  if (message) title = t(message)
-  else if (pressed) title = t`Remove bookmark`
-  else title = t`Bookmark this page`
   return (
     <button
       type="button"
       data-testid="bookmark-toggle"
       aria-pressed={pressed}
       aria-label={t`Bookmark this page`}
-      title={title}
+      title={t(ribbonTitle(state, pressed))}
       disabled={state === 'loading' || state === 'unavailable'}
       onClick={onToggle}
       className={cn(

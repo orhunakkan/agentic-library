@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -272,6 +274,12 @@ function WhyPaused({ run }: { run: Exclude<OrganiseRunView, { state: 'idle' }> }
   return run.problem ? t(PROBLEM_MESSAGES[run.problem]) : null
 }
 
+function runTitle(state: OrganiseRunView['state']): MessageDescriptor {
+  if (state === 'running') return msg`Your model is answering`
+  if (state === 'interrupted' || state === 'paused') return msg`Waiting for you`
+  return msg`Your last run`
+}
+
 /** How far the run got. It stays, saying so, when one that was going on ends, as its text is read out as it changes. */
 function Run({ page, hydrated }: { page: OrganisePageView; hydrated: boolean }) {
   const { t, i18n } = useLingui()
@@ -289,12 +297,8 @@ function Run({ page, hydrated }: { page: OrganisePageView; hydrated: boolean }) 
   const failed = run.state === 'idle' ? 0 : run.failed
   const failedShown = count(failed)
   const paused = run.state === 'interrupted' || run.state === 'paused'
-  let title: string
-  if (run.state === 'running') title = t`Your model is answering`
-  else if (paused) title = t`Waiting for you`
-  else title = t`Your last run`
   return (
-    <Section id="run" title={title} data-testid="organise-run">
+    <Section id="run" title={t(runTitle(run.state))} data-testid="organise-run">
       <p role="status" className={strong} data-testid="organise-progress">
         {progress()}
       </p>

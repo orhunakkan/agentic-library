@@ -6,7 +6,7 @@ import { LIMITED_MESSAGE, tokenScopeMessage } from '~/client/features/account/ac
 import { CONFIRM_AGAIN, FAILED_MESSAGE, WRONG_PASSWORD_MESSAGE } from '~/client/features/account/account-messages'
 import { ConfirmFirst } from '~/client/features/account/ConfirmFirst'
 import { useSubmitOnce } from '~/client/features/account/submit-once'
-import { AccountPage, Button, mutedText, Notice, TextField } from '~/client/features/account/ui'
+import { AccountPage, Button, CurrentPasswordField, mutedText, Notice } from '~/client/features/account/ui'
 import type { ConsentError, ConsentShown } from '~/server/oauth/authorize'
 
 const PAGE = '/oauth/authorize'
@@ -188,21 +188,13 @@ function AllowForm({ shown }: { shown: Ask }) {
         </div>
       </fieldset>
       {!shown.confirmation && (
-        <>
-          <input type="hidden" name="username" autoComplete="username" value={shown.username} />
-          <TextField
-            id="field-consent-current"
-            data-testid="oauth-consent-password"
-            label={t`Current password`}
-            name="current"
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={1024}
-            aria-invalid={wrong || undefined}
-            aria-describedby={shown.problem ? PROBLEM : undefined}
-          />
-        </>
+        <CurrentPasswordField
+          id="field-consent-current"
+          testId="oauth-consent-password"
+          username={shown.username}
+          invalid={wrong}
+          describedBy={shown.problem ? PROBLEM : undefined}
+        />
       )}
       <Button data-testid="oauth-consent-allow">
         <Trans>Allow</Trans>

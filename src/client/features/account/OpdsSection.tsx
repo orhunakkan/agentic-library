@@ -3,15 +3,31 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { BookDown, KeySquare } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { ShownOnce } from '~/client/features/admin/PasswordPanel'
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
 import { formatShortDate } from '~/shared/i18n/intl-format'
 import { MAX_OPDS_KEYS } from '~/shared/opds/limits'
-import { LIMITED_MESSAGE, NETWORK_MESSAGE, SHOWN_ONCE } from './access-token-text'
+import {
+  formField,
+  LIMITED_MESSAGE,
+  NETWORK_MESSAGE,
+  NEW_TOKEN_REFUSALS,
+  type NewTokenProblem,
+  SHOWN_ONCE,
+} from './access-token-text'
 import { FAILED_MESSAGE, WRONG_PASSWORD_MESSAGE } from './account-messages'
 import { type Confirmation, ConfirmFirst } from './ConfirmFirst'
-import { AccountActionRow, Button, mutedText, Notice, Section, TextField } from './ui'
+import {
+  AccountActionRow,
+  Button,
+  CurrentPasswordField,
+  mutedText,
+  Notice,
+  Section,
+  TextField,
+  useCreateSecret,
+} from './ui'
 
 export interface OpdsKeyItem {
   id: string
@@ -22,14 +38,10 @@ export interface OpdsKeyItem {
   sync: boolean
 }
 
-/** The server's refusals of a new key that the form tells apart; any other is `failed`. */
-const REFUSALS = ['invalid_credentials', 'limited', 'quota', 'invalid', 'signed_out'] as const
-type Problem = (typeof REFUSALS)[number] | 'network' | 'failed'
-
 const max = MAX_OPDS_KEYS
 const QUOTA_MESSAGE = msg`You have ${max} keys. Revoke one to make another.`
 
-const PROBLEM_MESSAGES: Record<Problem, MessageDescriptor> = {
+const PROBLEM_MESSAGES: Record<NewTokenProblem, MessageDescriptor> = {
   invalid_credentials: WRONG_PASSWORD_MESSAGE,
   limited: LIMITED_MESSAGE,
   quota: QUOTA_MESSAGE,
@@ -190,18 +202,17 @@ function KoreaderSync({ url }: { url: string }) {
   )
 }
 
-const field = (form: FormData, name: string) => {
-  const value = form.get(name)
-  return typeof value === 'string' ? value : ''
-}
-
-async function createOpdsKey(form: FormData): Promise<ChangeResult<string, Problem>> {
+async function createOpdsKey(form: FormData): Promise<ChangeResult<string, NewTokenProblem>> {
   try {
     const response = await post('/account/opds-keys/new', {
-      name: field(form, 'name'),
-      password: field(form, 'current'),
+      name: formField(form, 'name'),
+      password: formField(form, 'current'),
     })
-    return await readChange(response, (answer) => (typeof answer.key === 'string' ? answer.key : undefined), REFUSALS)
+    return await readChange(
+      response,
+      (answer) => (typeof answer.key === 'string' ? answer.key : undefined),
+      NEW_TOKEN_REFUSALS,
+    )
   } catch {
     return { ok: false, problem: 'network' }
   }
@@ -218,39 +229,23 @@ function NewOpdsKey({
   onMade: () => void
 }) {
   const { t } = useLingui()
-  const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<Problem | null>(null)
-  const [key, setKey] = useState<string | null>(null)
   /** A confirmation covers one change: once used, or lapsed, the reader confirms again. */
   const [confirmUsed, setConfirmUsed] = useState(false)
+  const { open, busy, problem, secret, openForm, submit, close } = useCreateSecret({
+    create: createOpdsKey,
+    onMade,
+    onResult: (made) => {
+      if (confirmation && (made.ok || made.problem === 'invalid_credentials')) setConfirmUsed(true)
+    },
+  })
 
-  async function make(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    setBusy(true)
-    setProblem(null)
-    const made = await createOpdsKey(form)
-    setBusy(false)
-    if (confirmation && (made.ok || made.problem === 'invalid_credentials')) setConfirmUsed(true)
-    if (!made.ok) return setProblem(made.problem)
-    setKey(made.value)
-    onMade()
-  }
-
-  function close() {
-    setOpen(false)
-    setKey(null)
-    setProblem(null)
-  }
-
-  if (key)
+  if (secret)
     return (
       <ShownOnce
         id="opds-key-made"
         testId="opds-key-made"
         label={t`Your new e-reader key`}
-        value={key}
+        value={secret}
         textSize="text-[13px]"
         onDone={close}
       >
@@ -269,7 +264,7 @@ function NewOpdsKey({
 
   if (!open)
     return (
-      <Button type="button" variant="secondary" data-testid="opds-key-new" onClick={() => setOpen(true)}>
+      <Button type="button" variant="secondary" data-testid="opds-key-new" onClick={openForm}>
         <KeySquare className="size-4" aria-hidden />
         <Trans>Make a key</Trans>
       </Button>
@@ -277,7 +272,7 @@ function NewOpdsKey({
 
   const wrongPassword = problem === 'invalid_credentials' && !confirmation
   return (
-    <form onSubmit={make} className="space-y-5" aria-label={t`Make an e-reader key`}>
+    <form onSubmit={submit} className="space-y-5" aria-label={t`Make an e-reader key`}>
       <input type="hidden" name="username" autoComplete="username" value={username} />
       <TextField
         id="field-opds-key-name"
@@ -297,17 +292,11 @@ function NewOpdsKey({
         </Notice>
       )}
       {!confirmation && (
-        <TextField
+        <CurrentPasswordField
           id="field-opds-key-current"
-          data-testid="opds-key-password"
-          label={t`Current password`}
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-          aria-invalid={wrongPassword || undefined}
-          aria-describedby={wrongPassword ? 'opds-key-password-error' : undefined}
+          testId="opds-key-password"
+          invalid={wrongPassword}
+          describedBy={wrongPassword ? 'opds-key-password-error' : undefined}
         />
       )}
       {problem && !wrongPassword && (

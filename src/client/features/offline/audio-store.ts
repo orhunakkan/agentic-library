@@ -22,15 +22,15 @@ import {
   checkedLately,
   existingCache,
   forgetChecked,
+  listCachedSummaries,
   type OfflineEnv,
   offlineEnv,
   parseCached,
+  pathnameOf,
   stampChecked,
 } from './store'
 
 const audioCache = (env: OfflineEnv) => existingCache(env, AUDIO_CACHE)
-
-const pathnameOf = (request: Request) => new URL(request.url).pathname
 
 const isNotFound = (error: unknown) => error instanceof DOMException && error.name === 'NotFoundError'
 
@@ -64,17 +64,17 @@ export async function canKeepAudio(env: OfflineEnv = offlineEnv()): Promise<bool
   return env.caches !== null && (await env.files?.()) != null
 }
 
-export async function listAudioCopies(env: OfflineEnv = offlineEnv()): Promise<AudioCopySummary[]> {
-  const cache = await audioCache(env)
-  if (!cache) return []
-  const copies: AudioCopySummary[] = []
-  for (const request of await cache.keys()) {
-    const key = audioKeyOf(pathnameOf(request))
-    if (key?.kind !== 'copy') continue
-    const summary = decodeAudioSummary((await cache.match(request))?.headers.get(AUDIO_SUMMARY_HEADER) ?? null)
-    if (summary?.id === key.id) copies.push(summary)
-  }
-  return copies.sort((a, b) => b.savedAt - a.savedAt)
+export function listAudioCopies(env: OfflineEnv = offlineEnv()): Promise<AudioCopySummary[]> {
+  return listCachedSummaries(env, {
+    cacheName: AUDIO_CACHE,
+    header: AUDIO_SUMMARY_HEADER,
+    idOfPathname: (pathname) => {
+      const key = audioKeyOf(pathname)
+      return key?.kind === 'copy' ? key.id : null
+    },
+    decode: decodeAudioSummary,
+    matches: (summary, id) => summary.id === id,
+  })
 }
 
 /** Whether copy `id` may open: the server confirmed it belongs to the signed-in account within the check window. */
