@@ -24,7 +24,6 @@ import { slugify, uniqueSlug } from '../../../src/shared/import/slug.ts'
 import { BOOKS, type BookDef, COLLECTION, SERIES, type SeriesDef } from './config.ts'
 import { readPdf } from './pdf.ts'
 import type { RenderedChapter } from './types.ts'
-import { must } from './util.ts'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
 const CACHE = join(ROOT, '.cache/ingest/files')
@@ -156,26 +155,33 @@ type CoverImage = NonNullable<BookMeta['coverImage']>
 const EXTENSIONS: Record<CoverImage['type'], string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 const isCatalogType = (type: string): type is CoverImage['type'] => type in EXTENSIONS
 
+function removeOtherCovers(dir: string, slug: string, keepExt?: string): void {
+  for (const other of Object.values(EXTENSIONS)) {
+    if (other !== keepExt) rmSync(join(dir, `${slug}.${other}`), { force: true })
+  }
+}
+
 function writeCover(slug: string, cover: SourceCover | null, contentDir: string): CoverImage | undefined {
   const dir = join(contentDir, 'covers')
-  const type = cover?.info.type
-  const catalogType = type && isCatalogType(type) ? type : undefined
-  if (cover && !catalogType)
+  if (!cover) {
+    removeOtherCovers(dir, slug)
+    return undefined
+  }
+  const { type } = cover.info
+  if (!isCatalogType(type))
     throw new Error(`${slug}: the cover is ${type}; use JPEG, PNG or WebP, or set coverImage: false`)
-  if (cover && cover.bytes.length > MAX_CATALOG_COVER_BYTES)
+  if (cover.bytes.length > MAX_CATALOG_COVER_BYTES)
     throw new Error(
       `${slug}: the cover is ${Math.round(cover.bytes.length / KB)} KB, over 1 MB; shrink it or set coverImage: false`,
     )
-  const ext = catalogType && EXTENSIONS[catalogType]
-  for (const other of Object.values(EXTENSIONS))
-    if (other !== ext) rmSync(join(dir, `${slug}.${other}`), { force: true })
-  if (!cover || !catalogType || !ext) return undefined
+  const ext = EXTENSIONS[type]
+  removeOtherCovers(dir, slug, ext)
   mkdirSync(dir, { recursive: true })
   const file = `${slug}.${ext}`
   writeFileSync(join(dir, file), cover.bytes)
   return {
     file,
-    type: catalogType,
+    type,
     width: cover.info.width,
     height: cover.info.height,
     hash: createHash('sha256').update(cover.bytes).digest('hex'),
@@ -243,10 +249,8 @@ export async function importCollection(plan: CollectionPlan, only: readonly stri
     const { book, coverImage } = keep
       ? keptBook(def.slug, bookPath, previous)
       : await rebuildBook(def, sourceDir, contentDir, bookPath)
-    const series = must(
-      allSeries.find((entry) => entry.slug === def.seriesSlug),
-      `series ${def.seriesSlug}`,
-    )
+    const series = allSeries.find((entry) => entry.slug === def.seriesSlug)
+    if (!series) throw new Error(`missing series ${def.seriesSlug}`)
     metas.push({
       id: uuidFrom(`book:${def.slug}`),
       slug: def.slug,

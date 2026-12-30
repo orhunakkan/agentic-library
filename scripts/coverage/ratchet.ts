@@ -136,28 +136,33 @@ const SIDES = [
 
 type Side = (typeof SIDES)[number]
 
-function ratchetSide(side: Side, newestSource: number): void {
-  let summary: string
-  let perFile: unknown
+function readSideReports(side: Side, newestSource: number): { summary: string; perFile: unknown } | null {
   try {
     const stale = [side.summary, side.perFile].find((file) => statSync(file).mtimeMs < newestSource)
     if (stale) {
       console.log(`${side.label}: ${stale} is older than src/; run \`${side.run}\` and try again.`)
-      return
+      return null
     }
-    summary = readFileSync(side.summary, 'utf8')
-    perFile = JSON.parse(readFileSync(side.perFile, 'utf8'))
+    return {
+      summary: readFileSync(side.summary, 'utf8'),
+      perFile: JSON.parse(readFileSync(side.perFile, 'utf8')),
+    }
   } catch {
     console.log(`${side.label}: no ${side.summary} or ${side.perFile}; run \`${side.run}\` first.`)
-    return
+    return null
   }
-  const totals = parseSummary(summary)
+}
+
+function ratchetSide(side: Side, newestSource: number): void {
+  const reports = readSideReports(side, newestSource)
+  if (!reports) return
+  const totals = parseSummary(reports.summary)
   if (!totals) {
     console.log(`${side.label}: ${side.summary} has no coverage summary in it; run \`${side.run}\` again.`)
     return
   }
   const overall = ratchet(readFileSync(side.config, 'utf8'), totals)
-  const files = ratchetFiles(overall.config, parseFileSummary(perFile, process.cwd()))
+  const files = ratchetFiles(overall.config, parseFileSummary(reports.perFile, process.cwd()))
   for (const file of files.missing)
     console.log(`${side.label}: ${file} has a threshold but no row in ${side.perFile}; left as it is.`)
   if (overall.raised.length === 0 && files.raised.length === 0) {

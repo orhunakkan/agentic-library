@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { isObject } from '../../src/shared/lib/json-shape.ts'
 
 const CODE_PREFIXES = ['src/', 'scripts/', 'tests/', 'db/', 'android/'] as const
 const MAX_OUTPUT_LINES = 60
@@ -31,10 +32,6 @@ export interface CommandOutput {
 }
 
 export type CommandRunner = (command: string, args: readonly string[], cwd: string) => CommandOutput
-
-function isRecord(candidate: unknown): candidate is Record<string, unknown> {
-  return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
-}
 
 function unquoteGitPath(rawPath: string): string {
   const trimmed = rawPath.trim()
@@ -129,7 +126,7 @@ export function evaluateStop(
 
 function parseStopPayload(raw: string): StopInput {
   const parsed: unknown = JSON.parse(raw)
-  if (!isRecord(parsed)) throw new Error('Stop payload is not a JSON object')
+  if (!isObject(parsed)) throw new Error('Stop payload is not a JSON object')
   return {
     continuationActive: typeof parsed.continuationActive === 'boolean' ? parsed.continuationActive : undefined,
     terminationReason: typeof parsed.terminationReason === 'string' ? parsed.terminationReason : undefined,

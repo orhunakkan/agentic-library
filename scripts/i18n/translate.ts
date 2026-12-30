@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
 import config from '../../lingui.config.ts'
+import { isObject } from '../../src/shared/lib/json-shape.ts'
 import { problemsWith } from './check-message.ts'
 
 /**
@@ -99,12 +101,17 @@ export async function todo(root: string, locales: readonly string[], limit = 150
   return [...lacking.values()].sort((a, b) => (a.files[0] ?? '').localeCompare(b.files[0] ?? '', 'en')).slice(0, limit)
 }
 
-/** Why `translation` can't be written into `entry`, in `locale`; nothing when it can. */
-function refusalOf(entry: Entry | undefined, translation: unknown, locale: string): string[] {
-  if (entry === undefined || entry.obsolete) return ['No message has this id.']
-  if (isLegalOnly(filesOf(entry))) return ['This message is only on the legal pages, which stay in English.']
-  if (typeof translation !== 'string' || translation === '') return ['The translation is empty.']
-  return problemsWith(entry.message ?? '', translation, locale)
+type Validation = { ok: true; entry: Entry; translation: string } | { ok: false; problems: string[] }
+
+/** Checks whether `translation` can be written into `entry`, in `locale`, returning the validated pair or why not. */
+function validateTranslation(entry: Entry | undefined, translation: unknown, locale: string): Validation {
+  if (entry === undefined || entry.obsolete) return { ok: false, problems: ['No message has this id.'] }
+  if (isLegalOnly(filesOf(entry)))
+    return { ok: false, problems: ['This message is only on the legal pages, which stay in English.'] }
+  if (typeof translation !== 'string' || translation === '')
+    return { ok: false, problems: ['The translation is empty.'] }
+  const problems = problemsWith(entry.message ?? '', translation, locale)
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, entry, translation }
 }
 
 /** Writes each of `translations` that passes the checks into `locale`'s catalogue, and says why it refused the rest. */
@@ -112,13 +119,12 @@ export async function fill(root: string, locale: string, translations: Record<st
   const { text, catalog } = await readCatalog(root, locale)
   const result: FillResult = { written: [], refused: [] }
   for (const [id, translation] of Object.entries(translations)) {
-    const entry = catalog[id]
-    const problems = refusalOf(entry, translation, locale)
-    if (problems.length > 0 || entry === undefined || typeof translation !== 'string') {
-      result.refused.push({ id, problems })
+    const checked = validateTranslation(catalog[id], translation, locale)
+    if (!checked.ok) {
+      result.refused.push({ id, problems: checked.problems })
       continue
     }
-    entry.translation = translation
+    checked.entry.translation = checked.translation
     result.written.push(id)
   }
   if (result.written.length > 0) {
@@ -128,33 +134,52 @@ export async function fill(root: string, locale: string, translations: Record<st
   return result
 }
 
+function parseTodoArgs(rest: readonly string[]): { locales: string[]; limit: number } | null {
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...rest],
+      allowPositionals: true,
+      options: { limit: { type: 'string' } },
+    })
+    const limit = values.limit === undefined ? 150 : Number(values.limit)
+    if (positionals.length === 0 || !Number.isInteger(limit) || limit < 1) return null
+    return { locales: positionals, limit }
+  } catch {
+    return null
+  }
+}
+
+async function runTodo(root: string, rest: readonly string[]): Promise<number> {
+  const parsed = parseTodoArgs(rest)
+  if (!parsed) {
+    console.error('Usage: pnpm i18n:todo <locale>… [--limit 150]')
+    return 1
+  }
+  const items = await todo(root, parsed.locales, parsed.limit)
+  console.log(items.length === 0 ? '' : JSON.stringify(items, null, 2))
+  return 0
+}
+
+async function runFill(root: string, locale: string, file: string): Promise<number> {
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  if (!isObject(parsed)) {
+    console.error(`${file} isn’t a JSON object of { "<id>": "<translation>" }.`)
+    return 1
+  }
+  const { written, refused } = await fill(root, locale, parsed)
+  console.log(`Wrote ${written.length} translation${written.length === 1 ? '' : 's'} into ${locale}.`)
+  for (const { id, problems } of refused) console.log(`Refused ${id}: ${problems.join(' ')}`)
+  return refused.length > 0 ? 2 : 0
+}
+
 /** Runs `todo` or `fill` from the command line, from the repo's folder. */
 async function main(args: readonly string[]): Promise<number> {
   const root = resolve(import.meta.dirname, '../..')
   const [command, ...rest] = args
-  if (command === 'todo') {
-    const at = rest.indexOf('--limit')
-    const limit = at === -1 ? 150 : Number(rest[at + 1])
-    const locales = rest.filter((_, i) => at === -1 || (i !== at && i !== at + 1))
-    if (locales.length === 0 || !Number.isInteger(limit) || limit < 1) {
-      console.error('Usage: pnpm i18n:todo <locale>… [--limit 150]')
-      return 1
-    }
-    const items = await todo(root, locales, limit)
-    console.log(items.length === 0 ? '' : JSON.stringify(items, null, 2))
-    return 0
-  }
+  if (command === 'todo') return runTodo(root, rest)
   if (command === 'fill' && rest.length === 2) {
     const [locale = '', file = ''] = rest
-    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      console.error(`${file} isn’t a JSON object of { "<id>": "<translation>" }.`)
-      return 1
-    }
-    const { written, refused } = await fill(root, locale, parsed as Record<string, unknown>)
-    console.log(`Wrote ${written.length} translation${written.length === 1 ? '' : 's'} into ${locale}.`)
-    for (const { id, problems } of refused) console.log(`Refused ${id}: ${problems.join(' ')}`)
-    return refused.length > 0 ? 2 : 0
+    return runFill(root, locale, file)
   }
   console.error('Usage: pnpm i18n:todo <locale>… [--limit 150], or pnpm i18n:fill <locale> <file.json>')
   return 1

@@ -92,8 +92,8 @@ function signedJwt({ email, privateKey }: ServiceAccount, now: Date): string {
 
 /** Google's own words for a refusal: the API's `error.message`, or the sign-in's `error_description`. */
 function refusalText(status: number, body: unknown): string {
-  const error = isObject(body) ? body.error : undefined
-  const message = isObject(error) ? error.message : isObject(body) ? (body.error_description ?? error) : undefined
+  if (!isObject(body)) return `Google answered ${status}`
+  const message = isObject(body.error) ? body.error.message : (body.error_description ?? body.error)
   return typeof message === 'string' ? `Google answered ${status}: ${message}` : `Google answered ${status}`
 }
 
@@ -150,21 +150,21 @@ async function signIn({ fetch, env, now = new Date() }: PublishOptions): Promise
 }
 
 /**
- * Opens an edit, does `work` in it, and commits it, or deletes it when `keep` is false or anything fails. An edit that
- * can't be deleted ends by itself, so what failed first is what is said.
+ * Opens an edit, does `work` in it, and commits it, or deletes it when `mode` is `'discard'` or anything fails. An
+ * edit that can't be deleted ends by itself, so what failed first is what is said.
  */
-async function inEdit(play: Play, keep: boolean, work: (edit: string) => Promise<void>): Promise<void> {
+async function inEdit(play: Play, mode: 'commit' | 'discard', work: (edit: string) => Promise<void>): Promise<void> {
   const opened = await play.request('POST', `${APP_PATH}/edits`)
   if (!isObject(opened) || typeof opened.id !== 'string') throw new PublishError('Google opened no edit.')
   const edit = `${APP_PATH}/edits/${opened.id}`
   try {
     await work(edit)
-    if (keep) await play.request('POST', `${edit}:commit`)
+    if (mode === 'commit') await play.request('POST', `${edit}:commit`)
   } catch (error) {
     await play.request('DELETE', edit).catch(() => {})
     throw error
   }
-  if (!keep) await play.request('DELETE', edit)
+  if (mode === 'discard') await play.request('DELETE', edit)
 }
 
 interface Release {
@@ -233,7 +233,7 @@ function appVersion(root: string): { code: string; name: string } {
 }
 
 async function check(play: Play, { log }: PublishOptions) {
-  await inEdit(play, false, async (edit) => {
+  await inEdit(play, 'discard', async (edit) => {
     const answer = await play.request('GET', `${edit}/tracks`)
     const tracks = isObject(answer) && Array.isArray(answer.tracks) ? answer.tracks.filter(isObject) : []
     for (const track of tracks) log(`${track.track}: ${releasesOf(track).map(describeRelease).join('; ') || 'nothing'}`)
@@ -262,7 +262,7 @@ async function upload(play: Play, { log, root }: PublishOptions, track: Track, s
   if (!existsSync(path)) throw new PublishError(`No bundle at ${BUNDLE}. Run ./gradlew bundleProdRelease in android/.`)
   const version = appVersion(root)
   const notes = releaseNotes(root)
-  await inEdit(play, true, async (edit) => {
+  await inEdit(play, 'commit', async (edit) => {
     const bundle = await play.upload(`${edit}/bundles`, new Uint8Array(readFileSync(path)), 'application/octet-stream')
     const uploaded = isObject(bundle) ? String(bundle.versionCode) : 'none'
     if (uploaded !== version.code)
@@ -300,7 +300,7 @@ const newest = ({ versionCodes }: Release) => Math.max(...versionCodes.map(Numbe
 
 async function promote(play: Play, { log }: PublishOptions, from: Track, to: Track, rollout: number) {
   let promoted = ''
-  await inEdit(play, true, async (edit) => {
+  await inEdit(play, 'commit', async (edit) => {
     const [tested] = releasesOf(await play.request('GET', `${edit}/tracks/${from}`))
       .filter(({ status }) => isOneOf(status, RELEASED))
       .sort((a, b) => newest(b) - newest(a))
@@ -332,7 +332,7 @@ function picturesOf(folder: string): { type: string; files: string[] }[] {
 async function listing(play: Play, { log, root }: PublishOptions) {
   const languages = folders(join(root, LISTINGS))
   if (languages.length === 0) throw new PublishError(`No listing in ${LISTINGS}/.`)
-  await inEdit(play, true, async (edit) => {
+  await inEdit(play, 'commit', async (edit) => {
     for (const language of languages) {
       const folder = join(root, LISTINGS, language)
       const path = `${edit}/listings/${language}`
@@ -378,17 +378,30 @@ function commandOf(argv: string[]): Command | null {
   const { track, status, from, to } = values
   const rollout = rolloutOf(values.rollout)
   if (rollout === null || rest.length > 0 || (versionCode !== undefined && command !== 'fingerprints')) return null
-  if (command === 'check') return check
-  if (command === 'listing') return listing
-  if (command === 'fingerprints' && /^\d+$/.test(versionCode ?? ''))
-    return (play, options) => fingerprints(play, options, versionCode ?? '')
-  if (command === 'promote' && isTrack(from) && isTrack(to))
-    return (play, options) => promote(play, options, from, to, rollout)
-  if (command !== 'upload' || !isTrack(track)) return null
-  if (status === 'draft') return values.rollout ? null : (play, options) => upload(play, options, track, 'draft')
-  return status === undefined || status === 'completed'
-    ? (play, options) => upload(play, options, track, rollout)
-    : null
+  switch (command) {
+    case 'check':
+      return check
+    case 'listing':
+      return listing
+    case 'fingerprints':
+      if (!versionCode || !/^\d+$/.test(versionCode)) return null
+      return (play, options) => fingerprints(play, options, versionCode)
+    case 'promote':
+      if (!isTrack(from) || !isTrack(to)) return null
+      return (play, options) => promote(play, options, from, to, rollout)
+    case 'upload':
+      if (!isTrack(track)) return null
+      if (status === 'draft') {
+        if (values.rollout) return null
+        return (play, options) => upload(play, options, track, 'draft')
+      }
+      if (status === undefined || status === 'completed') {
+        return (play, options) => upload(play, options, track, rollout)
+      }
+      return null
+    default:
+      return null
+  }
 }
 
 /** Runs one command and answers the exit code: 0 done, 1 refused or failed, 2 not a command. */

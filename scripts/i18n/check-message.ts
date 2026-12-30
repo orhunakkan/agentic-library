@@ -128,41 +128,41 @@ const timesText = (count: number) => (count === 1 ? 'once' : `${count} times`)
 function tagProblems(source: Branch[], translation: Branch[]): string[] {
   const ours = tagCounts(source)
   const theirs = tagCounts(translation)
-  const problems = [
+  return [
     ...[...ours.keys()].filter((tag) => !theirs.has(tag)).map((tag) => `The tag ${tag} is missing.`),
     ...[...theirs.keys()].filter((tag) => !ours.has(tag)).map((tag) => `The tag ${tag} isn’t in the English.`),
-  ]
-  for (const [tag, count] of theirs) {
-    const english = ours.get(tag)
-    if (english !== undefined && count > english)
-      problems.push(`The tag ${tag} appears ${timesText(count)}, and ${timesText(english)} in the English.`)
-  }
-  for (const branch of translation)
-    for (const tag of new Set(unclosedIn(branch.text)))
-      problems.push(
+    ...[...theirs].flatMap(([tag, count]) => {
+      const english = ours.get(tag)
+      return english !== undefined && count > english
+        ? [`The tag ${tag} appears ${timesText(count)}, and ${timesText(english)} in the English.`]
+        : []
+    }),
+    ...translation.flatMap((branch) =>
+      [...new Set(unclosedIn(branch.text))].map((tag) =>
         branch.label === null
           ? `The tag ${tag} isn’t closed.`
           : `The tag ${tag} isn’t closed in the branch “${branch.label}”.`,
-      )
-  return problems
+      ),
+    ),
+  ]
 }
 
 function checkPlural(plural: Plural, source: Plural[], locale: string): string[] {
   const { needed, allowed } = categoriesOf(locale, plural.ordinal)
   const exact = new Set(source.filter((ours) => ours.name === plural.name).flatMap((ours) => ours.forms))
-  const problems: string[] = []
-  for (const form of needed) {
-    if (!plural.forms.includes(form))
-      problems.push(`The plural {${plural.name}} lacks the “${form}” form, which ${locale} uses.`)
-  }
-  for (const form of plural.forms) {
-    const exactForm = isExact(form)
-    if (exactForm && !exact.has(form))
-      problems.push(`The plural {${plural.name}} has an exact form “=${form}” that the English doesn’t.`)
-    else if (!exactForm && !allowed.has(form))
-      problems.push(`The plural {${plural.name}} has a “${form}” form, which ${locale} doesn’t use.`)
-  }
-  return problems
+  return [
+    ...[...needed]
+      .filter((form) => !plural.forms.includes(form))
+      .map((form) => `The plural {${plural.name}} lacks the “${form}” form, which ${locale} uses.`),
+    ...plural.forms.flatMap((form) => {
+      if (isExact(form)) {
+        return exact.has(form)
+          ? []
+          : [`The plural {${plural.name}} has an exact form “=${form}” that the English doesn’t.`]
+      }
+      return allowed.has(form) ? [] : [`The plural {${plural.name}} has a “${form}” form, which ${locale} doesn’t use.`]
+    }),
+  ]
 }
 
 function pluralProblems(source: Plural[], translation: Plural[], locale: string): string[] {
@@ -170,17 +170,18 @@ function pluralProblems(source: Plural[], translation: Plural[], locale: string)
 }
 
 function selectProblems(source: Select[], translation: Select[]): string[] {
-  const problems: string[] = []
-  for (const select of translation) {
+  return translation.flatMap((select) => {
     const english = source.find((ours) => ours.name === select.name)
-    if (!english) continue
-    for (const form of english.forms)
-      if (!select.forms.includes(form)) problems.push(`The select {${select.name}} lacks the “${form}” form.`)
-    for (const form of select.forms)
-      if (!english.forms.includes(form))
-        problems.push(`The select {${select.name}} has a “${form}” form the English doesn’t.`)
-  }
-  return problems
+    if (!english) return []
+    return [
+      ...english.forms
+        .filter((form) => !select.forms.includes(form))
+        .map((form) => `The select {${select.name}} lacks the “${form}” form.`),
+      ...select.forms
+        .filter((form) => !english.forms.includes(form))
+        .map((form) => `The select {${select.name}} has a “${form}” form the English doesn’t.`),
+    ]
+  })
 }
 
 function spaceProblems(source: string, translation: string): string[] {
