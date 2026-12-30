@@ -1,13 +1,29 @@
 import type { HTMLElement } from 'node-html-parser'
-import type { PictureType, SourcePicture, SourceProblem } from './blocks.ts'
+import type { PictureType, SourceCover, SourcePicture, SourceProblem } from './blocks.ts'
 import type { PictureLookup } from './html.ts'
 import { isSvg, sniffImage, svgSize } from './image.ts'
-import { MB } from './limits.ts'
+import { MAX_SOURCE_COVER_BYTES, MB } from './limits.ts'
 import { decodePath, joinPath } from './path.ts'
 
 export const MAX_PICTURE_SOURCE_BYTES = 50 * MB
 
 export type ReadEntry = (path: string) => Promise<{ size: number; read: () => Promise<Uint8Array> } | null>
+
+/** A cover read from an imported book, or null when missing, too large or not a recognised image. */
+export function sourceCover(bytes: Uint8Array | null | undefined, from: SourceCover['from']): SourceCover | null {
+  if (!bytes || bytes.length > MAX_SOURCE_COVER_BYTES) return null
+  const info = sniffImage(bytes)
+  return info ? { bytes, info, from } : null
+}
+
+/** Reads a cover from an archive entry, skipping entries already larger than `MAX_SOURCE_COVER_BYTES`. */
+export async function readCoverEntry(
+  entry: { size: number; read: () => Promise<Uint8Array> } | null | undefined,
+  from: SourceCover['from'],
+): Promise<SourceCover | null> {
+  if (!entry || entry.size > MAX_SOURCE_COVER_BYTES) return null
+  return sourceCover(await entry.read().catch(() => null), from)
+}
 
 /** A `ReadEntry` backed by an in-memory map of file bytes by path. */
 export function mapEntry(files: ReadonlyMap<string, Uint8Array>): ReadEntry {

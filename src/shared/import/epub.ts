@@ -1,14 +1,7 @@
 import { NodeType } from 'node-html-parser'
 import { isClipEnd, isClipText } from '../audiobooks/overlay.ts'
 import { type TextDirection, textDirectionOrNull, turnsForVerticalLines } from '../content/direction.ts'
-import {
-  type BookMetadata,
-  type DraftBook,
-  NOTE_PARAGRAPHS_MAX,
-  NOTE_TEXT_MAX,
-  type Run,
-  type SourceCover,
-} from './blocks.ts'
+import { type BookMetadata, type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run } from './blocks.ts'
 import { type BookDetails, cleanDescription, oneLine, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, type FileStart, languageTag, titleFromFileName } from './detect.ts'
 import {
@@ -21,11 +14,10 @@ import {
   READING_TAGS,
   walkHtml,
 } from './html.ts'
-import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
-import { MB, PUBLISHER_MAX } from './limits.ts'
+import { PUBLISHER_MAX } from './limits.ts'
 import { decodePath, dirname, joinPath } from './path.ts'
-import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { PicturePool, pictureSources, type ReadEntry, readCoverEntry } from './pictures.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { parseClock, readSmil } from './smil.ts'
 import { openZip, openZipBlob, type ZipEntry, type ZipOptions } from './zip.ts'
@@ -64,8 +56,6 @@ function must<T>(value: T | undefined | null, what: string): T {
 }
 
 const utf8 = new TextDecoder('utf-8')
-
-const MAX_EPUB_COVER_BYTES = 10 * MB
 
 type Opf = ReturnType<typeof parseHtml>
 
@@ -151,8 +141,43 @@ async function opfMetadata(
     ...seriesOf(opf),
   }
   const href = coverHref(opf)
-  const cover = await epubCover(href ? find(joinPath(dirname(opfPath), href)) : undefined)
+  const cover = await readCoverEntry(href ? find(joinPath(dirname(opfPath), href)) : undefined, 'epub')
   return { title, author: dc('creator') ?? '', language, details, cover }
+}
+
+async function readSpineFiles(
+  opf: Opf,
+  opfPath: string,
+  readText: (path: string) => Promise<string>,
+): Promise<{ spineIds: (string | undefined)[]; files: SpineFile[] }> {
+  const hrefs = new Map(
+    opf.querySelectorAll('manifest item').map((i) => [i.getAttribute('id'), i.getAttribute('href')]),
+  )
+  const spineIds = opf.querySelectorAll('spine itemref').map((ref) => ref.getAttribute('idref'))
+  const spine = spineIds.map((id) => must(hrefs.get(id), `spine item ${id}`))
+  const files: SpineFile[] = []
+  for (const href of spine) {
+    const path = joinPath(dirname(opfPath), href)
+    files.push({ path, body: must(parseHtml(await readText(path)).querySelector('body'), `<body> in ${href}`) })
+  }
+  return { spineIds, files }
+}
+
+async function walkSpineFiles(
+  files: readonly SpineFile[],
+  find: (path: string) => ZipEntry | undefined,
+  notes: (target: string) => Run[][] | null,
+): Promise<{ items: HtmlItem[]; starts: FileStart[]; pool: PicturePool }> {
+  const items: HtmlItem[] = []
+  const starts: FileStart[] = []
+  const pool = new PicturePool()
+  const readEntry: ReadEntry = async (path) => find(path) ?? null
+  for (const { path, body } of files) {
+    starts.push({ at: items.length, key: path })
+    await pool.load(pictureSources(body), dirname(path), readEntry)
+    walkHtml(body, items, { pictures: pool.lookup(dirname(path)), notes: (href) => notes(targetOf(href, path)) })
+  }
+  return { items, starts, pool }
 }
 
 /**
@@ -163,34 +188,15 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
   const zip = file instanceof Uint8Array ? openZip(file, options.zip) : await openZipBlob(file, options.zip)
   const find = (path: string): ZipEntry | undefined => zip.get(path) ?? zip.get(decodePath(path))
   const entry = (path: string): ZipEntry => must(find(path), `${path} in the EPUB`)
-  const text = async (path: string) => utf8.decode(await entry(path).read())
+  const readText = async (path: string) => utf8.decode(await entry(path).read())
 
-  const container = parseHtml(await text('META-INF/container.xml'))
+  const container = parseHtml(await readText('META-INF/container.xml'))
   const opfPath = must(container.querySelector('rootfile')?.getAttribute('full-path'), 'OPF path')
-  const opf = parseHtml(await text(opfPath))
-  const hrefs = new Map(
-    opf.querySelectorAll('manifest item').map((i) => [i.getAttribute('id'), i.getAttribute('href')]),
-  )
-  const spineIds = opf.querySelectorAll('spine itemref').map((ref) => ref.getAttribute('idref'))
-  const spine = spineIds.map((id) => must(hrefs.get(id), `spine item ${id}`))
+  const opf = parseHtml(await readText(opfPath))
 
-  const files: SpineFile[] = []
-  for (const href of spine) {
-    const path = joinPath(dirname(opfPath), href)
-    files.push({ path, body: must(parseHtml(await text(path)).querySelector('body'), `<body> in ${href}`) })
-  }
+  const { spineIds, files } = await readSpineFiles(opf, opfPath, readText)
   const notes = collectNotes(files)
-
-  const items: HtmlItem[] = []
-  const starts: FileStart[] = []
-  const pool = new PicturePool()
-  const readEntry: ReadEntry = async (path) => find(path) ?? null
-  for (const { path, body } of files) {
-    starts.push({ at: items.length, key: path })
-    await pool.load(pictureSources(body), dirname(path), readEntry)
-    walkHtml(body, items, { pictures: pool.lookup(dirname(path)), notes: (href) => notes(targetOf(href, path)) })
-  }
-
+  const { items, starts, pool } = await walkSpineFiles(files, find, notes)
   const metadata = await opfMetadata(opf, opfPath, options.fileName, find)
 
   const level = options.chapterHeading ? (Number(options.chapterHeading.slice(1)) as ChapterLevel) : undefined
@@ -380,24 +386,18 @@ function stripNoteBacklinks(notes: ReadonlyMap<string, Element>, anchors: readon
   }
 }
 
-/**
- * Finds every note of the book: elements typed as notes, and whatever element a typed reference names. A note is an
- * id's element, or the block around an id on an inline element, as in `<p><a id="n1">1</a> Text</p>`. Back links
- * inside notes, to a reference or typed as one, are taken out of the page, so a "Notes" chapter reads without them.
- * Gives, for a link's target, the note's paragraphs, cut to the caps the server takes.
- */
-function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] | null {
+function indexElementsById(files: readonly SpineFile[]): Map<string, Element> {
   const byId = new Map<string, Element>()
   for (const { path, body } of files)
     for (const el of body.querySelectorAll('[id]')) byId.set(`${path}#${el.getAttribute('id')}`, el)
+  return byId
+}
 
-  const notes = new Map<string, Element>()
-  for (const [key, el] of byId) if (typedNote(el)) notes.set(key, el)
-  const anchors: SpineAnchor[] = files.flatMap(({ path, body }) =>
-    body
-      .querySelectorAll('a[href]')
-      .map((anchor) => ({ anchor, target: targetOf(anchor.getAttribute('href') ?? '', path), path })),
-  )
+function addReferencedNotes(
+  byId: ReadonlyMap<string, Element>,
+  notes: Map<string, Element>,
+  anchors: readonly SpineAnchor[],
+): void {
   const noteElements = new Set(notes.values())
   const inNote = (el: Element) => {
     for (let up: Element | null = el; up; up = up.parentNode) if (noteElements.has(up)) return true
@@ -411,7 +411,24 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
     notes.set(target, block)
     noteElements.add(block)
   }
+}
 
+/**
+ * Finds every note of the book: elements typed as notes, and whatever element a typed reference names. A note is an
+ * id's element, or the block around an id on an inline element, as in `<p><a id="n1">1</a> Text</p>`. Back links
+ * inside notes, to a reference or typed as one, are taken out of the page, so a "Notes" chapter reads without them.
+ * Gives, for a link's target, the note's paragraphs, cut to the caps the server takes.
+ */
+function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] | null {
+  const byId = indexElementsById(files)
+  const notes = new Map<string, Element>()
+  for (const [key, el] of byId) if (typedNote(el)) notes.set(key, el)
+  const anchors: SpineAnchor[] = files.flatMap(({ path, body }) =>
+    body
+      .querySelectorAll('a[href]')
+      .map((anchor) => ({ anchor, target: targetOf(anchor.getAttribute('href') ?? '', path), path })),
+  )
+  addReferencedNotes(byId, notes, anchors)
   stripNoteBacklinks(notes, anchors)
 
   const bodies = new Map<Element, Run[][]>()
@@ -462,13 +479,6 @@ export function capped(paragraphs: readonly Run[][]): Run[][] {
     left = result.left
   }
   return out
-}
-
-async function epubCover(entry: ZipEntry | undefined): Promise<SourceCover | null> {
-  if (!entry || entry.size > MAX_EPUB_COVER_BYTES) return null
-  const bytes = await entry.read().catch(() => null)
-  const info = bytes && sniffImage(bytes)
-  return bytes && info ? { bytes, info, from: 'epub' } : null
 }
 
 const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }

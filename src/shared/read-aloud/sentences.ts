@@ -90,27 +90,33 @@ export function sentenceSpans(text: string, lang: string, options: { intl?: bool
   return out
 }
 
+function trimRightOffset(text: string, from: number, to: number): number {
+  let pieceEnd = to
+  while (pieceEnd > from && /\s/.test(text[pieceEnd - 1] ?? '')) pieceEnd--
+  return pieceEnd
+}
+
+function bestCutOffset(window: string, max: number): number {
+  const punct = Math.max(...[',', ';', ':', '—'].map((mark) => window.lastIndexOf(mark))) + 1
+  if (punct > 0) return punct
+  const space = window.lastIndexOf(' ')
+  if (space > 0) return space
+  return /[\uD800-\uDBFF]/.test(window[max - 1] ?? '') ? max - 1 : max
+}
+
 export function cutLong(text: string, start: number, end: number, max = MAX_UTTERANCE): [number, number][] {
   const out: [number, number][] = []
   let pieceStart = start
-  let last = end
-  while (last > pieceStart && /\s/.test(text[last - 1] ?? '')) last--
+  const last = trimRightOffset(text, pieceStart, end)
   while (pieceStart < last) {
     while (pieceStart < last && /\s/.test(text[pieceStart] ?? '')) pieceStart++
     if (last - pieceStart <= max) {
       out.push([pieceStart, last])
       break
     }
-    const window = text.slice(pieceStart, pieceStart + max)
-    let cut = Math.max(...[',', ';', ':', '—'].map((mark) => window.lastIndexOf(mark))) + 1
-    if (cut <= 0) cut = window.lastIndexOf(' ')
-    if (cut <= 0) {
-      cut = max
-      if (/[\uD800-\uDBFF]/.test(window[max - 1] ?? '')) cut--
-    }
-    let e = pieceStart + cut
-    while (e > pieceStart && /\s/.test(text[e - 1] ?? '')) e--
-    out.push([pieceStart, e])
+    const cut = bestCutOffset(text.slice(pieceStart, pieceStart + max), max)
+    const pieceEnd = trimRightOffset(text, pieceStart, pieceStart + cut)
+    out.push([pieceStart, pieceEnd])
     pieceStart += cut
   }
   return out
@@ -176,6 +182,18 @@ function spoken(text: string, start: number, end: number, gaps: readonly SayGap[
   return collapse(out + text.slice(at, end))
 }
 
+/** Markers become spaces and formulas digits, so a sentence is found around them and a formula is never trimmed. */
+function maskReadingGaps(text: string, reading: Reading): string {
+  const offset = reading.start
+  let spaced = text.slice(reading.start, reading.end)
+  for (const gap of reading.gaps)
+    spaced =
+      spaced.slice(0, gap.start - offset) +
+      (gap.say ? '0' : ' ').repeat(gap.end - gap.start) +
+      spaced.slice(gap.end - offset)
+  return spaced
+}
+
 /**
  * The reading's sentences. The reader's replacements go in only once the sentences are found, so they never move a
  * sentence's span: a list that changed since a page was planned still names it. They can only leave out a sentence
@@ -186,13 +204,7 @@ function readingUtterances(page: SpeechPageText, reading: Reading, lang: string,
   if (reading.kind === null && !reading.gaps.some((gap) => gap.say)) return out
   const kind = reading.kind ?? 'text'
   const offset = reading.start
-  /** Markers become spaces and formulas digits, so a sentence is found around them and a formula is never trimmed. */
-  let spaced = page.text.slice(reading.start, reading.end)
-  for (const gap of reading.gaps)
-    spaced =
-      spaced.slice(0, gap.start - offset) +
-      (gap.say ? '0' : ' ').repeat(gap.end - gap.start) +
-      spaced.slice(gap.end - offset)
+  const spaced = maskReadingGaps(page.text, reading)
   for (const [sentenceStart, sentenceEnd] of sentenceSpans(spaced, lang, { intl: options.intl })) {
     for (const piece of cutLong(spaced, sentenceStart, sentenceEnd)) {
       const start = offset + piece[0]

@@ -8,7 +8,7 @@ import {
 } from '../github-repos/pictures'
 import { isObject } from '../lib/json-shape'
 import { isUuid } from '../uuid'
-import { decodeHeader, isCount } from './summary'
+import { decodeHeader, encodeHeader, hasCopyEnvelope, isCount } from './summary'
 
 export const REPOS_CACHE = 'folio-repos-v1'
 export const REPO_COPY_VERSION = 1
@@ -75,8 +75,6 @@ export function repoKeyOf(pathname: string): RepoKey {
   return id && commit && isUuid(id) && COMMIT.test(commit) ? { kind: 'file', id, commit } : null
 }
 
-const isId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
-
 const isCommit = (value: unknown): value is string => typeof value === 'string' && COMMIT.test(value)
 
 export function summaryOf(copy: RepoCopy): RepoCopySummary {
@@ -84,15 +82,13 @@ export function summaryOf(copy: RepoCopy): RepoCopySummary {
   return { id, account, owner: repo.owner, name: repo.name, commit, bytes, savedAt, picturesSkipped }
 }
 
-export const encodeRepoSummary = (summary: RepoCopySummary) => encodeURIComponent(JSON.stringify(summary))
+export const encodeRepoSummary = (summary: RepoCopySummary) => encodeHeader(summary)
 
 export function decodeRepoSummary(value: string | null): RepoCopySummary | null {
   const parsed = decodeHeader(value)
-  if (!parsed) return null
+  if (!parsed || !hasCopyEnvelope(parsed)) return null
   const { id, account, owner, name, commit, bytes, savedAt } = parsed
-  if (!isId(id) || typeof account !== 'string' || account === '') return null
-  if (typeof owner !== 'string' || typeof name !== 'string') return null
-  if (!isCommit(commit) || !isCount(bytes) || !isCount(savedAt)) return null
+  if (typeof owner !== 'string' || typeof name !== 'string' || !isCommit(commit)) return null
   return { id, account, owner, name, commit, bytes, savedAt, picturesSkipped: parsed.picturesSkipped === true }
 }
 
@@ -110,10 +106,9 @@ const isFolder = (value: unknown) =>
   (value.readme === null || typeof value.readme === 'string')
 
 export function parseRepoCopy(value: unknown): RepoCopy | null {
-  if (!isObject(value) || value.v !== REPO_COPY_VERSION) return null
-  const { id, account, repo, folders, commit, bytes, savedAt } = value
-  if (!isId(id) || typeof account !== 'string' || account === '') return null
-  if (!isCommit(commit) || !isCount(bytes) || !isCount(savedAt)) return null
+  if (!isObject(value) || value.v !== REPO_COPY_VERSION || !hasCopyEnvelope(value)) return null
+  const { id, repo, folders, commit } = value
+  if (!isCommit(commit)) return null
   if (!isObject(repo) || repo.id !== id || repo.commit !== commit) return null
   if (typeof repo.owner !== 'string' || typeof repo.name !== 'string') return null
   if (!Array.isArray(folders) || !folders.every(isFolder)) return null
@@ -125,15 +120,18 @@ export function parseRepoCopy(value: unknown): RepoCopy | null {
 
 const CONTENT_KINDS = ['markdown', 'code', 'picture', 'notice']
 
+function isValidRepoContent(content: unknown): boolean {
+  if (!isObject(content) || typeof content.kind !== 'string' || !CONTENT_KINDS.includes(content.kind)) return false
+  if (content.kind === 'markdown' && content.view === 'preview') return isObject(content.markdown)
+  if (content.kind === 'code' || (content.kind === 'markdown' && content.view === 'code')) return isObject(content.code)
+  if (content.kind === 'notice') return typeof content.notice === 'string'
+  return true
+}
+
 export function parseRepoFile(value: unknown): RepoFile | null {
   if (!isObject(value) || typeof value.path !== 'string' || typeof value.name !== 'string') return null
   if (!isCount(value.size) || (value.lines !== null && !isCount(value.lines))) return null
-  const { content } = value
-  if (!isObject(content) || typeof content.kind !== 'string' || !CONTENT_KINDS.includes(content.kind)) return null
-  if (content.kind === 'markdown' && content.view === 'preview' && !isObject(content.markdown)) return null
-  if ((content.kind === 'code' || (content.kind === 'markdown' && content.view === 'code')) && !isObject(content.code))
-    return null
-  if (content.kind === 'notice' && typeof content.notice !== 'string') return null
+  if (!isValidRepoContent(value.content)) return null
   return value as unknown as RepoFile
 }
 

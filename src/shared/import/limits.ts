@@ -22,6 +22,7 @@ export const IMPORTS_PER_HOUR = 10
 export const BOOK_DOWNLOADS_PER_HOUR = 30
 
 export const MAX_COVER_BYTES = 512 * KB
+export const MAX_SOURCE_COVER_BYTES = 10 * MB
 export const COVER_MAX_WIDTH = 600
 export const COVER_MAX_HEIGHT = 900
 export const MAX_CATALOG_COVER_BYTES = 1 * MB

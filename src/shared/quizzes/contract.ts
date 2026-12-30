@@ -101,26 +101,26 @@ function keptAnswer<M extends MarkedBy>(
   return { given: said, right, markedBy, feedback: reason }
 }
 
-function resultQuestion(value: unknown): QuizResultQuestion | null {
-  if (!isObject(value) || typeof value.why !== 'string') return null
-  const question = textOf(value.question, RESULT_QUESTION_MAX)
-  const why = withoutNul(withoutMarkers(value.why))
-  if (!question || codePointCount(why) > RESULT_WHY_MAX) return null
-  if (value.kind === 'blank') {
-    const accepted = exactly(value, [...ANSWER_KEYS, 'accepted'])
-      ? textsOf(value.accepted, ACCEPTED_MAX, ACCEPTED_CHARS)
-      : null
-    const answer = keptAnswer(value, GIVEN_BLANK_CHARS, ['match', 'reader'])
-    return accepted && answer && hasOneGap(question) ? { kind: 'blank', question, accepted, ...answer, why } : null
-  }
-  if (value.kind === 'short') {
-    const points = exactly(value, [...ANSWER_KEYS, 'expected', 'points'])
-      ? textsOf(value.points, POINTS_MAX, POINT_CHARS)
-      : null
-    const expected = textOf(value.expected, EXPECTED_CHARS)
-    const answer = keptAnswer(value, GIVEN_SHORT_CHARS, ['model', 'reader'])
-    return points && expected && answer ? { kind: 'short', question, expected, points, ...answer, why } : null
-  }
+function blankResultQuestion(value: Record<string, unknown>, question: string, why: string): QuizResultQuestion | null {
+  if (!exactly(value, [...ANSWER_KEYS, 'accepted'])) return null
+  const accepted = textsOf(value.accepted, ACCEPTED_MAX, ACCEPTED_CHARS)
+  const answer = keptAnswer(value, GIVEN_BLANK_CHARS, ['match', 'reader'])
+  return accepted && answer && hasOneGap(question) ? { kind: 'blank', question, accepted, ...answer, why } : null
+}
+
+function shortResultQuestion(value: Record<string, unknown>, question: string, why: string): QuizResultQuestion | null {
+  if (!exactly(value, [...ANSWER_KEYS, 'expected', 'points'])) return null
+  const points = textsOf(value.points, POINTS_MAX, POINT_CHARS)
+  const expected = textOf(value.expected, EXPECTED_CHARS)
+  const answer = keptAnswer(value, GIVEN_SHORT_CHARS, ['model', 'reader'])
+  return points && expected && answer ? { kind: 'short', question, expected, points, ...answer, why } : null
+}
+
+function choiceResultQuestion(
+  value: Record<string, unknown>,
+  question: string,
+  why: string,
+): QuizResultQuestion | null {
   if (!exactly(value, CHOICE_KEYS) || !isIndex(value.answer) || !isIndex(value.picked)) return null
   const choices = textsOf(value.choices, 4, RESULT_CHOICE_MAX)
   if (choices?.length !== 4 || new Set(choices).size !== 4) return null
@@ -131,6 +131,16 @@ function resultQuestion(value: unknown): QuizResultQuestion | null {
     picked: value.picked,
     why,
   }
+}
+
+function resultQuestion(value: unknown): QuizResultQuestion | null {
+  if (!isObject(value) || typeof value.why !== 'string') return null
+  const question = textOf(value.question, RESULT_QUESTION_MAX)
+  const why = withoutNul(withoutMarkers(value.why))
+  if (!question || codePointCount(why) > RESULT_WHY_MAX) return null
+  if (value.kind === 'blank') return blankResultQuestion(value, question, why)
+  if (value.kind === 'short') return shortResultQuestion(value, question, why)
+  return choiceResultQuestion(value, question, why)
 }
 
 /**
@@ -250,6 +260,16 @@ function shortAnswer(value: Record<string, unknown>): ShortAnswerToMark | null {
     : null
 }
 
+function saveQuizBody(value: Record<string, unknown>): Extract<QuizResultsBody, { action: 'save' }> | null {
+  if (!exactly(value, ['action', 'id', 'upTo', 'span', 'questions', 'followUpOf'])) return null
+  const id = parseUuid(value.id)
+  const upTo = parsePosition(value.upTo)
+  const questions = parseResultQuestions(value.questions)
+  const followUpOf = value.followUpOf === null ? null : parseUuid(value.followUpOf)
+  if (!id || !upTo || !isSpan(value.span) || !questions || (value.followUpOf !== null && !followUpOf)) return null
+  return { action: 'save', id, upTo, span: value.span, questions, followUpOf }
+}
+
 /** The body checked: a known action with exactly the fields it takes. */
 export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
   if (!isObject(value)) return null
@@ -260,13 +280,8 @@ export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
     return position && { action, position }
   }
   if (action === 'mark') return shortAnswer(value)
-  if (action !== 'save' || !exactly(value, ['action', 'id', 'upTo', 'span', 'questions', 'followUpOf'])) return null
-  const id = parseUuid(value.id)
-  const upTo = parsePosition(value.upTo)
-  const questions = parseResultQuestions(value.questions)
-  const followUpOf = value.followUpOf === null ? null : parseUuid(value.followUpOf)
-  if (!id || !upTo || !isSpan(value.span) || !questions || (value.followUpOf !== null && !followUpOf)) return null
-  return { action, id, upTo, span: value.span, questions, followUpOf }
+  if (action === 'save') return saveQuizBody(value)
+  return null
 }
 
 /** A book's quiz results, under the reader's account. */

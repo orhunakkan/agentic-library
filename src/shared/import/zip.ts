@@ -148,6 +148,54 @@ export function openZip(
   return files
 }
 
+async function readBlobSlice(blob: Blob, at: number, length: number): Promise<Uint8Array> {
+  if (at < 0 || at + length > blob.size) throw new ZipError('truncated ZIP file')
+  return new Uint8Array(await blob.slice(at, at + length).arrayBuffer())
+}
+
+function createByteBudget(initial: number, maxTotalBytes: number): (bytes: number) => void {
+  let held = initial
+  return (bytes) => {
+    held += bytes
+    if (held > maxTotalBytes) throw new ZipError('the archive is too large once uncompressed')
+  }
+}
+
+async function blobZipEntry(
+  blob: Blob,
+  entry: DirectoryEntry,
+  directoryAt: number,
+  hold: (bytes: number) => void,
+): Promise<ZipEntry> {
+  const { name, method, size, compressedSize } = entry
+  if (entry.localAt + 30 + compressedSize > directoryAt) throw new ZipError('truncated ZIP file')
+  /** Reads an entry's 30-byte local header, then answers where its data starts, checking the data is in the file. */
+  const locate = async () => {
+    const dataAt = dataStart(readerOf(await readBlobSlice(blob, entry.localAt, 30), entry.localAt), entry)
+    if (dataAt + compressedSize > directoryAt) throw new ZipError('truncated ZIP file')
+    return dataAt
+  }
+  if (method === 0) {
+    const dataAt = await locate()
+    const data = blob.slice(dataAt, dataAt + size)
+    return {
+      name,
+      size,
+      read: async () => {
+        hold(size)
+        return new Uint8Array(await data.arrayBuffer())
+      },
+      blob: () => data,
+    }
+  }
+  return {
+    name,
+    size,
+    read: async () => inflateRaw(await readBlobSlice(blob, await locate(), compressedSize), size, name),
+    blob: () => null,
+  }
+}
+
 /**
  * Opens a ZIP from a `Blob` (a `File`) without holding it: it reads the end record and the central directory by
  * slices, the local header of each stored entry (so `blob()` can answer its slice at once), and a compressed entry's
@@ -159,53 +207,15 @@ export async function openZipBlob(
   blob: Blob,
   { maxTotalBytes = MAX_ZIP_TOTAL_BYTES }: ZipOptions = {},
 ): Promise<Map<string, ZipEntry>> {
-  const slice = async (at: number, length: number) => {
-    if (at < 0 || at + length > blob.size) throw new ZipError('truncated ZIP file')
-    return new Uint8Array(await blob.slice(at, at + length).arrayBuffer())
-  }
   const tailAt = Math.max(0, blob.size - END_SEARCH)
-  const end = findEnd(await slice(tailAt, blob.size - tailAt), tailAt)
+  const end = findEnd(await readBlobSlice(blob, tailAt, blob.size - tailAt), tailAt)
   if (end.directoryAt + end.directorySize > end.at) throw new ZipError('truncated ZIP file')
-  const directory = readerOf(await slice(end.directoryAt, end.directorySize), end.directoryAt)
-
-  /** Reads an entry's 30-byte local header, then answers where its data starts, checking the data is in the file. */
-  const locate = async (entry: DirectoryEntry) => {
-    const dataAt = dataStart(readerOf(await slice(entry.localAt, 30), entry.localAt), entry)
-    if (dataAt + entry.compressedSize > end.directoryAt) throw new ZipError('truncated ZIP file')
-    return dataAt
-  }
+  const directory = readerOf(await readBlobSlice(blob, end.directoryAt, end.directorySize), end.directoryAt)
 
   const files = new Map<string, ZipEntry>()
   const { entries, total } = readDirectory(directory, end, maxTotalBytes, false)
-  let held = total
-  const hold = (bytes: number) => {
-    held += bytes
-    if (held > maxTotalBytes) throw new ZipError('the archive is too large once uncompressed')
-  }
-  for (const entry of entries) {
-    const { name, method, size, compressedSize } = entry
-    if (entry.localAt + 30 + compressedSize > end.directoryAt) throw new ZipError('truncated ZIP file')
-    if (method === 0) {
-      const dataAt = await locate(entry)
-      const data = blob.slice(dataAt, dataAt + size)
-      files.set(name, {
-        name,
-        size,
-        read: async () => {
-          hold(size)
-          return new Uint8Array(await data.arrayBuffer())
-        },
-        blob: () => data,
-      })
-    } else {
-      files.set(name, {
-        name,
-        size,
-        read: async () => inflateRaw(await slice(await locate(entry), compressedSize), size, name),
-        blob: () => null,
-      })
-    }
-  }
+  const hold = createByteBudget(total, maxTotalBytes)
+  for (const entry of entries) files.set(entry.name, await blobZipEntry(blob, entry, end.directoryAt, hold))
   return files
 }
 

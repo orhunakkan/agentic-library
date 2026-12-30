@@ -131,18 +131,21 @@ function writtenAnswer({ given, right, markedBy, feedback }: Record<string, unkn
   return { given, right, markedBy, feedback }
 }
 
-function question(rawQuestion: unknown): ThreadQuestion | null {
-  if (!isObject(rawQuestion) || !isString(rawQuestion.question) || !isString(rawQuestion.why)) return null
-  const cited = parseCitations(rawQuestion.citations)
-  const from = source(rawQuestion.source)
-  if (!cited || !from) return null
-  const common = { question: rawQuestion.question, why: rawQuestion.why, citations: cited, source: from }
-  if (rawQuestion.kind === undefined) {
-    const { choices, answer, picked } = rawQuestion
-    if (!isIndex(answer) || (picked !== null && !isIndex(picked))) return null
-    if (!Array.isArray(choices) || choices.length !== 4 || !choices.every(isString)) return null
-    return { ...common, choices: choices as ThreadChoice['choices'], answer, picked }
-  }
+interface QuestionCommon {
+  question: string
+  why: string
+  citations: ThreadCitation[]
+  source: StudySource
+}
+
+function parseChoiceQuestion(rawQuestion: Record<string, unknown>, common: QuestionCommon): ThreadChoice | null {
+  const { choices, answer, picked } = rawQuestion
+  if (!isIndex(answer) || (picked !== null && !isIndex(picked))) return null
+  if (!Array.isArray(choices) || choices.length !== 4 || !choices.every(isString)) return null
+  return { ...common, choices: choices as ThreadChoice['choices'], answer, picked }
+}
+
+function parseWrittenQuestion(rawQuestion: Record<string, unknown>, common: QuestionCommon): ThreadWritten | null {
   const written = writtenAnswer(rawQuestion)
   if (!written) return null
   if (rawQuestion.kind === 'blank') {
@@ -154,6 +157,21 @@ function question(rawQuestion: unknown): ThreadQuestion | null {
   return points && { ...common, kind: 'short', expected: rawQuestion.expected, points, ...written }
 }
 
+function question(rawQuestion: unknown): ThreadQuestion | null {
+  if (!isObject(rawQuestion) || !isString(rawQuestion.question) || !isString(rawQuestion.why)) return null
+  const cited = parseCitations(rawQuestion.citations)
+  const from = source(rawQuestion.source)
+  if (!cited || !from) return null
+  const common: QuestionCommon = {
+    question: rawQuestion.question,
+    why: rawQuestion.why,
+    citations: cited,
+    source: from,
+  }
+  if (rawQuestion.kind === undefined) return parseChoiceQuestion(rawQuestion, common)
+  return parseWrittenQuestion(rawQuestion, common)
+}
+
 function card(value: unknown): CardDraft | null {
   if (!isObject(value) || !isString(value.front) || !isString(value.back)) return null
   const cited = parseCitations(value.citations)
@@ -161,25 +179,27 @@ function card(value: unknown): CardDraft | null {
   return cited && from ? { front: value.front, back: value.back, citations: cited, source: from } : null
 }
 
+function parseThreadQuiz(value: Record<string, unknown>, span: StudySpan): ThreadQuiz | null {
+  const questions = all(value.questions, question)
+  if (!questions?.length) return null
+  const upTo = parsePosition(value.upTo)
+  const idOf = (id: unknown) => (isString(id) && isUuid(id) ? id : null)
+  const resultId = idOf(value.resultId)
+  const followUpOf = idOf(value.followUpOf)
+  return {
+    kind: 'quiz',
+    span,
+    questions,
+    ...(upTo ? { upTo } : {}),
+    ...(resultId ? { resultId } : {}),
+    ...(value.saved === true ? { saved: true } : {}),
+    ...(followUpOf ? { followUpOf } : {}),
+  }
+}
+
 function study(value: unknown): ThreadStudy | null {
   if (!isObject(value) || (value.span !== 'chapter' && value.span !== 'two')) return null
-  if (value.kind === 'quiz') {
-    const questions = all(value.questions, question)
-    if (!questions?.length) return null
-    const upTo = parsePosition(value.upTo)
-    const idOf = (id: unknown) => (isString(id) && isUuid(id) ? id : null)
-    const resultId = idOf(value.resultId)
-    const followUpOf = idOf(value.followUpOf)
-    return {
-      kind: 'quiz',
-      span: value.span,
-      questions,
-      ...(upTo ? { upTo } : {}),
-      ...(resultId ? { resultId } : {}),
-      ...(value.saved === true ? { saved: true } : {}),
-      ...(followUpOf ? { followUpOf } : {}),
-    }
-  }
+  if (value.kind === 'quiz') return parseThreadQuiz(value, value.span)
   if (value.kind === 'cards') {
     const cards = all(value.cards, card)
     return cards?.length ? { kind: 'cards', span: value.span, cards } : null

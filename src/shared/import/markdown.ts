@@ -13,12 +13,11 @@ import {
   titleFromFileName,
 } from './detect.ts'
 import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
-import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
-import { MB, PUBLISHER_MAX } from './limits.ts'
+import { PUBLISHER_MAX } from './limits.ts'
 import { type MathsLoader, mathsExtension, needsMaths } from './markdown-maths.ts'
 import { decodePath, dirname, joinPath } from './path.ts'
-import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { PicturePool, pictureSources, type ReadEntry, readCoverEntry } from './pictures.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { isHidden, openZip, type ZipEntry, type ZipOptions } from './zip.ts'
 
@@ -123,7 +122,6 @@ export async function readMarkdownFile(
 
 const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
 const COVER_NAMES = ['cover.jpg', 'cover.jpeg', 'cover.png']
-const MAX_ZIP_COVER_BYTES = 10 * MB
 const shallowFirst = (a: string, b: string) => a.split('/').length - b.split('/').length || naturalOrder.compare(a, b)
 
 export function summaryOrder(summary: string, summaryPath: string, available: ReadonlySet<string>): string[] {
@@ -184,11 +182,8 @@ async function zipCover(
     .filter((p) => COVER_NAMES.includes(p.split('/').pop()?.toLowerCase() ?? '') && folders.has(dirname(p)))
     .sort(shallowFirst)
   for (const path of covers) {
-    const entry = zip.get(path)
-    if (!entry || entry.size > MAX_ZIP_COVER_BYTES) continue
-    const bytes = await entry.read().catch(() => null)
-    const info = bytes && sniffImage(bytes)
-    if (bytes && info && (info.type === 'image/jpeg' || info.type === 'image/png')) return { bytes, info, from: 'zip' }
+    const cover = await readCoverEntry(zip.get(path), 'zip')
+    if (cover && (cover.info.type === 'image/jpeg' || cover.info.type === 'image/png')) return cover
   }
   return null
 }

@@ -305,23 +305,36 @@ function rubyRuns(ruby: Node, walk: Walk): Run[] {
   const read = (parent: Node) => {
     for (const child of parent.childNodes) {
       const tag = tagOf(child)
-      if (tag === 'rbc') read(child)
-      else if (tag === 'rt') {
+      if (tag === 'rbc') {
+        read(child)
+        continue
+      }
+      if (tag === 'rt') {
         readings.push(readingOf(child))
         openBase = false
-      } else if (!isReading(child)) {
-        const inside = tag !== 'rb'
-        if (inside && !openBase && child instanceof TextNode && !child.text.trim()) continue
-        if (readings.length) endGroup()
-        if (!openBase || !inside) bases.push([])
-        bases.at(-1)?.push(...(inside ? inlineNode(child, walk) : inlineRuns(child, walk)))
-        openBase = inside
+        continue
       }
+      if (isReading(child)) continue
+      const inside = tag !== 'rb'
+      if (inside && !openBase && child instanceof TextNode && !child.text.trim()) continue
+      if (readings.length) endGroup()
+      if (!openBase || !inside) bases.push([])
+      bases.at(-1)?.push(...(inside ? inlineNode(child, walk) : inlineRuns(child, walk)))
+      openBase = inside
     }
   }
   read(ruby)
   endGroup()
   return out
+}
+
+function inlineFigure(figure: HTMLElement, walk: Walk): Run[] {
+  const start = walk.lifted?.length ?? 0
+  const runs = figure.childNodes
+    .filter((child) => tagOf(child) !== 'figcaption')
+    .flatMap((child) => inlineNode(child, walk))
+  if (walk.lifted) attachCaption(walk.lifted, start, figure, walk)
+  return runs
 }
 
 function inlineNode(node: Node, walk: Walk): Run[] {
@@ -332,11 +345,7 @@ function inlineNode(node: Node, walk: Walk): Run[] {
   if (tag === 'ruby') return rubyRuns(node, walk)
   if (PICTURE.has(tag)) {
     if (!walk.pictures) return []
-    if (tag !== 'figure') return inlinePicture(node as HTMLElement, walk)
-    const start = walk.lifted?.length ?? 0
-    const runs = node.childNodes.filter((c) => tagOf(c) !== 'figcaption').flatMap((c) => inlineNode(c, walk))
-    if (walk.lifted) attachCaption(walk.lifted, start, node as HTMLElement, walk)
-    return runs
+    return tag === 'figure' ? inlineFigure(node as HTMLElement, walk) : inlinePicture(node as HTMLElement, walk)
   }
   if (tag === 'br') return [{ br: true }]
   if (isMath(tag)) return [mathRun(node as HTMLElement)]
@@ -473,40 +482,53 @@ function pushBlock(out: HtmlItem[], block: BookBlock): void {
   if (renderBlock(block) || block.type === 'image') out.push({ kind: 'block', block })
 }
 
+function emitWithLifted(out: HtmlItem[], state: Walk, make: (walk: Walk) => HtmlItem | BookBlock): void {
+  const lifted: ImageBlock[] = []
+  const item = make({ ...state, lifted })
+  if ('kind' in item) out.push(item)
+  else pushBlock(out, item)
+  for (const block of lifted) pushBlock(out, block)
+}
+
 function walkElement(el: HTMLElement, out: HtmlItem[], state: Walk): void {
-  const withLifted = (make: (walk: Walk) => HtmlItem | BookBlock) => {
-    const lifted: ImageBlock[] = []
-    const item = make({ ...state, lifted })
-    if ('kind' in item) out.push(item)
-    else pushBlock(out, item)
-    for (const block of lifted) pushBlock(out, block)
-  }
   const tag = tagOf(el)
   const heading = /^h([1-6])$/.exec(tag)
   if (heading) {
-    withLifted((lifting) => ({
+    emitWithLifted(out, state, (lifting) => ({
       kind: 'heading',
       level: Number(heading[1]),
       title: collapse(plainTitle(el, state)).trim(),
       runs: trimRuns(inlineRuns(el, lifting)),
     }))
-  } else if (tag === 'p') {
-    withLifted((lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
-  } else if (isMath(tag)) {
-    pushBlock(out, { type: 'paragraph', runs: [mathRun(el)] })
-  } else if (tag === 'pre') {
-    pushBlock(out, codeOf(el))
-  } else if (tag === 'ul' || tag === 'ol') {
-    withLifted((lifting) => listBlock(el, lifting))
-  } else if (tag === 'table') {
-    withLifted((lifting) => ({ type: 'table', ...tableRows(el, lifting) }))
-  } else if (tag === 'blockquote') {
-    withLifted((lifting) => blockquote(el, lifting))
-  } else if (PICTURE.has(tag)) {
-    if (state.pictures) blockPicture(el, out, state)
-  } else if (!SKIP.has(tag) && !(tag === 'aside' && asideLeftOut(el))) {
-    walk(el, out, state)
+    return
   }
+  switch (tag) {
+    case 'p':
+      emitWithLifted(out, state, (lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
+      return
+    case 'pre':
+      pushBlock(out, codeOf(el))
+      return
+    case 'ul':
+    case 'ol':
+      emitWithLifted(out, state, (lifting) => listBlock(el, lifting))
+      return
+    case 'table':
+      emitWithLifted(out, state, (lifting) => ({ type: 'table', ...tableRows(el, lifting) }))
+      return
+    case 'blockquote':
+      emitWithLifted(out, state, (lifting) => blockquote(el, lifting))
+      return
+  }
+  if (isMath(tag)) {
+    pushBlock(out, { type: 'paragraph', runs: [mathRun(el)] })
+    return
+  }
+  if (PICTURE.has(tag)) {
+    if (state.pictures) blockPicture(el, out, state)
+    return
+  }
+  if (!SKIP.has(tag) && !(tag === 'aside' && asideLeftOut(el))) walk(el, out, state)
 }
 
 function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {

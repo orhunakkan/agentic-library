@@ -58,28 +58,20 @@ const refuse = (reason: RepoUrlProblem): ParsedRepoUrl => ({ ok: false, reason }
 export const isOwner = (owner: string) => OWNER.test(owner) && !RESERVED_OWNERS.has(owner.toLowerCase())
 export const isRepoName = (name: string) => NAME.test(name) && name !== '.' && name !== '..'
 
-export function parseRepoUrl(input: string): ParsedRepoUrl {
-  const text = input.trim()
-  if (!text) return refuse('empty')
-  if (text.length > MAX_REPO_URL_LENGTH) return refuse('too_long')
-  const withScheme = SCHEME.test(text) ? text : `https://${text}`
-  let url: URL
-  try {
-    url = new URL(withScheme)
-  } catch {
-    return refuse('not_url')
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return refuse('not_url')
-  if (!HOSTS.has(url.hostname.toLowerCase()) || url.username || url.password || url.port) return refuse('not_github')
+function decodePathSegments(pathname: string): string[] | null {
   const segments: string[] = []
-  for (const raw of url.pathname.split('/')) {
+  for (const raw of pathname.split('/')) {
     if (!raw) continue
     try {
       segments.push(decodeURIComponent(raw))
     } catch {
-      return refuse('not_url')
+      return null
     }
   }
+  return segments
+}
+
+function parseRepoSegments(segments: readonly string[]): ParsedRepoUrl {
   const [owner, rawName, kind, ...rest] = segments
   if (!owner || !rawName || !isOwner(owner)) return refuse('not_repository')
   const name = rawName.toLowerCase().endsWith('.git') ? rawName.slice(0, -4) : rawName
@@ -88,6 +80,18 @@ export function parseRepoUrl(input: string): ParsedRepoUrl {
   if (kind === 'tree' && rest.length >= 1) return { ok: true, owner, name, mode: 'tree', segments: rest }
   if (kind === 'blob' && rest.length >= 2) return { ok: true, owner, name, mode: 'blob', segments: rest }
   return refuse('not_repository')
+}
+
+export function parseRepoUrl(input: string): ParsedRepoUrl {
+  const text = input.trim()
+  if (!text) return refuse('empty')
+  if (text.length > MAX_REPO_URL_LENGTH) return refuse('too_long')
+  const url = URL.parse(SCHEME.test(text) ? text : `https://${text}`)
+  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return refuse('not_url')
+  if (!HOSTS.has(url.hostname.toLowerCase()) || url.username || url.password || url.port) return refuse('not_github')
+  const segments = decodePathSegments(url.pathname)
+  if (!segments) return refuse('not_url')
+  return parseRepoSegments(segments)
 }
 
 export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')

@@ -4,10 +4,9 @@ import { cleanDescription, oneLine, yearFrom } from './details.ts'
 import { chaptersOf, languageTag, titleFromFileName } from './detect.ts'
 import { capped } from './epub.ts'
 import { type HtmlItem, noteParagraphs, parseHtml, tagOf, walkHtml } from './html.ts'
-import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
-import { MB, PUBLISHER_MAX } from './limits.ts'
-import { mapEntry, PicturePool, pictureSources } from './pictures.ts'
+import { PUBLISHER_MAX } from './limits.ts'
+import { mapEntry, PicturePool, pictureSources, sourceCover } from './pictures.ts'
 import { escapeAttribute, escapeHtml } from './render.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { decodeDeclared } from './text.ts'
@@ -19,7 +18,6 @@ export class Fb2Error extends Error {
 
 /** The encoding an XML declaration names; FictionBook from Russian-language libraries is often `windows-1251`. */
 const DECLARATION = /<\?xml\b[^>]*?\bencoding\s*=\s*["']([\w.:-]+)["']/i
-const MAX_FB2_COVER_BYTES = 10 * MB
 
 const elements = (el: HTMLElement, tag: string) => el.childNodes.filter((c) => tagOf(c) === tag) as HTMLElement[]
 
@@ -193,10 +191,7 @@ function authorName(author: HTMLElement): string {
 
 function coverOf(titleInfo: HTMLElement | null, binaries: ReadonlyMap<string, Uint8Array>): SourceCover | null {
   const image = titleInfo?.querySelector('coverpage image')
-  const bytes = image ? binaries.get(targetOf(hrefOf(image))) : undefined
-  if (!bytes || bytes.length > MAX_FB2_COVER_BYTES) return null
-  const info = sniffImage(bytes)
-  return info ? { bytes, info, from: 'fb2' } : null
+  return sourceCover(image ? binaries.get(targetOf(hrefOf(image))) : undefined, 'fb2')
 }
 
 /** The FictionBook text: the file's own, or that of the first `.fb2` in a `.fb2.zip`, told apart by the ZIP's bytes. */

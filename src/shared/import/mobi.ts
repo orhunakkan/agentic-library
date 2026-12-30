@@ -1,15 +1,12 @@
 import { type HTMLElement, type Node, NodeType } from 'node-html-parser'
 import type { TextDirection } from '../content/direction.ts'
-import type { DraftBook, DraftChapter, SourceCover } from './blocks.ts'
+import type { DraftBook, DraftChapter } from './blocks.ts'
 import { cleanDescription, NO_DETAILS, oneLine, yearFrom } from './details.ts'
 import { chaptersOf, detectChapterLevel, languageTag, singleChapter, titleFromFileName } from './detect.ts'
 import { type HtmlItem, parseHtml, tagOf, walkHtml } from './html.ts'
-import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
-import { MB, PUBLISHER_MAX } from './limits.ts'
-import { mapEntry, PicturePool, pictureSources } from './pictures.ts'
-
-const MAX_MOBI_COVER_BYTES = 10 * MB
+import { PUBLISHER_MAX } from './limits.ts'
+import { mapEntry, PicturePool, pictureSources, sourceCover } from './pictures.ts'
 
 /** What the browser read of a MOBI or AZW3 file, before any of it is made into a book. */
 export interface MobiParts {
@@ -140,11 +137,6 @@ function chaptersFrom(sections: readonly Section[], title: string): DraftChapter
   return chaptersOf(items, title).chapters
 }
 
-function coverOf(bytes: Uint8Array | null): SourceCover | null {
-  const info = bytes && bytes.length <= MAX_MOBI_COVER_BYTES ? sniffImage(bytes) : null
-  return bytes && info ? { bytes, info, from: 'mobi' } : null
-}
-
 /** Makes a book of a Kindle file's parts. Only the browser can read the file itself, in mobi-open.ts. */
 export async function readMobiParts(parts: MobiParts, fileName: string): Promise<DraftBook> {
   const pool = new PicturePool()
@@ -169,7 +161,7 @@ export async function readMobiParts(parts: MobiParts, fileName: string): Promise
       publisher: oneLine(parts.publisher)?.slice(0, PUBLISHER_MAX) ?? null,
       publishedYear: yearFrom(parts.published),
     },
-    cover: coverOf(parts.cover),
+    cover: sourceCover(parts.cover, 'mobi'),
     chapters: chaptersFrom(sections, title),
     pictures: pool.pictures,
     pageProgression: parts.pageProgression,

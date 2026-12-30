@@ -173,11 +173,38 @@ function array(value: unknown, max: number, what: string): unknown[] {
   return value
 }
 
-function string(value: unknown, max: number, what: string, code = false): string {
-  if (typeof value !== 'string') throw invalid(`${what} must be text`)
-  const text = cleanText(value, code)
+function checkLength(text: string, max: number, what: string): string {
   if (text.length > max) throw new UploadError('too-long', `${what}: longer than ${max} characters`)
   return text
+}
+
+function checkText(value: unknown, max: number, what: string): string {
+  if (typeof value !== 'string') throw invalid(`${what} must be text`)
+  return checkLength(cleanText(value), max, what)
+}
+
+function checkMultilineText(value: unknown, max: number, what: string): string {
+  if (typeof value !== 'string') throw invalid(`${what} must be text`)
+  return checkLength(cleanText(value, true), max, what)
+}
+
+function checkTextRun(value: unknown): TextRun {
+  const run = shape(value, ['text'], ['style', 'chapter', 'ruby'])
+  const text = checkText(run.text, RUN_TEXT_MAX, 'text')
+  const chapter = run.chapter
+  if (chapter !== undefined && !isInt(chapter, 1, MAX_CHAPTERS))
+    throw invalid(`chapter must be from 1 to ${MAX_CHAPTERS}`)
+  const extras: Pick<TextRun, 'chapter' | 'ruby'> = {}
+  if (chapter !== undefined) extras.chapter = chapter
+  if (run.ruby !== undefined) {
+    extras.ruby = checkText(run.ruby, RUBY_MAX, 'reading').trim()
+    if (!extras.ruby) throw invalid('a reading needs text')
+    if (run.style === 'code') throw invalid('code has no reading')
+  }
+  if (run.style === undefined) return { text, ...extras }
+  const style = INLINE_STYLES.find((s) => s === run.style)
+  if (!style) throw invalid(`unknown style "${String(run.style)}"`)
+  return { text, style, ...extras }
 }
 
 function checkRun(value: unknown, inNote = false): Run {
@@ -191,22 +218,7 @@ function checkRun(value: unknown, inNote = false): Run {
     if (inNote) throw invalid('a note cannot hold another note')
     return checkNote(value)
   }
-  const run = shape(value, ['text'], ['style', 'chapter', 'ruby'])
-  const text = string(run.text, RUN_TEXT_MAX, 'text')
-  const chapter = run.chapter
-  if (chapter !== undefined && !isInt(chapter, 1, MAX_CHAPTERS))
-    throw invalid(`chapter must be from 1 to ${MAX_CHAPTERS}`)
-  const extras: Pick<TextRun, 'chapter' | 'ruby'> = {}
-  if (chapter !== undefined) extras.chapter = chapter
-  if (run.ruby !== undefined) {
-    extras.ruby = string(run.ruby, RUBY_MAX, 'reading').trim()
-    if (!extras.ruby) throw invalid('a reading needs text')
-    if (run.style === 'code') throw invalid('code has no reading')
-  }
-  if (run.style === undefined) return { text, ...extras }
-  const style = INLINE_STYLES.find((s) => s === run.style)
-  if (!style) throw invalid(`unknown style "${String(run.style)}"`)
-  return { text, style, ...extras }
+  return checkTextRun(value)
 }
 
 function checkMathRun(value: Record<string, unknown>): MathRun {
@@ -220,13 +232,13 @@ function checkMathRun(value: Record<string, unknown>): MathRun {
     const alt = checkAlt(run.alt)
     if (alt) out.alt = alt
   }
-  if (run.tex !== undefined) out.tex = string(run.tex, MATH_TEXT_MAX, 'tex', true)
+  if (run.tex !== undefined) out.tex = checkMultilineText(run.tex, MATH_TEXT_MAX, 'tex')
   return out
 }
 
 function checkNote(value: Record<string, unknown>): NoteRun {
   const run = shape(value, ['note', 'body'])
-  const note = string(run.note, Number.POSITIVE_INFINITY, 'note marker').trim()
+  const note = checkText(run.note, Number.POSITIVE_INFINITY, 'note marker').trim()
   if (!note) throw invalid('a note needs a marker')
   if (note.length > NOTE_MARK_MAX) throw new UploadError('too-long', `note marker: longer than ${NOTE_MARK_MAX}`)
   const body = array(run.body, NOTE_PARAGRAPHS_MAX, 'note paragraphs').map((paragraph) =>
@@ -279,7 +291,7 @@ export function checkBlock(value: unknown): BookBlock {
     }
     case 'code': {
       const block = shape(value, ['type', 'text'], ['lang'])
-      const text = string(block.text, CODE_TEXT_MAX, 'code', true)
+      const text = checkMultilineText(block.text, CODE_TEXT_MAX, 'code')
       if (block.lang === undefined) return { type: 'code', text }
       if (!isRunLang(block.lang)) throw invalid('unknown code language')
       return { type: 'code', text, lang: block.lang }
@@ -319,7 +331,7 @@ function checkImage(value: Record<string, unknown>): ImageBlock {
 
 export function checkChapterUpload(value: unknown): DraftChapter {
   const chapter = shape(value, ['title', 'blocks'])
-  const title = string(chapter.title, CHAPTER_TITLE_MAX, 'chapter title').trim()
+  const title = checkText(chapter.title, CHAPTER_TITLE_MAX, 'chapter title').trim()
   if (!title) throw invalid('the chapter needs a title')
   return { title, blocks: array(chapter.blocks, MAX_CHAPTER_BLOCKS, 'blocks').map(checkBlock) }
 }
@@ -354,6 +366,20 @@ function optionalText(value: unknown, what: string): string | null {
   return value
 }
 
+function checkPublishedYear(value: unknown, now: Date): number | null {
+  if (optional(value)) return null
+  if (!isInt(value, 1, now.getUTCFullYear() + 1)) throw invalid('publishedYear must be a year from 1 to next year')
+  return value
+}
+
+function checkSeriesNumber(value: unknown, series: string | null): number | null {
+  if (optional(value)) return null
+  const seriesNumber = typeof value === 'number' ? parseSeriesNumber(String(value)) : null
+  if (seriesNumber === null) throw invalid('seriesNumber must be a number from 0 to 9999.99')
+  if (!series) throw invalid('seriesNumber needs a series')
+  return seriesNumber
+}
+
 export function checkDetails(book: Record<string, unknown>, now = new Date()): BookDetails {
   const description = cleanDescription(optionalText(book.description, 'description'), { cap: false })
   if (description && description.length > DESCRIPTION_MAX)
@@ -364,21 +390,10 @@ export function checkDetails(book: Record<string, unknown>, now = new Date()): B
   const publisherText = optionalText(book.publisher, 'publisher') ?? ''
   const publisher = cleanText(publisherText).replace(/\s+/g, ' ').trim() || null
   if (publisher && publisher.length > PUBLISHER_MAX) throw invalid(`publisher: longer than ${PUBLISHER_MAX} characters`)
-  let publishedYear: number | null = null
-  if (!optional(book.publishedYear)) {
-    const year = book.publishedYear
-    if (!isInt(year, 1, now.getUTCFullYear() + 1)) throw invalid('publishedYear must be a year from 1 to next year')
-    publishedYear = year
-  }
+  const publishedYear = checkPublishedYear(book.publishedYear, now)
   const series = cleanSeriesName(optionalText(book.series, 'series'))
   if (series && codePointCount(series) > SERIES_MAX) throw invalid(`series: longer than ${SERIES_MAX} characters`)
-  let seriesNumber: number | null = null
-  if (!optional(book.seriesNumber)) {
-    const number = book.seriesNumber
-    seriesNumber = typeof number === 'number' ? parseSeriesNumber(String(number)) : null
-    if (seriesNumber === null) throw invalid('seriesNumber must be a number from 0 to 9999.99')
-    if (!series) throw invalid('seriesNumber needs a series')
-  }
+  const seriesNumber = checkSeriesNumber(book.seriesNumber, series)
   return { description, isbn, publisher, publishedYear, series, seriesNumber }
 }
 
@@ -398,9 +413,9 @@ export function checkBookUpload(value: unknown, maxChapters: number): BookUpload
       'textDirection',
     ],
   )
-  const title = string(book.title, TITLE_MAX, 'title').trim()
-  const author = string(book.author, AUTHOR_MAX, 'author').trim()
-  const language = string(book.language, 35, 'language').trim()
+  const title = checkText(book.title, TITLE_MAX, 'title').trim()
+  const author = checkText(book.author, AUTHOR_MAX, 'author').trim()
+  const language = checkText(book.language, 35, 'language').trim()
   if (!title) throw invalid('the book needs a title')
   if (!author) throw invalid('the book needs an author')
   if (!LANGUAGE_TAG.test(language)) throw invalid('language must be a BCP 47 tag such as "en" or "pt-BR"')

@@ -80,6 +80,51 @@ function surroundings(text: string, { start, end }: PassagePlace): { before: str
   return { before: text.slice(from, start), after: text.slice(end, to) }
 }
 
+interface PassageQuery {
+  beforeLength: number
+  needleLength: number
+  wholeLength: number
+  bothSides: boolean
+  search: (text: string, visit: (at: number) => boolean) => void
+}
+
+interface PassageHits {
+  matches: PassagePlace[]
+  exact: PassagePlace[]
+}
+
+/** Whether no place further on can change the answer: there are enough to show, and one of them can't be picked. */
+const isSettled = (hits: PassageHits, bothSides: boolean): boolean =>
+  hits.matches.length >= MAX_MATCHES && (!bothSides || hits.exact.length > 1)
+
+/** The context is all of what is around the passage when the characters beyond it are out of reach. */
+function coversWholeSurroundings(
+  pageText: string,
+  offsets: readonly number[],
+  at: number,
+  wholeLength: number,
+  place: PassagePlace,
+): boolean {
+  const { from, to } = contextBounds(pageText, place.start, place.end, MAX_CONTEXT)
+  return (offsets[at - 1] ?? -1) < from && (offsets[at + wholeLength] ?? to) >= to
+}
+
+function scanPage(page: BookPage, pageIndex: number, query: PassageQuery, hits: PassageHits): void {
+  let offsets: number[] | undefined
+  query.search(folded(page.text), (at) => {
+    offsets ??= offsetsOf(page.text)
+    const first = at + query.beforeLength
+    const start = offsets[first] as number
+    /** With more text in reach just before it, the context isn't all of what is there: most places end here. */
+    const reachesBack = query.bothSides && start - (offsets[at - 1] ?? Number.NEGATIVE_INFINITY) >= MAX_CONTEXT
+    if (!reachesBack && hits.matches.length >= MAX_MATCHES) return isSettled(hits, query.bothSides)
+    const place: PassagePlace = { pageIndex, start, end: (offsets[first + query.needleLength - 1] as number) + 1 }
+    if (hits.matches.length < MAX_MATCHES) hits.matches.push(place)
+    if (reachesBack && coversWholeSurroundings(page.text, offsets, at, query.wholeLength, place)) hits.exact.push(place)
+    return isSettled(hits, query.bothSides)
+  })
+}
+
 /**
  * Finds a passage by its words, for a caller that has no offsets: compared as `folded` text, and answered as offsets in
  * the page's own text. `before` and `after` must sit directly against it. A passage is on one page of the book, as every
@@ -95,37 +140,24 @@ export function findPassage(pages: readonly BookPage[], text: string, context: P
   const before = folded(context.before ?? '')
   const after = folded(context.after ?? '')
   const whole = before + needle + after
-  const search = searchFor(whole)
   /** Only a caller who gave both sides can have described the whole of what is around a place. */
   const bothSides = context.before !== undefined && context.after !== undefined
-  const matches: PassagePlace[] = []
-  const exact: PassagePlace[] = []
-  /** Whether no place further on can change the answer: there are enough to show, and one of them can't be picked. */
-  const settled = () => matches.length >= MAX_MATCHES && (!bothSides || exact.length > 1)
-  for (const [pageIndex, page] of pages.entries()) {
-    if (settled()) break
-    let offsets: number[] | undefined
-    search(folded(page.text), (at) => {
-      offsets ??= offsetsOf(page.text)
-      const first = at + before.length
-      const start = offsets[first] as number
-      /** With more text in reach just before it, the context isn't all of what is there: most places end here. */
-      const reachesBack = bothSides && start - (offsets[at - 1] ?? Number.NEGATIVE_INFINITY) >= MAX_CONTEXT
-      if (!reachesBack && matches.length >= MAX_MATCHES) return settled()
-      const place = { pageIndex, start, end: (offsets[first + needle.length - 1] as number) + 1 }
-      if (matches.length < MAX_MATCHES) matches.push(place)
-      if (reachesBack) {
-        /** The context is all of what is around the passage when the characters beyond it are out of reach. */
-        const { from, to } = contextBounds(page.text, start, place.end, MAX_CONTEXT)
-        if ((offsets[at - 1] ?? -1) < from && (offsets[at + whole.length] ?? to) >= to) exact.push(place)
-      }
-      return settled()
-    })
+  const query: PassageQuery = {
+    beforeLength: before.length,
+    needleLength: needle.length,
+    wholeLength: whole.length,
+    bothSides,
+    search: searchFor(whole),
   }
-  if (matches.length === 1 && matches[0]) return { found: matches[0] }
-  if (exact.length === 1 && exact[0]) return { found: exact[0] }
-  if (!matches.length) return { none: true }
+  const hits: PassageHits = { matches: [], exact: [] }
+  for (const [pageIndex, page] of pages.entries()) {
+    if (isSettled(hits, bothSides)) break
+    scanPage(page, pageIndex, query, hits)
+  }
+  if (hits.matches.length === 1 && hits.matches[0]) return { found: hits.matches[0] }
+  if (hits.exact.length === 1 && hits.exact[0]) return { found: hits.exact[0] }
+  if (!hits.matches.length) return { none: true }
   return {
-    many: matches.map((place) => ({ ...place, ...surroundings(pages[place.pageIndex]?.text ?? '', place) })),
+    many: hits.matches.map((place) => ({ ...place, ...surroundings(pages[place.pageIndex]?.text ?? '', place) })),
   }
 }

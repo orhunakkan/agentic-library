@@ -132,7 +132,7 @@ function joinRuns(into: TextRun[], next: readonly TextRun[]): void {
   into.push(...next)
 }
 
-function tidy(runs: readonly TextRun[]): TextRun[] {
+function detachStyledSpaces(runs: readonly TextRun[]): TextRun[] {
   const split: TextRun[] = []
   for (const run of runs) {
     const text = run.style === 'code' ? run.text : run.text.replace(/\s+/g, ' ')
@@ -145,13 +145,22 @@ function tidy(runs: readonly TextRun[]): TextRun[] {
     if (inner) split.push({ text: inner, style: run.style })
     if (trail) split.push({ text: ' ' })
   }
+  return split
+}
+
+function mergeAdjacentRuns(runs: readonly TextRun[]): TextRun[] {
   const merged: TextRun[] = []
-  for (const splitRun of split) {
+  for (const run of runs) {
     const last = merged.at(-1)
-    if (last && last.style === splitRun.style) {
-      last.text = splitRun.style ? last.text + splitRun.text : (last.text + splitRun.text).replace(/ {2,}/g, ' ')
-    } else merged.push({ ...splitRun })
+    if (last && last.style === run.style) {
+      last.text = run.style ? last.text + run.text : (last.text + run.text).replace(/ {2,}/g, ' ')
+    } else merged.push({ ...run })
   }
+  return merged
+}
+
+function tidy(runs: readonly TextRun[]): TextRun[] {
+  const merged = mergeAdjacentRuns(detachStyledSpaces(runs))
   const first = merged[0]
   if (first && !first.style) first.text = first.text.trimStart()
   const end = merged.at(-1)
@@ -413,6 +422,50 @@ function walkRegion(state: WalkState, region: Region, index: number): void {
   else state.elements.push(element)
 }
 
+function appendFootnote(state: WalkState, entry: Entry): void {
+  const { line } = entry
+  const marker = NOTE_MARKER.exec(line.text)
+  if (marker) {
+    flushNote(state)
+    state.note = { entry, runs: noteRuns(line, marker) }
+  } else if (state.note) joinRuns(state.note.runs, lineRuns(line))
+}
+
+function appendHeading(state: WalkState, entry: Entry): void {
+  if (state.heading && continuesHeading(state.heading, entry)) {
+    state.heading.text.push(entry.line.text)
+    return
+  }
+  flushAll(state)
+  state.heading = { entry, text: [entry.line.text] }
+}
+
+function tryAppendList(state: WalkState, items: readonly Item[], index: number, entry: Entry): boolean {
+  const { line } = entry
+  const start = itemStart(line)
+  if (start && opensListItem(items, state.lists, start, index, line.page)) {
+    flushParagraph(state)
+    addListItem(state.lists, entry, start, state.elements)
+    return true
+  }
+  const openList = state.lists.at(-1)
+  if (openList && Math.abs(line.x - openList.textX) <= HANGING_SLACK) {
+    appendToListItem(openList, line)
+    return true
+  }
+  return false
+}
+
+function appendParagraph(state: WalkState, entry: Entry): void {
+  if (state.paragraph && continuesParagraph(state.paragraph.entries.at(-1) as Entry, entry)) {
+    joinRuns(state.paragraph.runs, lineRuns(entry.line))
+    state.paragraph.entries.push(entry)
+    return
+  }
+  flushParagraph(state)
+  state.paragraph = { entries: [entry], runs: lineRuns(entry.line) }
+}
+
 function walkEntry(
   state: WalkState,
   items: readonly Item[],
@@ -424,22 +477,13 @@ function walkEntry(
   if (kind === 'drop') return
 
   if (notesOf.has(line)) {
-    const marker = NOTE_MARKER.exec(line.text)
-    if (marker) {
-      flushNote(state)
-      state.note = { entry, runs: noteRuns(line, marker) }
-    } else if (state.note) joinRuns(state.note.runs, lineRuns(line))
+    appendFootnote(state, entry)
     return
   }
   flushNote(state)
 
   if (isHeading(kind)) {
-    if (state.heading && continuesHeading(state.heading, entry)) {
-      state.heading.text.push(line.text)
-      return
-    }
-    flushAll(state)
-    state.heading = { entry, text: [line.text] }
+    appendHeading(state, entry)
     return
   }
   flushHeading(state)
@@ -452,26 +496,10 @@ function walkEntry(
   }
   flushCode(state)
 
-  const start = itemStart(line)
-  if (start && opensListItem(items, state.lists, start, index, line.page)) {
-    flushParagraph(state)
-    addListItem(state.lists, entry, start, state.elements)
-    return
-  }
-  const openList = state.lists.at(-1)
-  if (openList && Math.abs(line.x - openList.textX) <= HANGING_SLACK) {
-    appendToListItem(openList, line)
-    return
-  }
+  if (tryAppendList(state, items, index, entry)) return
   state.lists = []
 
-  if (state.paragraph && continuesParagraph(state.paragraph.entries.at(-1) as Entry, entry)) {
-    joinRuns(state.paragraph.runs, lineRuns(line))
-    state.paragraph.entries.push(entry)
-    return
-  }
-  flushParagraph(state)
-  state.paragraph = { entries: [entry], runs: lineRuns(line) }
+  appendParagraph(state, entry)
 }
 
 function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
@@ -531,30 +559,41 @@ function withNotes(blocks: BookBlock[], notes: readonly Element[]): BookBlock[] 
 const before = (a: { page: number; y: number }, b: { page: number; y: number }) =>
   a.page < b.page || (a.page === b.page && a.y < b.y)
 
+interface ChapterBucket {
+  title: string
+  blocks: BookBlock[]
+  notes: Element[]
+}
+
+function chapterIndexAt(at: { page: number; y: number }, starts: readonly { page: number; y: number }[]): number {
+  let index = 0
+  for (let i = 0; i < starts.length; i++) if (!before(at, starts[i] as { page: number; y: number })) index = i + 1
+  return index
+}
+
+function finalizeChapters(chapters: readonly ChapterBucket[]): DraftChapter[] {
+  return chapters.map((c) => ({ title: c.title, blocks: withNotes(c.blocks, c.notes) })).filter((c) => c.blocks.length)
+}
+
 function byOutline(
   elements: readonly Element[],
   notes: readonly Element[],
   entries: readonly PdfOutlineEntry[],
 ): DraftChapter[] {
   const starts = entries.map((e) => ({ title: e.title.trim(), page: e.page, y: e.y - 2 }))
-  const chapterOf = (at: { page: number; y: number }) => {
-    let n = -1
-    for (let i = 0; i < starts.length; i++) if (!before(at, starts[i] as { page: number; y: number })) n = i
-    return n
-  }
-  const chapters: { title: string; blocks: BookBlock[]; notes: Element[] }[] = [
+  const chapters: ChapterBucket[] = [
     { title: FRONT_MATTER, blocks: [], notes: [] },
-    ...starts.map((s) => ({ title: s.title, blocks: [] as BookBlock[], notes: [] as Element[] })),
+    ...starts.map((s) => ({ title: s.title, blocks: [], notes: [] })),
   ]
   for (const element of elements) {
-    const chapter = chapters[chapterOf(element) + 1] as (typeof chapters)[number]
+    const chapter = chapters[chapterIndexAt(element, starts)] as ChapterBucket
     if (element.type === 'title') {
       if (!chapter.blocks.length && normal(element.text) === normal(chapter.title)) continue
       chapter.blocks.push({ type: 'heading', level: 3, runs: [{ text: element.text }] })
     } else if (element.type === 'block') chapter.blocks.push(element.block)
   }
-  for (const note of notes) chapters[chapterOf(note) + 1]?.notes.push(note)
-  return chapters.map((c) => ({ title: c.title, blocks: withNotes(c.blocks, c.notes) })).filter((c) => c.blocks.length)
+  for (const note of notes) chapters[chapterIndexAt(note, starts)]?.notes.push(note)
+  return finalizeChapters(chapters)
 }
 
 function byHeadings(elements: readonly Element[], notes: readonly Element[], title: string): DraftChapter[] {
@@ -563,19 +602,13 @@ function byHeadings(elements: readonly Element[], notes: readonly Element[], tit
     const blocks = elements.flatMap((e) => (e.type === 'block' ? [e.block] : []))
     return blocks.length ? [{ title, blocks: withNotes(blocks, notes) }] : []
   }
-  const chapters: { title: string; blocks: BookBlock[]; notes: Element[]; from: Element | null }[] = [
-    { title: FRONT_MATTER, blocks: [], notes: [], from: null },
-  ]
+  const chapters: ChapterBucket[] = [{ title: FRONT_MATTER, blocks: [], notes: [] }]
   for (const element of elements) {
-    if (element.type === 'title') chapters.push({ title: element.text, blocks: [], notes: [], from: element })
-    else if (element.type === 'block') (chapters.at(-1) as (typeof chapters)[number]).blocks.push(element.block)
+    if (element.type === 'title') chapters.push({ title: element.text, blocks: [], notes: [] })
+    else if (element.type === 'block') (chapters.at(-1) as ChapterBucket).blocks.push(element.block)
   }
-  for (const note of notes) {
-    let target = chapters[0] as (typeof chapters)[number]
-    for (const c of chapters) if (c.from && !before(note, c.from)) target = c
-    target.notes.push(note)
-  }
-  return chapters.map((c) => ({ title: c.title, blocks: withNotes(c.blocks, c.notes) })).filter((c) => c.blocks.length)
+  for (const note of notes) chapters[chapterIndexAt(note, titles)]?.notes.push(note)
+  return finalizeChapters(chapters)
 }
 
 function chapterMode(

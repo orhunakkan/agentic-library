@@ -3,7 +3,7 @@ import { privateBookHref, privateBookSlug } from '../content/book-slug'
 import type { AudiobookFile, PrivateAudiobookPage } from '../content/private-book'
 import { exactly, isInt, isObject } from '../lib/json-shape'
 import { isUuid } from '../uuid'
-import { decodeHeader, isCount } from './summary'
+import { decodeHeader, encodeHeader, hasCopyEnvelope, isCount } from './summary'
 
 /** The page data of each downloaded audiobook, and its cover; the audio itself is in the Origin Private File System. */
 export const AUDIO_CACHE = 'folio-audio-v1'
@@ -59,8 +59,6 @@ export function audioKeyOf(pathname: string): AudioKey {
   return isUuid(id) ? { kind: 'copy', id } : null
 }
 
-const isId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
-
 const MEDIA_TYPES: readonly unknown[] = ['audio/mp4', 'audio/mpeg']
 
 /** Files numbered 1 on, with nothing but a size and a type each, at most `MAX_AUDIO_FILES`. */
@@ -113,16 +111,17 @@ function coversAreOwn(id: string, page: Record<string, unknown>): boolean {
 
 const KEYS = ['v', 'id', 'account', 'page', 'files', 'bytes', 'savedAt']
 
+function isValidAudioPage(id: string, page: unknown, files: readonly AudiobookFile[]): boolean {
+  if (!isObject(page) || page.id !== id || page.slug !== privateBookSlug(id)) return false
+  if (typeof page.title !== 'string' || typeof page.author !== 'string') return false
+  return sameFiles(files, page.files) && playsFromFiles(id, page.player, files.length) && coversAreOwn(id, page)
+}
+
 export function parseOfflineAudiobook(value: unknown): OfflineAudiobook | null {
   if (!isObject(value) || !exactly(value, KEYS) || value.v !== AUDIO_COPY_VERSION) return null
-  const { id, account, page, files, bytes, savedAt } = value
-  if (!isId(id) || typeof account !== 'string' || account === '') return null
-  if (!isCount(bytes) || !isCount(savedAt) || !isFileList(files)) return null
-  if (files.reduce((sum, file) => sum + file.bytes, 0) !== bytes) return null
-  if (!isObject(page) || page.id !== id || page.slug !== privateBookSlug(id)) return null
-  if (typeof page.title !== 'string' || typeof page.author !== 'string') return null
-  if (!sameFiles(files, page.files) || !playsFromFiles(id, page.player, files.length)) return null
-  if (!coversAreOwn(id, page)) return null
+  if (!hasCopyEnvelope(value) || !isFileList(value.files)) return null
+  if (value.files.reduce((sum, file) => sum + file.bytes, 0) !== value.bytes) return null
+  if (!isValidAudioPage(value.id, value.page, value.files)) return null
   return value as unknown as OfflineAudiobook
 }
 
@@ -131,13 +130,12 @@ export function summaryOfAudio(copy: OfflineAudiobook): AudioCopySummary {
   return { id, account, title: page.title, author: page.author, bytes, savedAt }
 }
 
-export const encodeAudioSummary = (summary: AudioCopySummary) => encodeURIComponent(JSON.stringify(summary))
+export const encodeAudioSummary = (summary: AudioCopySummary) => encodeHeader(summary)
 
 export function decodeAudioSummary(value: string | null): AudioCopySummary | null {
   const parsed = decodeHeader(value)
-  if (!parsed) return null
+  if (!parsed || !hasCopyEnvelope(parsed)) return null
   const { id, account, title, author, bytes, savedAt } = parsed
-  if (!isId(id) || typeof account !== 'string' || account === '') return null
-  if (typeof title !== 'string' || typeof author !== 'string' || !isCount(bytes) || !isCount(savedAt)) return null
+  if (typeof title !== 'string' || typeof author !== 'string') return null
   return { id, account, title, author, bytes, savedAt }
 }

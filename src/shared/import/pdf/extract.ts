@@ -52,8 +52,8 @@ const apply = (m: Matrix, x: number, y: number): [number, number] => [
   m[1] * x + m[3] * y + m[5],
 ]
 
-function boxOf(m: Matrix, x0: number, y0: number, x1: number, y1: number): Box {
-  const corners = [apply(m, x0, y0), apply(m, x1, y0), apply(m, x0, y1), apply(m, x1, y1)]
+function boxOf(matrix: Matrix, x0: number, y0: number, x1: number, y1: number): Box {
+  const corners = [apply(matrix, x0, y0), apply(matrix, x1, y0), apply(matrix, x0, y1), apply(matrix, x1, y1)]
   const xs = corners.map((p) => p[0])
   const ys = corners.map((p) => p[1])
   const x = Math.min(...xs)
@@ -124,6 +124,14 @@ function fontName(page: PDFPageProxy, id: string): string {
   return name.replace(/^[A-Z]{6}\+/, '')
 }
 
+function isUprightText(transform: Matrix): boolean {
+  return (
+    transform[0] > 0 &&
+    Math.abs(transform[1]) <= transform[0] * 0.01 &&
+    Math.abs(transform[2]) <= Math.abs(transform[3]) * 0.01
+  )
+}
+
 function textItems(page: PDFPageProxy, content: TextContent, viewport: Matrix): PdfText[] {
   const items: PdfText[] = []
   for (const item of content.items) {
@@ -131,11 +139,6 @@ function textItems(page: PDFPageProxy, content: TextContent, viewport: Matrix): 
     const itemTransform = multiply(viewport, item.transform)
     const font = fontName(page, item.fontName)
     const size = Math.hypot(itemTransform[0], itemTransform[1])
-    const rotated = !(
-      itemTransform[0] > 0 &&
-      Math.abs(itemTransform[1]) <= itemTransform[0] * 0.01 &&
-      Math.abs(itemTransform[2]) <= Math.abs(itemTransform[3]) * 0.01
-    )
     items.push({
       text: item.str,
       x: itemTransform[4],
@@ -147,7 +150,7 @@ function textItems(page: PDFPageProxy, content: TextContent, viewport: Matrix): 
       italic: ITALIC.test(font),
       mono: MONO.test(font) || content.styles[item.fontName]?.fontFamily === 'monospace',
       math: MATH.test(font),
-      rotated,
+      rotated: !isUprightText(itemTransform),
     })
   }
   return items
@@ -246,6 +249,41 @@ function destinationTop(dest: readonly unknown[]): { x: number; y: number } | nu
   }
 }
 
+async function resolveOutlineTarget(
+  doc: PDFDocumentProxy,
+  node: OutlineNode,
+  pageTransform: (page: number) => Promise<Matrix>,
+): Promise<{ page: number; y: number } | null> {
+  try {
+    const dest = typeof node.dest === 'string' ? await doc.getDestination(node.dest) : node.dest
+    if (!Array.isArray(dest) || !dest.length) return null
+    const ref = dest[0]
+    const index = typeof ref === 'number' ? ref : await doc.getPageIndex(ref)
+    const page = index + 1
+    if (!Number.isInteger(page) || page < 1 || page > doc.numPages) return null
+    const top = destinationTop(dest)
+    if (!top) return { page, y: 0 }
+    const [, y] = apply(await pageTransform(page), top.x, top.y)
+    return { page, y: Math.max(0, y) }
+  } catch {
+    return null
+  }
+}
+
+async function walkOutlineNodes(
+  list: readonly OutlineNode[],
+  resolve: (node: OutlineNode) => Promise<{ page: number; y: number } | null>,
+): Promise<PdfOutlineEntry[]> {
+  const entries: PdfOutlineEntry[] = []
+  for (const node of list) {
+    const children = await walkOutlineNodes(node.items ?? [], resolve)
+    const target = await resolve(node)
+    if (target) entries.push({ title: (node.title ?? '').trim(), ...target, children })
+    else entries.push(...children)
+  }
+  return entries
+}
+
 async function readOutline(doc: PDFDocumentProxy): Promise<PdfOutlineEntry[]> {
   let nodes: OutlineNode[] | null
   try {
@@ -263,33 +301,7 @@ async function readOutline(doc: PDFDocumentProxy): Promise<PdfOutlineEntry[]> {
     }
     return viewportTransform
   }
-  const resolve = async (node: OutlineNode): Promise<{ page: number; y: number } | null> => {
-    try {
-      const dest = typeof node.dest === 'string' ? await doc.getDestination(node.dest) : node.dest
-      if (!Array.isArray(dest) || !dest.length) return null
-      const ref = dest[0]
-      const index = typeof ref === 'number' ? ref : await doc.getPageIndex(ref)
-      const page = index + 1
-      if (!Number.isInteger(page) || page < 1 || page > doc.numPages) return null
-      const top = destinationTop(dest)
-      if (!top) return { page, y: 0 }
-      const [, y] = apply(await pageTransform(page), top.x, top.y)
-      return { page, y: Math.max(0, y) }
-    } catch {
-      return null
-    }
-  }
-  const walk = async (list: readonly OutlineNode[]): Promise<PdfOutlineEntry[]> => {
-    const entries: PdfOutlineEntry[] = []
-    for (const node of list) {
-      const children = await walk(node.items ?? [])
-      const target = await resolve(node)
-      if (target) entries.push({ title: (node.title ?? '').trim(), ...target, children })
-      else entries.push(...children)
-    }
-    return entries
-  }
-  return walk(nodes ?? [])
+  return walkOutlineNodes(nodes ?? [], (node) => resolveOutlineTarget(doc, node, pageTransform))
 }
 
 const nonEmpty = (value: unknown): string | null => {
