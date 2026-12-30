@@ -14,7 +14,11 @@ import type { ProgressMode } from './prefs'
 import { nextProgress, progressLabel } from './progress-label'
 
 /** The classes for a chapter's dots: up to how many, the class that shows them, and the one that keeps their row's width. */
-type DotsTier = readonly [most: number, show: string, keep: string]
+interface DotsTier {
+  most: number
+  show: string
+  keep: string
+}
 
 /**
  * From which width of the bar's row a chapter's dots all fit, by the label's kind and how many dots there are. Each dot
@@ -26,21 +30,21 @@ type DotsTier = readonly [most: number, show: string, keep: string]
  */
 const DOTS_TIERS: Record<'short' | 'time', readonly DotsTier[]> = {
   short: [
-    [6, '@min-[712px]:flex', '@min-[712px]:shrink-0'],
-    [10, '@min-[808px]:flex', '@min-[808px]:shrink-0'],
-    [14, '@min-[904px]:flex', '@min-[904px]:shrink-0'],
-    [18, '@min-[1000px]:flex', '@min-[1000px]:shrink-0'],
-    [20, '@min-[1048px]:flex', '@min-[1048px]:shrink-0'],
+    { most: 6, show: '@min-[712px]:flex', keep: '@min-[712px]:shrink-0' },
+    { most: 10, show: '@min-[808px]:flex', keep: '@min-[808px]:shrink-0' },
+    { most: 14, show: '@min-[904px]:flex', keep: '@min-[904px]:shrink-0' },
+    { most: 18, show: '@min-[1000px]:flex', keep: '@min-[1000px]:shrink-0' },
+    { most: 20, show: '@min-[1048px]:flex', keep: '@min-[1048px]:shrink-0' },
   ],
   time: [
-    [6, '@min-[952px]:flex', '@min-[952px]:shrink-0'],
-    [10, '@min-[1048px]:flex', '@min-[1048px]:shrink-0'],
+    { most: 6, show: '@min-[952px]:flex', keep: '@min-[952px]:shrink-0' },
+    { most: 10, show: '@min-[1048px]:flex', keep: '@min-[1048px]:shrink-0' },
   ],
 }
 
 /** The tier a chapter's dots show in, or null when no bar has room for them all. */
 function dotsTier(count: number, mode: ProgressMode): DotsTier | null {
-  return DOTS_TIERS[mode === 'time' ? 'time' : 'short'].find(([most]) => count <= most) ?? null
+  return DOTS_TIERS[mode === 'time' ? 'time' : 'short'].find((tier) => count <= tier.most) ?? null
 }
 
 function navLabel(i18n: I18n, target: NavTarget, direction: Direction): string {
@@ -62,7 +66,7 @@ export function BottomBar({
   view: ReaderView
   /** The way the book's pages go: in a right-to-left or a vertical book next is on the left, page 1's dot on the right. */
   progression: TextDirection
-  goTo: (t: NavTarget, d: Turn) => void
+  goTo: (target: NavTarget, turn: Turn) => void
   onShare: () => void
   progressMode: ProgressMode
   /** The reader's speed on this device, or null before mount, when time left shows the page instead. */
@@ -110,7 +114,7 @@ export function BottomBar({
         <PageLink target={prev} direction="prev" goTo={goTo} progression={progression} />
         {/** The interface is in English, so its label and Share stay left to right; only the dots follow the pages. */}
         {/** Once its dots show, it keeps its width, and the page links on either side truncate their titles. */}
-        <div dir="ltr" className={cn('flex min-w-0 items-center gap-4', tier?.[2])}>
+        <div dir="ltr" className={cn('flex min-w-0 items-center gap-4', tier?.keep)}>
           <p aria-live="polite" className="text-[13px] whitespace-nowrap text-r-muted tabular">
             <button
               type="button"
@@ -129,7 +133,7 @@ export function BottomBar({
           <span id={hintId} hidden>
             <Trans>Changes what progress shows: the page, the percentage or the time left</Trans>
           </span>
-          {dots.length > 1 && tier && <ChapterDots dots={dots} progression={progression} showClass={tier[1]} />}
+          {dots.length > 1 && tier && <ChapterDots dots={dots} progression={progression} showClass={tier.show} />}
           <button
             type="button"
             data-testid="reader-share"
@@ -188,10 +192,18 @@ function ChapterDots({
   )
 }
 
-/** The chevron pointing out from the side of the bar a link sits on, which the book's direction decides. */
-function Chevron({ direction, progression }: { direction: Direction; progression: TextDirection }) {
+/** The chevron pointing out from the side of the page or bar a control sits on, which the book's direction decides. */
+function Chevron({
+  direction,
+  progression,
+  className = 'size-4 shrink-0',
+}: {
+  direction: Direction
+  progression: TextDirection
+  className?: string
+}) {
   const Icon = (direction === 'next') === (progression !== 'rtl') ? ChevronRight : ChevronLeft
-  return <Icon className="size-4 shrink-0" aria-hidden />
+  return <Icon className={className} aria-hidden />
 }
 
 function PageLink({
@@ -202,7 +214,7 @@ function PageLink({
 }: {
   target: NavTarget
   direction: Direction
-  goTo: (t: NavTarget, d: Turn) => void
+  goTo: (target: NavTarget, turn: Turn) => void
   progression: TextDirection
 }) {
   const { i18n } = useLingui()
@@ -214,13 +226,17 @@ function PageLink({
     </>
   )
   const testId = direction === 'prev' ? 'reader-previous-page' : 'reader-next-page'
-  const cls = cn(
+  const linkClass = cn(
     'flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2 text-[13.5px] transition sm:max-w-[30%] eink:min-h-12 eink:min-w-12',
     direction === 'next' ? 'sm:justify-end' : 'sm:justify-start',
   )
   if (target.kind === 'start' || target.kind === 'end') {
     return (
-      <span data-testid={testId} className={cn(cls, 'cursor-default text-r-muted opacity-40')} aria-disabled="true">
+      <span
+        data-testid={testId}
+        className={cn(linkClass, 'cursor-default text-r-muted opacity-40')}
+        aria-disabled="true"
+      >
         {content}
       </span>
     )
@@ -231,13 +247,13 @@ function PageLink({
       data-testid={testId}
       preload={false}
       rel={direction}
-      onClick={(e) => {
-        if (isPlainClick(e)) {
-          e.preventDefault()
+      onClick={(event) => {
+        if (isPlainClick(event)) {
+          event.preventDefault()
           goTo(target, turnFor(direction))
         }
       }}
-      className={cn(cls, 'text-r-muted hover:text-r-ink')}
+      className={cn(linkClass, 'text-r-muted hover:text-r-ink')}
     >
       {content}
     </AppLink>
@@ -261,6 +277,50 @@ const PREVIOUS_PART = msg({
   comment: 'A button showing the previous screen of a page of vertical text',
 })
 
+function arrowLabel(i18n: I18n, target: NavTarget, direction: Direction, hasMore: boolean, vertical: boolean): string {
+  if (!hasMore) return navLabel(i18n, target, direction)
+  if (vertical) return i18n._(direction === 'prev' ? PREVIOUS_PART : NEXT_PART)
+  return i18n._(direction === 'prev' ? PREVIOUS_COLUMNS : NEXT_COLUMNS)
+}
+
+const arrowClass =
+  'fixed top-1/2 z-30 hidden size-14 eink:size-16 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 eink:bg-r-paper text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
+
+/** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */
+const leftSideClass = 'left-[calc(288px+20px)] rail-hidden:left-5 fullscreen:left-5'
+
+function SideArrow({
+  direction,
+  target,
+  progression,
+  vertical,
+  hasMore,
+  onClick,
+}: {
+  direction: Direction
+  target: NavTarget
+  progression: TextDirection
+  vertical: boolean
+  hasMore: boolean
+  onClick: () => void
+}) {
+  const { i18n } = useLingui()
+  const onLeft = (direction === 'prev') !== (progression === 'rtl')
+  const disabled = (direction === 'prev' ? target.kind === 'start' : target.kind === 'end') && !hasMore
+  return (
+    <button
+      type="button"
+      data-testid={direction === 'prev' ? 'reader-previous-arrow' : 'reader-next-arrow'}
+      aria-label={arrowLabel(i18n, target, direction, hasMore, vertical)}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(arrowClass, onLeft ? leftSideClass : 'right-5')}
+    >
+      <Chevron direction={direction} progression={progression} className="size-6" />
+    </button>
+  )
+}
+
 /**
  * The arrows beside the page, which step back and forward: a page, or a spread while two columns or vertical text show.
  * `more` says whether spreads are left before and after the one shown, so the arrows still step on a book's first or
@@ -279,35 +339,25 @@ export function SideArrows({
   step: (direction: Direction) => void
   more: { prev: boolean; next: boolean }
 }) {
-  const cls =
-    'fixed top-1/2 z-30 hidden size-14 eink:size-16 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 eink:bg-r-paper text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
-  const { i18n } = useLingui()
   const { prev, next } = view.nav
-  /** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */
-  const leftSide = 'left-[calc(288px+20px)] rail-hidden:left-5 fullscreen:left-5'
-  const rtl = progression === 'rtl'
   return (
     <>
-      <button
-        type="button"
-        data-testid="reader-previous-arrow"
-        aria-label={more.prev ? i18n._(vertical ? PREVIOUS_PART : PREVIOUS_COLUMNS) : navLabel(i18n, prev, 'prev')}
-        disabled={prev.kind === 'start' && !more.prev}
+      <SideArrow
+        direction="prev"
+        target={prev}
+        progression={progression}
+        vertical={vertical}
+        hasMore={more.prev}
         onClick={() => step('prev')}
-        className={cn(cls, rtl ? 'right-5' : leftSide)}
-      >
-        {rtl ? <ChevronRight className="size-6" /> : <ChevronLeft className="size-6" />}
-      </button>
-      <button
-        type="button"
-        data-testid="reader-next-arrow"
-        aria-label={more.next ? i18n._(vertical ? NEXT_PART : NEXT_COLUMNS) : navLabel(i18n, next, 'next')}
-        disabled={next.kind === 'end' && !more.next}
+      />
+      <SideArrow
+        direction="next"
+        target={next}
+        progression={progression}
+        vertical={vertical}
+        hasMore={more.next}
         onClick={() => step('next')}
-        className={cn(cls, rtl ? leftSide : 'right-5')}
-      >
-        {rtl ? <ChevronLeft className="size-6" /> : <ChevronRight className="size-6" />}
-      </button>
+      />
     </>
   )
 }

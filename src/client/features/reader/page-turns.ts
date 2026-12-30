@@ -56,9 +56,12 @@ export function swipeDirection(dx: number, progression: TextDirection): Directio
  */
 export function turnVariants(progression: TextDirection) {
   const side = progression === 'rtl' ? -1 : 1
+  const signFor = (turn: Exclude<Turn, 'fade'>) => side * (turn === 'forward' ? 1 : -1)
   return {
-    enter: (turn: Turn) =>
-      turn === 'fade' ? { opacity: 0, y: 14 } : { opacity: 0, x: side * (turn === 'forward' ? 28 : -28) },
+    enter: (turn: Turn) => {
+      if (turn === 'fade') return { opacity: 0, y: 14 }
+      return { opacity: 0, x: signFor(turn) * 28 }
+    },
     center: {
       opacity: 1,
       x: 0,
@@ -67,15 +70,16 @@ export function turnVariants(progression: TextDirection) {
       scale: 1,
       transition: { duration: 0.34, ease: [0.2, 0.72, 0.28, 1] as const },
     },
-    exit: (turn: Turn) =>
-      turn === 'fade'
-        ? { opacity: 0, transition: { duration: 0.14 } }
-        : {
-            opacity: 0.22,
-            rotateY: side * (turn === 'forward' ? -6 : 6),
-            x: side * (turn === 'forward' ? -14 : 14),
-            scale: 0.98,
-            transition: { duration: 0.2, ease: 'easeIn' as const },
-          },
+    exit: (turn: Turn) => {
+      if (turn === 'fade') return { opacity: 0, transition: { duration: 0.14 } }
+      const sign = signFor(turn)
+      return {
+        opacity: 0.22,
+        rotateY: sign * -6,
+        x: sign * -14,
+        scale: 0.98,
+        transition: { duration: 0.2, ease: 'easeIn' as const },
+      }
+    },
   }
 }

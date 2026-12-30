@@ -61,7 +61,7 @@ const tabClass =
 /** The Highlights, X-Ray and Bookmarks tabs' panels, each a list that scrolls on its own. */
 const panelClass = 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 outline-none'
 
-function Segment({
+function ContentsTab({
   icon: Icon,
   label,
   tab,
@@ -73,7 +73,7 @@ function Segment({
   count?: number
 }) {
   return (
-    <>
+    <Tabs.Tab value={tab} data-testid="contents-tab" data-key={tab} className={tabClass}>
       <Icon className="size-[18px]" aria-hidden />
       <span className="text-[12px] leading-4 font-semibold">{label}</span>{' '}
       {count > 0 && (
@@ -85,7 +85,7 @@ function Segment({
           {count}
         </span>
       )}
-    </>
+    </Tabs.Tab>
   )
 }
 
@@ -221,20 +221,10 @@ export function TocPanel({
           <p className="eyebrow px-5 pt-5 pb-2 text-r-muted">{t`Contents`}</p>
         ) : (
           <Tabs.List className={cn('mb-2 grid border-b border-r-line', xray === null ? 'grid-cols-3' : 'grid-cols-4')}>
-            <Tabs.Tab value="contents" data-testid="contents-tab" data-key="contents" className={tabClass}>
-              <Segment icon={List} label={t`Contents`} tab="contents" />
-            </Tabs.Tab>
-            <Tabs.Tab value="highlights" data-testid="contents-tab" data-key="highlights" className={tabClass}>
-              <Segment icon={Highlighter} label={t`Highlights`} tab="highlights" count={highlightCount} />
-            </Tabs.Tab>
-            <Tabs.Tab value="bookmarks" data-testid="contents-tab" data-key="bookmarks" className={tabClass}>
-              <Segment icon={Bookmark} label={t`Bookmarks`} tab="bookmarks" count={bookmarkCount} />
-            </Tabs.Tab>
-            {xray !== null && (
-              <Tabs.Tab value="xray" data-testid="contents-tab" data-key="xray" className={tabClass}>
-                <Segment icon={BookUser} label={t`X-Ray`} tab="xray" />
-              </Tabs.Tab>
-            )}
+            <ContentsTab icon={List} label={t`Contents`} tab="contents" />
+            <ContentsTab icon={Highlighter} label={t`Highlights`} tab="highlights" count={highlightCount} />
+            <ContentsTab icon={Bookmark} label={t`Bookmarks`} tab="bookmarks" count={bookmarkCount} />
+            {xray !== null && <ContentsTab icon={BookUser} label={t`X-Ray`} tab="xray" />}
           </Tabs.List>
         )}
         <Tabs.Panel value="contents" className="flex min-h-0 flex-1 flex-col outline-none">

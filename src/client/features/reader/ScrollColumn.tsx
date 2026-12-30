@@ -367,6 +367,105 @@ function NextPageStatus({ loading, onRetry }: { loading: boolean; onRetry: () =>
   )
 }
 
+/** Reconciles the mounted column when the route moves to another page, resetting or scrolling as navigation intent dictates. */
+function useColumnRouteSync({
+  view,
+  columnRef,
+  scrollTarget,
+  intent,
+  dropHeld,
+  placeOnReturn,
+  holdPlace,
+  putAtPlace,
+  endSelfScroll,
+  setColumn,
+  scrollToPage,
+}: {
+  view: ReaderView
+  columnRef: React.RefObject<Column>
+  scrollTarget: React.RefObject<string | null>
+  intent: ColumnIntent
+  dropHeld: () => void
+  placeOnReturn: (href: string) => Place | null
+  holdPlace: (place: Place | null) => void
+  putAtPlace: () => boolean
+  endSelfScroll: () => void
+  setColumn: (next: Column) => void
+  scrollToPage: (href: string) => void
+}) {
+  const hash = useRouterState({ select: (state) => state.location.hash })
+  const seenPath = useRef(view.canonicalPath)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per route page.
+  useEffect(() => {
+    if (seenPath.current === view.canonicalPath) return
+    seenPath.current = view.canonicalPath
+    dropHeld()
+    const arrival = intent.arrival(view.canonicalPath)
+    const change = onRouteChange(columnRef.current, view, arrival === 'leave')
+    const toHighlight = /^#?highlight-/.test(hash)
+    const returnPlace = toHighlight ? null : placeOnReturn(view.canonicalPath)
+    holdPlace(returnPlace)
+    if (change.kind === 'reset') {
+      endSelfScroll()
+      scrollTarget.current = null
+      setColumn(change.column)
+      if (!toHighlight && !returnPlace) window.scrollTo({ top: 0 })
+      return
+    }
+    if (change.kind === 'scroll' && arrival === 'place' && !toHighlight && !putAtPlace()) {
+      const page = columnRef.current.pages[change.index]
+      if (page) scrollToPage(page.href)
+    }
+  }, [view.canonicalPath])
+}
+
+function ColumnPageArticle({
+  page,
+  first,
+  articles,
+  onFootnote,
+  onRoot,
+  corner,
+}: {
+  page: ColumnPage
+  first: boolean
+  articles: React.RefObject<Map<string, HTMLElement>>
+  onFootnote: (path: string, id: string) => void
+  onRoot: OnRoot
+  corner: React.ReactNode
+}) {
+  const { i18n } = useLingui()
+  const label = pageName(i18n, page.view)
+  return (
+    <div>
+      {!first && (
+        <p
+          aria-hidden
+          className="border-t border-r-line py-2 text-center font-sans text-[12px] text-r-muted tabular md:hidden"
+        >
+          {label}
+        </p>
+      )}
+      <article
+        ref={(el) => {
+          if (!el) return
+          articles.current.set(page.href, el)
+          return () => {
+            if (articles.current.get(page.href) === el) articles.current.delete(page.href)
+          }
+        }}
+        data-page-href={page.href}
+        data-testid="reader-page"
+        data-key={page.href}
+        aria-label={label}
+        className={cn(ARTICLE_CLASS, first ? 'md:mt-12 fullscreen:md:mt-6' : 'md:mt-6')}
+      >
+        <PageBody view={page.view} onFootnote={(id) => onFootnote(page.href, id)} onRoot={onRoot} corner={corner} />
+      </article>
+    </div>
+  )
+}
+
 export function ScrollColumn({
   view,
   areaRef,
@@ -386,10 +485,8 @@ export function ScrollColumn({
   intent: ColumnIntent
   handle: React.RefObject<ColumnHandle | null>
 }) {
-  const { i18n } = useLingui()
   /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
   const reduce = useReducedMotionConfig()
-  const hash = useRouterState({ select: (s) => s.location.hash })
   const [column, setColumnState] = useState<Column>(() => columnAt(view))
   const columnRef = useRef(column)
   const setColumn = useCallback((next: Column) => {
@@ -493,29 +590,19 @@ export function ScrollColumn({
     intent,
   })
 
-  const seenPath = useRef(view.canonicalPath)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per route page.
-  useEffect(() => {
-    if (seenPath.current === view.canonicalPath) return
-    seenPath.current = view.canonicalPath
-    dropHeld()
-    const arrival = intent.arrival(view.canonicalPath)
-    const change = onRouteChange(columnRef.current, view, arrival === 'leave')
-    const toHighlight = /^#?highlight-/.test(hash)
-    const returnPlace = toHighlight ? null : placeOnReturn(view.canonicalPath)
-    holdPlace(returnPlace)
-    if (change.kind === 'reset') {
-      endSelfScroll()
-      scrollTarget.current = null
-      setColumn(change.column)
-      if (!toHighlight && !returnPlace) window.scrollTo({ top: 0 })
-      return
-    }
-    if (change.kind === 'scroll' && arrival === 'place' && !toHighlight && !putAtPlace()) {
-      const page = columnRef.current.pages[change.index]
-      if (page) scrollToPage(page.href)
-    }
-  }, [view.canonicalPath])
+  useColumnRouteSync({
+    view,
+    columnRef,
+    scrollTarget,
+    intent,
+    dropHeld,
+    placeOnReturn,
+    holdPlace,
+    putAtPlace,
+    endSelfScroll,
+    setColumn,
+    scrollToPage,
+  })
 
   const sentinel = useRef<HTMLDivElement>(null)
   const canLoadNext = nextHref(column) !== null && !column.loading && column.failed !== 'next'
@@ -539,37 +626,15 @@ export function ScrollColumn({
       >
         {canLoadPrev && <LoadEarlierButton loading={column.loading === 'prev'} onClick={() => void load('prev')} />}
         {column.pages.map((page, i) => (
-          <div key={page.href}>
-            {i > 0 && (
-              <p
-                aria-hidden
-                className="border-t border-r-line py-2 text-center font-sans text-[12px] text-r-muted tabular md:hidden"
-              >
-                {pageName(i18n, page.view)}
-              </p>
-            )}
-            <article
-              ref={(el) => {
-                if (!el) return
-                articles.current.set(page.href, el)
-                return () => {
-                  if (articles.current.get(page.href) === el) articles.current.delete(page.href)
-                }
-              }}
-              data-page-href={page.href}
-              data-testid="reader-page"
-              data-key={page.href}
-              aria-label={pageName(i18n, page.view)}
-              className={cn(ARTICLE_CLASS, i === 0 ? 'md:mt-12 fullscreen:md:mt-6' : 'md:mt-6')}
-            >
-              <PageBody
-                view={page.view}
-                onFootnote={(id) => onFootnote(page.href, id)}
-                onRoot={onRoot}
-                corner={corner(page.view)}
-              />
-            </article>
-          </div>
+          <ColumnPageArticle
+            key={page.href}
+            page={page}
+            first={i === 0}
+            articles={articles}
+            onFootnote={onFootnote}
+            onRoot={onRoot}
+            corner={corner(page.view)}
+          />
         ))}
         <div ref={sentinel} aria-hidden />
         {(column.loading === 'next' || column.failed === 'next') && (

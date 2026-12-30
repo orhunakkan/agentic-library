@@ -1,11 +1,8 @@
 import { Popover } from '@base-ui/react/popover'
-import { Switch } from '@base-ui/react/switch'
-import type { MessageDescriptor } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, Minus, Plus, ScrollText } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { recapOffersOn, setRecapOffers } from '~/client/features/ask/recap-offer'
-import { switchRoot, switchThumb } from '~/client/features/ask-voice/MicButton'
 import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMediaQuery } from '~/client/lib/use-media-query'
@@ -50,6 +47,18 @@ import {
   weightChoices,
 } from './prefs'
 import { MOUSE_QUERY } from './ReadingRuler'
+import {
+  AidButton,
+  ColorField,
+  FontFileButton,
+  fontButton,
+  Group,
+  NamedRadioGroup,
+  Note,
+  RadioGroup,
+  SettingSwitch,
+  StepButton,
+} from './SettingsControls'
 
 interface Props {
   tone: Tone
@@ -171,25 +180,23 @@ export function SettingsPopover({
             />
 
             <Group label={t({ message: 'Text', comment: 'The settings for how the lines of text are set' })}>
-              {() => (
-                <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2">
+                <SettingSwitch
+                  label={t`Justify text`}
+                  testId="reader-settings-justify"
+                  checked={prefs.justify}
+                  onChange={(justify) => update({ justify })}
+                />
+                {verticalBook && (
                   <SettingSwitch
-                    label={t`Justify text`}
-                    testId="reader-settings-justify"
-                    checked={prefs.justify}
-                    onChange={(justify) => update({ justify })}
+                    label={t`Vertical text`}
+                    hint={t`In lines from top to bottom, read from right to left.`}
+                    testId="reader-settings-vertical"
+                    checked={prefs.vertical}
+                    onChange={(isVertical) => update({ vertical: isVertical })}
                   />
-                  {verticalBook && (
-                    <SettingSwitch
-                      label={t`Vertical text`}
-                      hint={t`In lines from top to bottom, read from right to left.`}
-                      testId="reader-settings-vertical"
-                      checked={prefs.vertical}
-                      onChange={(isVertical) => update({ vertical: isVertical })}
-                    />
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </Group>
 
             <NamedRadioGroup
@@ -241,22 +248,20 @@ export function SettingsPopover({
               label={t({ message: 'Display', comment: 'The settings for the kind of screen the book is read on' })}
               last={!showPanel && !offersRecap}
             >
-              {() => (
-                <SettingSwitch
-                  label={t`E-ink display`}
-                  hint={t`Black on white, no animation, larger buttons. For Boox and other e-ink tablets.`}
-                  testId="reader-settings-eink"
-                  checked={prefs.eink}
-                  onChange={(eink) => update({ eink })}
-                />
-              )}
+              <SettingSwitch
+                label={t`E-ink display`}
+                hint={t`Black on white, no animation, larger buttons. For Boox and other e-ink tablets.`}
+                testId="reader-settings-eink"
+                checked={prefs.eink}
+                onChange={(eink) => update({ eink })}
+              />
             </Group>
 
             {showPanel && <PanelToggleSection prefs={prefs} update={update} last={!offersRecap} />}
 
             {offersRecap && (
               <Group label={t({ message: 'Ask', comment: 'The settings for Ask this book' })} last>
-                {() => <RecapSwitch />}
+                <RecapSwitch />
               </Group>
             )}
 
@@ -367,52 +372,50 @@ function FontSizeSection({ prefs, update }: { prefs: ReaderPrefs; update: (patch
   const { fontSize } = prefs
   return (
     <Group label={t`Font size`}>
-      {() => (
-        <div className="flex items-center gap-3">
-          <StepButton
-            label={t`Decrease font size`}
-            testId="reader-settings-font-smaller"
-            disabled={sizeIndex <= 0}
-            onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, -1) })}
-          >
-            <Minus className="size-4" />
-            <span className="font-serif text-[13px]">
-              {t({
-                message: 'A',
-                comment: 'A capital letter, small, on the button that makes the text smaller',
-              })}
-            </span>
-          </StepButton>
-          <div className="flex flex-1 items-center gap-1" aria-hidden>
-            {FONT_SIZES.map((size, i) => (
-              <span
-                key={size}
-                className={cn(
-                  'h-1 flex-1 rounded-full transition',
-                  i <= sizeIndex ? 'bg-r-accent' : 'bg-r-line eink:bg-r-paper eink:ring-1 eink:ring-r-ink',
-                )}
-              />
-            ))}
-          </div>
-          <StepButton
-            label={t`Increase font size`}
-            testId="reader-settings-font-larger"
-            disabled={sizeIndex >= FONT_SIZES.length - 1}
-            onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, 1) })}
-          >
-            <span className="font-serif text-[17px]">
-              {t({
-                message: 'A',
-                comment: 'A capital letter, large, on the button that makes the text larger',
-              })}
-            </span>
-            <Plus className="size-4" />
-          </StepButton>
-          <span className="sr-only" aria-live="polite" data-testid="reader-settings-font-size">
-            {t`Font size ${fontSize} pixels`}
+      <div className="flex items-center gap-3">
+        <StepButton
+          label={t`Decrease font size`}
+          testId="reader-settings-font-smaller"
+          disabled={sizeIndex <= 0}
+          onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, -1) })}
+        >
+          <Minus className="size-4" />
+          <span className="font-serif text-[13px]">
+            {t({
+              message: 'A',
+              comment: 'A capital letter, small, on the button that makes the text smaller',
+            })}
           </span>
+        </StepButton>
+        <div className="flex flex-1 items-center gap-1" aria-hidden>
+          {FONT_SIZES.map((size, i) => (
+            <span
+              key={size}
+              className={cn(
+                'h-1 flex-1 rounded-full transition',
+                i <= sizeIndex ? 'bg-r-accent' : 'bg-r-line eink:bg-r-paper eink:ring-1 eink:ring-r-ink',
+              )}
+            />
+          ))}
         </div>
-      )}
+        <StepButton
+          label={t`Increase font size`}
+          testId="reader-settings-font-larger"
+          disabled={sizeIndex >= FONT_SIZES.length - 1}
+          onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, 1) })}
+        >
+          <span className="font-serif text-[17px]">
+            {t({
+              message: 'A',
+              comment: 'A capital letter, large, on the button that makes the text larger',
+            })}
+          </span>
+          <Plus className="size-4" />
+        </StepButton>
+        <span className="sr-only" aria-live="polite" data-testid="reader-settings-font-size">
+          {t`Font size ${fontSize} pixels`}
+        </span>
+      </div>
     </Group>
   )
 }
@@ -506,39 +509,37 @@ function ReadingAidsSection({
 
   return (
     <Group label={t({ message: 'Reading aids', comment: 'The settings that help a reader follow the text' })}>
-      {() => (
-        <div className="flex flex-col gap-2">
-          <SettingSwitch
-            label={t`Reading ruler`}
-            hint={rulerHint()}
-            testId="reader-settings-ruler"
-            checked={prefs.ruler}
-            onChange={(ruler) => update({ ruler })}
+      <div className="flex flex-col gap-2">
+        <SettingSwitch
+          label={t`Reading ruler`}
+          hint={rulerHint()}
+          testId="reader-settings-ruler"
+          checked={prefs.ruler}
+          onChange={(ruler) => update({ ruler })}
+        />
+        {onAutoScroll && (
+          <AidButton
+            label={t({ message: 'Auto-scroll', comment: 'Starts moving the page down by itself' })}
+            testId="reader-settings-auto-scroll"
+            off={autoScrollDisabledReason()}
+            onClick={() => {
+              onOpenChange(false)
+              onAutoScroll()
+            }}
           />
-          {onAutoScroll && (
-            <AidButton
-              label={t({ message: 'Auto-scroll', comment: 'Starts moving the page down by itself' })}
-              testId="reader-settings-auto-scroll"
-              off={autoScrollDisabledReason()}
-              onClick={() => {
-                onOpenChange(false)
-                onAutoScroll()
-              }}
-            />
-          )}
-          {onSpeedRead && (
-            <AidButton
-              label={t({ message: 'Speed read', comment: 'Opens the page shown one word at a time' })}
-              testId="reader-settings-speed-read"
-              off={playing ? t`Pause listening first.` : null}
-              onClick={() => {
-                onOpenChange(false)
-                onSpeedRead()
-              }}
-            />
-          )}
-        </div>
-      )}
+        )}
+        {onSpeedRead && (
+          <AidButton
+            label={t({ message: 'Speed read', comment: 'Opens the page shown one word at a time' })}
+            testId="reader-settings-speed-read"
+            off={playing ? t`Pause listening first.` : null}
+            onClick={() => {
+              onOpenChange(false)
+              onSpeedRead()
+            }}
+          />
+        )}
+      </div>
     </Group>
   )
 }
@@ -555,35 +556,31 @@ function PanelToggleSection({
   const { t } = useLingui()
   return (
     <Group label={t`Panel`} last={last}>
-      {() => (
-        <button
-          type="button"
-          data-testid="reader-settings-panel"
-          aria-pressed={!prefs.sidebarHidden}
-          onClick={() => update({ sidebarHidden: !prefs.sidebarHidden })}
-          className="flex w-full items-center justify-between rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px] transition hover:border-r-accent/50"
+      <button
+        type="button"
+        data-testid="reader-settings-panel"
+        aria-pressed={!prefs.sidebarHidden}
+        onClick={() => update({ sidebarHidden: !prefs.sidebarHidden })}
+        className="flex w-full items-center justify-between rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px] transition hover:border-r-accent/50"
+      >
+        {t`Contents panel`}
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
+            prefs.sidebarHidden
+              ? 'bg-r-line text-r-muted eink:bg-r-paper eink:ring-1 eink:ring-r-ink'
+              : 'bg-r-accent text-r-paper',
+          )}
         >
-          {t`Contents panel`}
-          <span
-            className={cn(
-              'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
-              prefs.sidebarHidden
-                ? 'bg-r-line text-r-muted eink:bg-r-paper eink:ring-1 eink:ring-r-ink'
-                : 'bg-r-accent text-r-paper',
-            )}
-          >
-            {prefs.sidebarHidden ? t`Off` : t`On`}
-          </span>
-        </button>
-      )}
+          {prefs.sidebarHidden ? t`Off` : t`On`}
+        </span>
+      </button>
     </Group>
   )
 }
 
 /** The choice of the reader's own font, beside the built-in fonts' names. */
 const OWN = 'own'
-
-const FONT_FILES = '.ttf,.otf,.woff,.woff2'
 
 /** What each of the own font's controls is called in tests, and where the focus goes when one takes another's place. */
 const OWN_FONT_IDS = {
@@ -729,46 +726,6 @@ function InstalledOwnFontControls({
   )
 }
 
-const fontButton =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-r-line px-3.5 py-2 text-[13.5px] transition hover:border-r-accent/50 eink:min-h-12'
-
-/** A file input that looks like the buttons beside it, its label. */
-function FontFileButton({
-  testId,
-  hintId,
-  onChoose,
-  children,
-}: {
-  testId: string
-  hintId?: string
-  onChoose: (file: File, input: HTMLInputElement) => void
-  children: React.ReactNode
-}) {
-  return (
-    <label
-      className={cn(
-        fontButton,
-        'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
-      )}
-    >
-      {children}
-      <input
-        type="file"
-        accept={FONT_FILES}
-        data-testid={testId}
-        aria-describedby={hintId}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          if (file) onChoose(file, event.currentTarget)
-          /** So choosing the same file again, after a problem, is a change too. */
-          event.currentTarget.value = ''
-        }}
-        className="sr-only"
-      />
-    </label>
-  )
-}
-
 /**
  * The custom theme's paper and text colours, with how far apart they are. A colour applies when the picker commits it
  * (its `change`), not at every step of a drag (each `input`), so dragging repaints only these fields. A pair under
@@ -832,46 +789,6 @@ function CustomColorFields({ colors, onChange }: { colors: CustomColors; onChang
   )
 }
 
-/**
- * A native colour picker with its label. React's `onChange` on an input is the DOM's `input`, which fires at each step
- * of a drag, so the `change` the picker fires once a colour is chosen is listened for on the element itself.
- */
-function ColorField({
-  label,
-  testId,
-  value,
-  onInput,
-  onCommit,
-}: {
-  label: string
-  testId: string
-  value: string
-  onInput: (value: string) => void
-  onCommit: (value: string) => void
-}) {
-  const field = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    const input = field.current
-    if (!input) return
-    const committed = () => onCommit(input.value.toLowerCase())
-    input.addEventListener('change', committed)
-    return () => input.removeEventListener('change', committed)
-  }, [onCommit])
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-r-line px-3 py-1.5 text-[13.5px] eink:min-h-12">
-      {label}
-      <input
-        ref={field}
-        type="color"
-        data-testid={testId}
-        value={value}
-        onChange={(event) => onInput(event.target.value.toLowerCase())}
-        className="h-8 w-10 cursor-pointer rounded-md border border-r-line bg-transparent"
-      />
-    </label>
-  )
-}
-
 /** The recap offer's on/off switch, kept in this browser like the Ask panel's place. */
 function RecapSwitch() {
   const { t } = useLingui()
@@ -886,243 +803,5 @@ function RecapSwitch() {
         setRecapOffers(browserStorage(), next)
       }}
     />
-  )
-}
-
-/** An on/off setting: its name, with the switch at the end of the row, and a line on what it does if it needs one. */
-function SettingSwitch({
-  label,
-  hint,
-  testId,
-  checked,
-  onChange,
-}: {
-  label: string
-  hint?: string
-  testId: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  const hintId = useId()
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
-    <label className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
-      <span className="flex flex-col gap-0.5">
-        {label}
-        {hint && (
-          <span id={hintId} className="text-[12.5px] leading-snug text-r-muted">
-            {hint}
-          </span>
-        )}
-      </span>
-      <Switch.Root
-        checked={checked}
-        onCheckedChange={onChange}
-        aria-label={label}
-        aria-describedby={hint ? hintId : undefined}
-        data-testid={testId}
-        className={switchRoot}
-      >
-        <Switch.Thumb className={switchThumb} />
-      </Switch.Root>
-    </label>
-  )
-}
-
-/** A line below a group of choices that says what doesn't follow them. */
-function Note({ children }: { children: React.ReactNode }) {
-  return <p className="mt-2 text-[12.5px] leading-snug text-r-muted">{children}</p>
-}
-
-/**
- * A reading aid that starts from the settings, as a button; while it can't start, it is disabled, with why below it.
- */
-function AidButton({
-  label,
-  testId,
-  off,
-  onClick,
-}: {
-  label: string
-  testId: string
-  off: string | null
-  onClick: () => void
-}) {
-  const offId = useId()
-  return (
-    <div>
-      <button
-        type="button"
-        data-testid={testId}
-        disabled={off !== null}
-        aria-describedby={off ? offId : undefined}
-        onClick={onClick}
-        className="flex min-h-11 w-full items-center rounded-xl border border-r-line px-3.5 py-2.5 text-start text-[13.5px] transition hover:border-r-accent/50 disabled:cursor-default disabled:opacity-50 disabled:hover:border-r-line eink:min-h-12"
-      >
-        {label}
-      </button>
-      {off && (
-        <p id={offId} className="mt-1 px-1 text-[12.5px] leading-snug text-r-muted">
-          {off}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function Group({
-  label,
-  children,
-  last,
-}: {
-  label: string
-  children: (labelId: string) => React.ReactNode
-  last?: boolean
-}) {
-  const id = useId()
-  return (
-    <div className={cn(!last && 'mb-5')}>
-      <p id={id} className="mb-2 text-[11px] font-bold tracking-[0.12em] text-r-muted uppercase">
-        {label}
-      </p>
-      {children(id)}
-    </div>
-  )
-}
-
-function NamedRadioGroup<V extends string, Option extends { value: V; label: string }>({
-  names,
-  ...props
-}: Omit<Parameters<typeof RadioGroup<V, Option>>[0], 'children'> & {
-  names: Record<V, MessageDescriptor>
-}) {
-  const { t } = useLingui()
-  return <RadioGroup {...props}>{(option) => <span className="text-[13px]">{t(names[option.value])}</span>}</RadioGroup>
-}
-
-function RadioGroup<V extends string, O extends { value: V; label: string }>({
-  label,
-  name,
-  testId,
-  options,
-  value,
-  disabled = [],
-  onChange,
-  columns = 3,
-  last,
-  footer,
-  children,
-}: {
-  label: string
-  name: string
-  testId: string
-  options: readonly O[]
-  value: V
-  /** The choices that can't be made now; the footer says why. */
-  disabled?: readonly V[]
-  onChange: (value: V) => void
-  columns?: 2 | 3
-  last?: boolean
-  /** What shows below the choices, such as the fields for the chosen one. */
-  footer?: React.ReactNode
-  children: (option: O) => React.ReactNode
-}) {
-  return (
-    <Group label={label} last={last}>
-      {(labelId) => (
-        <>
-          <div
-            role="radiogroup"
-            data-testid={testId}
-            aria-labelledby={labelId}
-            className={cn('grid gap-2', columns === 2 ? 'grid-cols-2' : 'grid-cols-3')}
-          >
-            {options.map((option) => (
-              <RadioTile
-                key={option.value}
-                name={name}
-                testId={`${testId}-option`}
-                value={option.value}
-                checked={value === option.value}
-                disabled={disabled.includes(option.value)}
-                onChange={() => onChange(option.value)}
-              >
-                {children(option)}
-              </RadioTile>
-            ))}
-          </div>
-          {footer}
-        </>
-      )}
-    </Group>
-  )
-}
-
-function RadioTile({
-  name,
-  testId,
-  value,
-  checked,
-  disabled = false,
-  onChange,
-  children,
-}: {
-  name: string
-  testId: string
-  value: string
-  checked: boolean
-  disabled?: boolean
-  onChange: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <label
-      className={cn(
-        'flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition eink:min-h-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
-        checked
-          ? 'border-r-accent bg-r-accent text-r-paper forced-colors:bg-[SelectedItem] forced-colors:text-[SelectedItemText] forced-colors:forced-color-adjust-none'
-          : cn('border-r-line', !disabled && 'hover:border-r-accent/50'),
-        disabled ? 'cursor-default opacity-50' : 'cursor-pointer',
-      )}
-    >
-      <input
-        type="radio"
-        name={name}
-        data-testid={testId}
-        data-key={value}
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        className="sr-only"
-      />
-      {children}
-    </label>
-  )
-}
-
-function StepButton({
-  label,
-  testId,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  testId: string
-  disabled: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex h-11 items-center gap-0.5 rounded-xl border border-r-line px-2.5 transition hover:border-r-accent/50 disabled:opacity-35 eink:h-12"
-    >
-      {children}
-    </button>
   )
 }

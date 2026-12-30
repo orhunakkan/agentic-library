@@ -49,7 +49,7 @@ import { browserStorage } from '~/client/lib/storage-keys'
 import { useMediaQuery } from '~/client/lib/use-media-query'
 import { useOnline } from '~/client/lib/use-online'
 import { getOverlayClips } from '~/server/account-functions'
-import type { OverlayClip } from '~/shared/audiobooks/overlay'
+import type { OverlayClip, OverlayState } from '~/shared/audiobooks/overlay'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import type { NavTarget } from '~/shared/content/navigation'
 import { toStored } from '~/shared/content/position'
@@ -508,35 +508,15 @@ export function Reader({
     reduce,
   })
 
-  const { canReadAloud, readingHere, readAloudHere, readAloudFrom, stopFollowing, voicePlacesPage } = useVoiceOnPage({
-    view,
-    roots,
-    viewFor,
-    embedded,
-    column: scrollMode ? column : null,
-    intent,
-    reveal: spread.revealRange,
-  })
-  const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
-  const narrated = useNarratedClip(audio, overlayClips)
-  const { canListen, listeningHere, listenHere, followed, follow } = useListenHere({
+  const narration = useReaderNarration({
     view,
     audio,
     embedded,
-    intent,
-    byClip: narrated !== null,
-  })
-  const { listensAt, listenFrom } = useOverlayFollow({
-    view,
-    audio,
-    clips: overlayClips,
-    narrated,
+    offline,
     roots,
     viewFor,
     column: scrollMode ? column : null,
     intent,
-    followed,
-    follow,
     reveal: spread.revealRange,
   })
 
@@ -545,7 +525,7 @@ export function Reader({
     scrollMode,
     column,
     intent,
-    stopFollowing,
+    stopFollowing: narration.stopFollowing,
     moveSpread: spread.move,
     reduce,
   })
@@ -593,8 +573,8 @@ export function Reader({
     reduce,
     highlightItems: highlights.items,
     blockInView,
-    stopFollowing,
-    follow,
+    stopFollowing: narration.stopFollowing,
+    follow: narration.follow,
   })
   const readerAsk = useReaderAsk({
     view,
@@ -706,7 +686,7 @@ export function Reader({
     column,
     roots,
     intent,
-    voicePlacesPage,
+    voicePlacesPage: narration.voicePlacesPage,
     carryPlace: spread.carryPlace,
     update,
     setTocOpen,
@@ -741,6 +721,22 @@ export function Reader({
     onSpeedRead: speed.open,
   }
 
+  const actions: ReaderActionsProps = {
+    canListen: narration.canListen,
+    listeningHere: narration.listeningHere,
+    onListenHere: narration.listenHere,
+    canReadAloud: narration.canReadAloud,
+    readingHere: narration.readingHere,
+    onReadAloudHere: narration.readAloudHere,
+    offline,
+    onToggleAsk: readerAsk.toggle,
+    notesEnabled: readerNotes.enabled,
+    notesHere: readerNotes.here,
+    onToggleNotes: readerNotes.toggle,
+    settingsProps,
+    onToggleFullscreen: toggleFullscreen,
+  }
+
   const tocTabs = (onNavigate?: () => void) => ({
     tab: tocTab,
     onTab: setTocTab,
@@ -762,7 +758,7 @@ export function Reader({
         <BookmarksTab
           api={bookmarks}
           audio={listening}
-          canPlay={canReadAloud}
+          canPlay={narration.canReadAloud}
           view={view}
           onNavigate={onNavigate}
           offline={offline && !marksOffline}
@@ -780,7 +776,7 @@ export function Reader({
       data-tone={view.book.tone}
       className="min-h-[calc(100dvh-var(--site-nav-h))] bg-r-page text-r-ink transition-colors duration-300"
       onClickCapture={(event) => {
-        if ((event.target as HTMLElement).closest?.('a[href^="/"]')) stopFollowing()
+        if ((event.target as HTMLElement).closest?.('a[href^="/"]')) narration.stopFollowing()
         scrollToLinked(event)
       }}
     >
@@ -798,21 +794,9 @@ export function Reader({
         tocOpen={tocOpen}
         onOpenContents={openContents}
         onShare={share}
-        canListen={canListen}
-        listeningHere={listeningHere}
-        onListenHere={listenHere}
-        canReadAloud={canReadAloud}
-        readingHere={readingHere}
-        onReadAloudHere={readAloudHere}
-        offline={offline}
         askExpanded={readerAsk.askSheetOpen}
-        onToggleAsk={readerAsk.toggle}
-        notesEnabled={readerNotes.enabled}
-        notesHere={readerNotes.here}
         notesExpanded={readerNotes.sheetOpen}
-        onToggleNotes={readerNotes.toggle}
-        settingsProps={settingsProps}
-        onToggleFullscreen={toggleFullscreen}
+        actions={actions}
       />
 
       <div className="flex">
@@ -824,140 +808,55 @@ export function Reader({
           <TocPanel view={view} onCollapse={() => update({ sidebarHidden: true })} {...tocTabs()} />
         </aside>
 
-        <div className={cn('relative min-w-0 flex-1', !spread.layout && 'pb-[calc(60px+var(--player-h)+40px)]')}>
-          <ReaderFloatingControls
-            onShowContents={() => {
-              setTocTab('contents')
-              update({ sidebarHidden: false })
-            }}
-            canListen={canListen}
-            listeningHere={listeningHere}
-            onListenHere={listenHere}
-            canReadAloud={canReadAloud}
-            readingHere={readingHere}
-            onReadAloudHere={readAloudHere}
-            offline={offline}
-            askButtonRef={readerAsk.buttonRef}
-            askOpen={prefs.askOpen}
-            onToggleAsk={readerAsk.toggle}
-            notesEnabled={readerNotes.enabled}
-            notesHere={readerNotes.here}
-            notesOpen={readerNotes.open}
-            onToggleNotes={readerNotes.toggle}
-            settingsProps={settingsProps}
-            fullscreen={fullscreen}
-            onToggleFullscreen={toggleFullscreen}
-          />
-
-          <ReadElsewhere view={view} signedIn={signedIn} embedded={embedded} />
-          <RecapOffer
-            view={view}
-            signedIn={signedIn}
-            online={online}
-            offline={offline}
-            embedded={embedded}
-            onRecap={readerAsk.recap}
-          />
-          <RunCodeContext.Provider value={runCode}>
-            {scrollMode ? (
-              <ScrollColumn
-                view={view}
-                areaRef={readingArea}
-                onRoot={onRoot}
-                onFootnote={(path, id) => setFootnoteAt({ kind: 'paged', path, id })}
-                corner={ribbonFor}
-                onPages={setColumnPages}
-                intent={columnIntent}
-                handle={column}
-              />
-            ) : (
-              <Page
-                view={view}
-                turn={turn}
-                onFootnote={(id) => setFootnoteAt({ kind: 'paged', path: view.canonicalPath, id })}
-                onSwipe={(direction) => !readerNotes.writing && step(direction, 'page')}
-                onTap={tapPage}
-                areaRef={readingArea}
-                onRoot={onRoot}
-                corner={ribbonFor(view)}
-                spread={spread.layout}
-                vertical={vertical}
-              />
-            )}
-          </RunCodeContext.Provider>
-          {signedIn && !offline && !embedded && (
-            <InkStrips
-              links={readerNotes.notes.links}
-              roots={roots}
-              views={mounted}
-              pageColor={readerNotes.notes.pageColor}
-              bookTitle={view.book.title}
-              writer={readerNotes.writer}
-              canWrite={readerNotes.enabled}
-              openBeside={readerNotes.openBeside}
-              onOpenNote={readerNotes.openStripNote}
-              onReveal={readerNotes.revealStrip}
-              onStayed={() => intent.send({ type: 'turnFailed' })}
-            />
-          )}
-          {(!offline || marksOffline) && (
-            <SelectionToolbar
-              area={readingArea}
-              rootOf={rootOf}
-              highlighting={!embedded}
-              onAsk={offline ? undefined : readerAsk.askAbout}
-              onExplain={offline ? undefined : readerAsk.explain}
-              explainDisabled={readerAsk.busy}
-              onHighlight={readerHighlights.highlightSelection}
-              onReadAloud={canReadAloud ? readAloudFrom : undefined}
-              listensAt={embedded ? undefined : listensAt}
-              onListen={listenFrom}
-              lang={view.book.language}
-              onLookUp={
-                embedded || offline
-                  ? undefined
-                  : (selected) => {
-                      document.getSelection()?.removeAllRanges()
-                      lookup.open(selected, positionOf((selected.path ? viewFor(selected.path) : null) ?? view))
-                    }
-              }
-              onWrite={readerNotes.enabled ? readerNotes.writeBelowSelection : undefined}
-            />
-          )}
-
-          {prefs.ruler && (
-            <ReadingRuler
-              band={freeBand}
-              lineHeight={prefs.fontSize * LEADING_VALUES[prefs.leading]}
-              vertical={vertical}
-            />
-          )}
-          <AutoScrollBar scroller={autoScroll} />
-          <SpeedReader
-            open={speed.active}
-            source={speed.source}
-            lang={view.book.language}
-            dir={view.book.direction}
-            atBookEnd={speed.atBookEnd}
-            onNextPage={speed.nextPage}
-            onClose={speed.close}
-          />
-          <SideArrows
-            view={view}
-            progression={progression}
-            vertical={vertical}
-            step={(direction) => step(direction, 'page')}
-            more={spread.more}
-          />
-          <PictureViewer picture={picture} onClose={closePicture} />
-          <RunDialog
-            target={runTarget}
-            access={runAccess(viewer)}
-            edits={runEdits}
-            session={runSession}
-            onClose={() => setRunTarget(null)}
-          />
-        </div>
+        <ReaderStage
+          view={view}
+          signedIn={signedIn}
+          online={online}
+          offline={offline}
+          embedded={embedded}
+          marksOffline={marksOffline}
+          prefs={prefs}
+          vertical={vertical}
+          progression={progression}
+          scrollMode={scrollMode}
+          turn={turn}
+          fullscreen={fullscreen}
+          readingArea={readingArea}
+          column={column}
+          columnIntent={columnIntent}
+          setColumnPages={setColumnPages}
+          mounted={mounted}
+          roots={roots}
+          onRoot={onRoot}
+          viewFor={viewFor}
+          rootOf={rootOf}
+          intent={intent}
+          spread={spread}
+          narration={narration}
+          readerHighlights={readerHighlights}
+          readerNotes={readerNotes}
+          readerAsk={readerAsk}
+          lookup={lookup}
+          autoScroll={autoScroll}
+          speed={speed}
+          step={step}
+          tapPage={tapPage}
+          ribbonFor={ribbonFor}
+          onFootnote={setFootnoteAt}
+          onShowContents={() => {
+            setTocTab('contents')
+            update({ sidebarHidden: false })
+          }}
+          actions={actions}
+          runCode={runCode}
+          runTarget={runTarget}
+          runAccessLevel={runAccess(viewer)}
+          runEdits={runEdits}
+          runSession={runSession}
+          onCloseRun={() => setRunTarget(null)}
+          picture={picture}
+          onClosePicture={closePicture}
+        />
 
         <ReaderRightPanels offline={offline} readerAsk={readerAsk} readerNotes={readerNotes} />
       </div>
@@ -972,12 +871,435 @@ export function Reader({
         onProgressMode={(progress) => update({ progress })}
       />
 
-      <ContentsDrawer
+      <ReaderSheets
         view={view}
-        open={tocOpen && !desktop}
-        onOpenChange={setTocOpen}
-        {...tocTabs(() => setTocOpen(false))}
+        signedIn={signedIn}
+        offline={offline}
+        desktop={desktop}
+        tocOpen={tocOpen}
+        onTocOpenChange={setTocOpen}
+        tocTabs={tocTabs(() => setTocOpen(false))}
+        highlights={highlights}
+        readerHighlights={readerHighlights}
+        lookup={lookup}
+        openNote={openNote}
+        onCloseFootnote={() => setFootnoteAt(null)}
+        readerAsk={readerAsk}
+        readerNotes={readerNotes}
       />
+    </div>
+  )
+}
+
+interface ReaderActionsProps {
+  canListen: boolean
+  listeningHere: boolean
+  onListenHere: () => void
+  canReadAloud: boolean
+  readingHere: boolean
+  onReadAloudHere: () => void
+  offline: boolean
+  onToggleAsk: () => void
+  notesEnabled: boolean
+  notesHere: boolean
+  onToggleNotes: () => void
+  settingsProps: ReaderSettingsProps
+  onToggleFullscreen: () => void
+}
+
+function ReaderActionControls({
+  where,
+  askExpanded,
+  notesExpanded,
+  askButtonRef,
+  actions,
+}: {
+  where: 'toolbar' | 'floating'
+  askExpanded: boolean
+  notesExpanded: boolean
+  askButtonRef?: React.RefObject<HTMLButtonElement | null>
+  actions: ReaderActionsProps
+}) {
+  const { t } = useLingui()
+  const compact = where === 'toolbar'
+  const floating = where === 'floating'
+  return (
+    <>
+      {actions.canListen && (
+        <ListenButton listening={actions.listeningHere} onClick={actions.onListenHere} compact={compact} />
+      )}
+      {actions.canReadAloud && (
+        <ReadAloudButton reading={actions.readingHere} onClick={actions.onReadAloudHere} compact={compact} />
+      )}
+      {actions.offline ? (
+        <OfflineChip />
+      ) : (
+        <AskButton ref={askButtonRef} onClick={actions.onToggleAsk} expanded={askExpanded} compact={compact} />
+      )}
+      <NotesChromeButton
+        where={where}
+        enabled={actions.notesEnabled}
+        notesHere={actions.notesHere}
+        expanded={notesExpanded}
+        onClick={actions.onToggleNotes}
+      />
+      <ReaderSettingsPopover where={where} {...actions.settingsProps} />
+      <IconButton
+        label={t`Read fullscreen`}
+        title={floating ? t`Read fullscreen — hide menus` : undefined}
+        data-testid="reader-fullscreen"
+        onClick={actions.onToggleFullscreen}
+        bordered={floating}
+      >
+        <Maximize className="size-[18px]" />
+      </IconButton>
+    </>
+  )
+}
+
+function ReaderMobileToolbar({
+  book,
+  tocOpen,
+  onOpenContents,
+  onShare,
+  askExpanded,
+  notesExpanded,
+  actions,
+}: {
+  book: ReaderView['book']
+  tocOpen: boolean
+  onOpenContents: () => void
+  onShare: () => void
+  askExpanded: boolean
+  notesExpanded: boolean
+  actions: ReaderActionsProps
+}) {
+  const { t } = useLingui()
+  return (
+    <div
+      data-chrome
+      className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 eink:bg-r-page px-2 backdrop-blur-md min-[900px]:hidden eink:h-[57px] eink:overflow-x-auto eink:[scrollbar-width:none]"
+    >
+      <IconButton label={t`Contents`} data-testid="reader-contents" onClick={onOpenContents} expanded={tocOpen}>
+        <List className="size-5" />
+      </IconButton>
+      <AppLink
+        href={book.href}
+        data-testid="reader-book-link"
+        className="flex min-w-0 flex-1 items-center gap-1 px-1 text-[14px] text-r-muted"
+      >
+        <ArrowLeft className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{book.title}</span>
+      </AppLink>
+      <IconButton label={t`Share`} data-testid="reader-share" onClick={onShare}>
+        <Share2 className="size-[18px]" />
+      </IconButton>
+      <ReaderActionControls where="toolbar" askExpanded={askExpanded} notesExpanded={notesExpanded} actions={actions} />
+    </div>
+  )
+}
+
+function ReaderFloatingControls({
+  onShowContents,
+  askButtonRef,
+  askOpen,
+  notesOpen,
+  fullscreen,
+  actions,
+}: {
+  onShowContents: () => void
+  askButtonRef: React.RefObject<HTMLButtonElement | null>
+  askOpen: boolean
+  notesOpen: boolean
+  fullscreen: boolean
+  actions: ReaderActionsProps
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <button
+        type="button"
+        data-chrome
+        data-testid="reader-show-contents"
+        onClick={onShowContents}
+        className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
+      >
+        <List className="size-4" aria-hidden />
+        {t`Contents`}
+      </button>
+      <div
+        data-chrome
+        className="sticky top-[calc(var(--site-nav-h)+16px)] z-20 float-right mr-4 flex items-center gap-2 max-[899px]:hidden"
+      >
+        <ReaderActionControls
+          where="floating"
+          askExpanded={askOpen}
+          notesExpanded={notesOpen}
+          askButtonRef={askButtonRef}
+          actions={actions}
+        />
+      </div>
+
+      {fullscreen && (
+        <button
+          type="button"
+          data-testid="reader-exit-fullscreen"
+          onClick={actions.onToggleFullscreen}
+          className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
+        >
+          <Minimize className="size-4" aria-hidden />
+          {t`Exit fullscreen`}
+        </button>
+      )}
+    </>
+  )
+}
+
+function ReaderStage({
+  view,
+  signedIn,
+  online,
+  offline,
+  embedded,
+  marksOffline,
+  prefs,
+  vertical,
+  progression,
+  scrollMode,
+  turn,
+  fullscreen,
+  readingArea,
+  column,
+  columnIntent,
+  setColumnPages,
+  mounted,
+  roots,
+  onRoot,
+  viewFor,
+  rootOf,
+  intent,
+  spread,
+  narration,
+  readerHighlights,
+  readerNotes,
+  readerAsk,
+  lookup,
+  autoScroll,
+  speed,
+  step,
+  tapPage,
+  ribbonFor,
+  onFootnote,
+  onShowContents,
+  actions,
+  runCode,
+  runTarget,
+  runAccessLevel,
+  runEdits,
+  runSession,
+  onCloseRun,
+  picture,
+  onClosePicture,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  online: boolean
+  offline: boolean
+  embedded: boolean
+  marksOffline: boolean
+  prefs: ReaderPrefs
+  vertical: boolean
+  progression: SpreadWay['progression']
+  scrollMode: boolean
+  turn: Turn
+  fullscreen: boolean
+  readingArea: React.RefObject<HTMLDivElement | null>
+  column: React.RefObject<ColumnHandle | null>
+  columnIntent: navigation.ColumnIntent
+  setColumnPages: (pages: readonly ColumnPage[]) => void
+  mounted: readonly ReaderView[]
+  roots: ReadonlyMap<string, HTMLElement>
+  onRoot: OnRoot
+  viewFor: (path: string) => ReaderView | null
+  rootOf: (node: Node) => PageRoot | null
+  intent: NavigationIntent
+  spread: ReturnType<typeof useSpread>
+  narration: ReturnType<typeof useReaderNarration>
+  readerHighlights: ReturnType<typeof useReaderHighlights>
+  readerNotes: ReturnType<typeof useReaderNotes>
+  readerAsk: ReturnType<typeof useReaderAsk>
+  lookup: ReturnType<typeof useLookup>
+  autoScroll: ReturnType<typeof useAutoScroll>
+  speed: ReturnType<typeof useSpeedReading>
+  step: (direction: Direction, by: PageStep['by']) => void
+  tapPage: OnTap
+  ribbonFor: (page: ReaderView) => React.ReactNode
+  onFootnote: (footnote: FootnoteAt) => void
+  onShowContents: () => void
+  actions: ReaderActionsProps
+  runCode: { open: (target: RunTarget | null) => void } | null
+  runTarget: RunTarget | null
+  runAccessLevel: ReturnType<typeof runAccess>
+  runEdits: ReturnType<typeof useRunEdits>
+  runSession: ReturnType<typeof useRunSession>
+  onCloseRun: () => void
+  picture: ReturnType<typeof usePictureLinks>['picture']
+  onClosePicture: () => void
+}) {
+  return (
+    <div className={cn('relative min-w-0 flex-1', !spread.layout && 'pb-[calc(60px+var(--player-h)+40px)]')}>
+      <ReaderFloatingControls
+        onShowContents={onShowContents}
+        askButtonRef={readerAsk.buttonRef}
+        askOpen={prefs.askOpen}
+        notesOpen={readerNotes.open}
+        fullscreen={fullscreen}
+        actions={actions}
+      />
+
+      <ReadElsewhere view={view} signedIn={signedIn} embedded={embedded} />
+      <RecapOffer
+        view={view}
+        signedIn={signedIn}
+        online={online}
+        offline={offline}
+        embedded={embedded}
+        onRecap={readerAsk.recap}
+      />
+      <RunCodeContext.Provider value={runCode}>
+        {scrollMode ? (
+          <ScrollColumn
+            view={view}
+            areaRef={readingArea}
+            onRoot={onRoot}
+            onFootnote={(path, id) => onFootnote({ kind: 'paged', path, id })}
+            corner={ribbonFor}
+            onPages={setColumnPages}
+            intent={columnIntent}
+            handle={column}
+          />
+        ) : (
+          <Page
+            view={view}
+            turn={turn}
+            onFootnote={(id) => onFootnote({ kind: 'paged', path: view.canonicalPath, id })}
+            onSwipe={(direction) => !readerNotes.writing && step(direction, 'page')}
+            onTap={tapPage}
+            areaRef={readingArea}
+            onRoot={onRoot}
+            corner={ribbonFor(view)}
+            spread={spread.layout}
+            vertical={vertical}
+          />
+        )}
+      </RunCodeContext.Provider>
+      {signedIn && !offline && !embedded && (
+        <InkStrips
+          links={readerNotes.notes.links}
+          roots={roots}
+          views={mounted}
+          pageColor={readerNotes.notes.pageColor}
+          bookTitle={view.book.title}
+          writer={readerNotes.writer}
+          canWrite={readerNotes.enabled}
+          openBeside={readerNotes.openBeside}
+          onOpenNote={readerNotes.openStripNote}
+          onReveal={readerNotes.revealStrip}
+          onStayed={() => intent.send({ type: 'turnFailed' })}
+        />
+      )}
+      {(!offline || marksOffline) && (
+        <SelectionToolbar
+          area={readingArea}
+          rootOf={rootOf}
+          highlighting={!embedded}
+          onAsk={offline ? undefined : readerAsk.askAbout}
+          onExplain={offline ? undefined : readerAsk.explain}
+          explainDisabled={readerAsk.busy}
+          onHighlight={readerHighlights.highlightSelection}
+          onReadAloud={narration.canReadAloud ? narration.readAloudFrom : undefined}
+          listensAt={embedded ? undefined : narration.listensAt}
+          onListen={narration.listenFrom}
+          lang={view.book.language}
+          onLookUp={
+            embedded || offline
+              ? undefined
+              : (selected) => {
+                  document.getSelection()?.removeAllRanges()
+                  lookup.open(selected, positionOf((selected.path ? viewFor(selected.path) : null) ?? view))
+                }
+          }
+          onWrite={readerNotes.enabled ? readerNotes.writeBelowSelection : undefined}
+        />
+      )}
+
+      {prefs.ruler && (
+        <ReadingRuler band={freeBand} lineHeight={prefs.fontSize * LEADING_VALUES[prefs.leading]} vertical={vertical} />
+      )}
+      <AutoScrollBar scroller={autoScroll} />
+      <SpeedReader
+        open={speed.active}
+        source={speed.source}
+        lang={view.book.language}
+        dir={view.book.direction}
+        atBookEnd={speed.atBookEnd}
+        onNextPage={speed.nextPage}
+        onClose={speed.close}
+      />
+      <SideArrows
+        view={view}
+        progression={progression}
+        vertical={vertical}
+        step={(direction) => step(direction, 'page')}
+        more={spread.more}
+      />
+      <PictureViewer picture={picture} onClose={onClosePicture} />
+      <RunDialog
+        target={runTarget}
+        access={runAccessLevel}
+        edits={runEdits}
+        session={runSession}
+        onClose={onCloseRun}
+      />
+    </div>
+  )
+}
+
+function ReaderSheets({
+  view,
+  signedIn,
+  offline,
+  desktop,
+  tocOpen,
+  onTocOpenChange,
+  tocTabs,
+  highlights,
+  readerHighlights,
+  lookup,
+  openNote,
+  onCloseFootnote,
+  readerAsk,
+  readerNotes,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  offline: boolean
+  desktop: boolean
+  tocOpen: boolean
+  onTocOpenChange: (open: boolean) => void
+  tocTabs: Omit<React.ComponentProps<typeof ContentsDrawer>, 'view' | 'open' | 'onOpenChange'>
+  highlights: ReturnType<typeof useHighlights>
+  readerHighlights: ReturnType<typeof useReaderHighlights>
+  lookup: ReturnType<typeof useLookup>
+  openNote: OpenNote | undefined
+  onCloseFootnote: () => void
+  readerAsk: ReturnType<typeof useReaderAsk>
+  readerNotes: ReturnType<typeof useReaderNotes>
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <ContentsDrawer view={view} open={tocOpen && !desktop} onOpenChange={onTocOpenChange} {...tocTabs} />
       <ReaderHighlightPopover
         view={view}
         offline={offline}
@@ -1004,7 +1326,7 @@ export function Reader({
         lang={view.book.language}
         direction={view.book.direction}
         note={openNote}
-        onClose={() => setFootnoteAt(null)}
+        onClose={onCloseFootnote}
       />
       <AskSheet open={readerAsk.sheetOpen && !offline} onOpenChange={readerAsk.setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
@@ -1033,178 +1355,6 @@ export function Reader({
           notesOpenHere={false}
         />
       </NotesSheet>
-    </div>
-  )
-}
-
-function ReaderMobileToolbar({
-  book,
-  tocOpen,
-  onOpenContents,
-  onShare,
-  canListen,
-  listeningHere,
-  onListenHere,
-  canReadAloud,
-  readingHere,
-  onReadAloudHere,
-  offline,
-  askExpanded,
-  onToggleAsk,
-  notesEnabled,
-  notesHere,
-  notesExpanded,
-  onToggleNotes,
-  settingsProps,
-  onToggleFullscreen,
-}: {
-  book: ReaderView['book']
-  tocOpen: boolean
-  onOpenContents: () => void
-  onShare: () => void
-  canListen: boolean
-  listeningHere: boolean
-  onListenHere: () => void
-  canReadAloud: boolean
-  readingHere: boolean
-  onReadAloudHere: () => void
-  offline: boolean
-  askExpanded: boolean
-  onToggleAsk: () => void
-  notesEnabled: boolean
-  notesHere: boolean
-  notesExpanded: boolean
-  onToggleNotes: () => void
-  settingsProps: ReaderSettingsProps
-  onToggleFullscreen: () => void
-}) {
-  const { t } = useLingui()
-  return (
-    <div
-      data-chrome
-      className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 eink:bg-r-page px-2 backdrop-blur-md min-[900px]:hidden eink:h-[57px] eink:overflow-x-auto eink:[scrollbar-width:none]"
-    >
-      <IconButton label={t`Contents`} data-testid="reader-contents" onClick={onOpenContents} expanded={tocOpen}>
-        <List className="size-5" />
-      </IconButton>
-      <AppLink
-        href={book.href}
-        data-testid="reader-book-link"
-        className="flex min-w-0 flex-1 items-center gap-1 px-1 text-[14px] text-r-muted"
-      >
-        <ArrowLeft className="size-4 shrink-0" aria-hidden />
-        <span className="truncate">{book.title}</span>
-      </AppLink>
-      <IconButton label={t`Share`} data-testid="reader-share" onClick={onShare}>
-        <Share2 className="size-[18px]" />
-      </IconButton>
-      {canListen && <ListenButton listening={listeningHere} onClick={onListenHere} compact />}
-      {canReadAloud && <ReadAloudButton reading={readingHere} onClick={onReadAloudHere} compact />}
-      {offline ? <OfflineChip /> : <AskButton onClick={onToggleAsk} expanded={askExpanded} compact />}
-      <NotesChromeButton
-        where="toolbar"
-        enabled={notesEnabled}
-        notesHere={notesHere}
-        expanded={notesExpanded}
-        onClick={onToggleNotes}
-      />
-      <ReaderSettingsPopover where="toolbar" {...settingsProps} />
-      <IconButton label={t`Read fullscreen`} data-testid="reader-fullscreen" onClick={onToggleFullscreen}>
-        <Maximize className="size-[18px]" />
-      </IconButton>
-    </div>
-  )
-}
-
-function ReaderFloatingControls({
-  onShowContents,
-  canListen,
-  listeningHere,
-  onListenHere,
-  canReadAloud,
-  readingHere,
-  onReadAloudHere,
-  offline,
-  askButtonRef,
-  askOpen,
-  onToggleAsk,
-  notesEnabled,
-  notesHere,
-  notesOpen,
-  onToggleNotes,
-  settingsProps,
-  fullscreen,
-  onToggleFullscreen,
-}: {
-  onShowContents: () => void
-  canListen: boolean
-  listeningHere: boolean
-  onListenHere: () => void
-  canReadAloud: boolean
-  readingHere: boolean
-  onReadAloudHere: () => void
-  offline: boolean
-  askButtonRef: React.RefObject<HTMLButtonElement | null>
-  askOpen: boolean
-  onToggleAsk: () => void
-  notesEnabled: boolean
-  notesHere: boolean
-  notesOpen: boolean
-  onToggleNotes: () => void
-  settingsProps: ReaderSettingsProps
-  fullscreen: boolean
-  onToggleFullscreen: () => void
-}) {
-  const { t } = useLingui()
-  return (
-    <>
-      <button
-        type="button"
-        data-chrome
-        data-testid="reader-show-contents"
-        onClick={onShowContents}
-        className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
-      >
-        <List className="size-4" aria-hidden />
-        {t`Contents`}
-      </button>
-      <div
-        data-chrome
-        className="sticky top-[calc(var(--site-nav-h)+16px)] z-20 float-right mr-4 flex items-center gap-2 max-[899px]:hidden"
-      >
-        {canListen && <ListenButton listening={listeningHere} onClick={onListenHere} />}
-        {canReadAloud && <ReadAloudButton reading={readingHere} onClick={onReadAloudHere} />}
-        {offline ? <OfflineChip /> : <AskButton ref={askButtonRef} onClick={onToggleAsk} expanded={askOpen} />}
-        <NotesChromeButton
-          where="floating"
-          enabled={notesEnabled}
-          notesHere={notesHere}
-          expanded={notesOpen}
-          onClick={onToggleNotes}
-        />
-        <ReaderSettingsPopover where="floating" {...settingsProps} />
-        <IconButton
-          label={t`Read fullscreen`}
-          title={t`Read fullscreen — hide menus`}
-          data-testid="reader-fullscreen"
-          onClick={onToggleFullscreen}
-          bordered
-        >
-          <Maximize className="size-[18px]" />
-        </IconButton>
-      </div>
-
-      {fullscreen && (
-        <button
-          type="button"
-          data-testid="reader-exit-fullscreen"
-          onClick={onToggleFullscreen}
-          className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
-        >
-          <Minimize className="size-4" aria-hidden />
-          {t`Exit fullscreen`}
-        </button>
-      )}
     </>
   )
 }
@@ -2126,6 +2276,70 @@ function turnForVoice({
   return router.navigate({ href, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
 }
 
+/** Coordinates read-aloud, paired-audiobook listening, overlay clip loading, and voice/narration page following. */
+function useReaderNarration({
+  view,
+  audio,
+  embedded,
+  offline,
+  roots,
+  viewFor,
+  column,
+  intent,
+  reveal,
+}: {
+  view: ReaderView
+  audio: AudiobookPlayer | null
+  embedded: boolean
+  offline: boolean
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  column: React.RefObject<ColumnHandle | null> | null
+  intent: NavigationIntent
+  reveal: RevealRange
+}) {
+  const voice = useVoiceOnPage({
+    view,
+    roots,
+    viewFor,
+    embedded,
+    column,
+    intent,
+    reveal,
+  })
+  const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
+  const narrated = useNarratedClip(audio, overlayClips)
+  const { canListen, listeningHere, listenHere, followed, follow } = useListenHere({
+    view,
+    audio,
+    embedded,
+    intent,
+    byClip: narrated !== null,
+  })
+  const { listensAt, listenFrom } = useOverlayFollow({
+    view,
+    audio,
+    clips: overlayClips,
+    narrated,
+    roots,
+    viewFor,
+    column,
+    intent,
+    followed,
+    follow,
+    reveal,
+  })
+  return {
+    ...voice,
+    canListen,
+    listeningHere,
+    listenHere,
+    follow,
+    listensAt,
+    listenFrom,
+  }
+}
+
 /**
  * Listen on a chapter the recording reads: plays where the listener last was when that is inside this chapter's
  * audio, or else the chapter's first part from its start. While this chapter's audio plays, it pauses instead.
@@ -2217,36 +2431,39 @@ function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enable
     if (!enabled || audio === null) return
     if (asked.current.book !== book) asked.current = { book, keys: new Set(), none: false }
     const ask = asked.current
-    const wanted: ({ chapter: number } | { episode: string })[] = [{ chapter }]
-    if (episode !== null) wanted.push({ episode })
-    for (const request of wanted) {
-      const key = 'chapter' in request ? `chapter:${request.chapter}` : `episode:${request.episode}`
-      if (ask.none || ask.keys.has(key)) continue
+    const loadOnce = (
+      key: string,
+      load: () => Promise<OverlayState>,
+      merge: (clips: OverlayClips, next: OverlayClip[]) => OverlayClips,
+    ) => {
+      if (ask.none || ask.keys.has(key)) return
       ask.keys.add(key)
       /** Started in a promise, so a call that throws at once only means no clips, never a broken reader. */
       Promise.resolve()
-        .then(() =>
-          'episode' in request
-            ? narratedClips(book, request.episode)
-            : getOverlayClips({ data: { book, chapter: request.chapter } }),
-        )
+        .then(load)
         .then(
           (state) => {
             if (state?.state === 'none') ask.none = true
             if (state?.state !== 'ready' || ask !== asked.current) return
-            setLoaded((current) => {
-              const clips = current.book === book ? current.clips : NO_CLIPS
-              return {
-                book,
-                clips:
-                  'chapter' in request
-                    ? { ...clips, byChapter: new Map(clips.byChapter).set(request.chapter, state.clips) }
-                    : { ...clips, byEpisode: new Map(clips.byEpisode).set(request.episode, state.clips) },
-              }
-            })
+            setLoaded((current) => ({
+              book,
+              clips: merge(current.book === book ? current.clips : NO_CLIPS, state.clips),
+            }))
           },
           () => {},
         )
+    }
+    loadOnce(
+      `chapter:${chapter}`,
+      () => getOverlayClips({ data: { book, chapter } }),
+      (clips, next) => ({ ...clips, byChapter: new Map(clips.byChapter).set(chapter, next) }),
+    )
+    if (episode !== null) {
+      loadOnce(
+        `episode:${episode}`,
+        () => narratedClips(book, episode),
+        (clips, next) => ({ ...clips, byEpisode: new Map(clips.byEpisode).set(episode, next) }),
+      )
     }
   }, [enabled, audio, book, chapter, episode])
   return loaded.book === book ? loaded.clips : NO_CLIPS
