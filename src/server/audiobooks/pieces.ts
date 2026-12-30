@@ -60,11 +60,11 @@ const NOT_INDEX = new Set(['mdat', 'free', 'skip', 'wide'])
 /** The stretches of each file to send, in order; a last one under a second joins the one before. */
 export function planPieces(files: readonly { n: number; durationMs: number }[], pieceMs: number): Piece[] {
   const pieces: Piece[] = []
-  for (const { n, durationMs } of files) {
+  for (const { n: fileN, durationMs } of files) {
     for (let startMs = 0; startMs < durationMs; ) {
       const left = durationMs - startMs
       const endMs = left < pieceMs + MIN_FILE_MS ? durationMs : startMs + pieceMs
-      pieces.push({ seq: pieces.length, fileN: n, startMs, endMs })
+      pieces.push({ seq: pieces.length, fileN, startMs, endMs })
       startMs = endMs
     }
   }

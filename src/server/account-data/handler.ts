@@ -32,6 +32,6 @@ export async function handleAccountExport(request: Request): Promise<Response> {
     return attachment(json, exportFileName(rows.account.username, now), 'application/json; charset=utf-8')
   } catch (error) {
     logError('account export', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }

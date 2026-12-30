@@ -59,7 +59,7 @@ export const handleNewUser = (request: Request) =>
         ip: requestIp(request),
         detail: { via: 'users page', by: session.userId, role: user.role },
       })
-      return await rowOf(session, user.username, { password })
+      return rowOf(session, user.username, { password })
     },
   )
 
@@ -76,7 +76,7 @@ export const handleUserChange = (request: Request, username: string) =>
       const target = await findUserByUsername(db, username)
       if (!target) return fail(404, 'not_found')
       if (target.id === session.userId) return fail(409, 'self')
-      return await apply(request, session, target, change)
+      return apply(request, session, target, change)
     },
   )
 
@@ -84,14 +84,18 @@ function guardedRefusal(result: 'missing' | 'last_admin'): Response {
   return result === 'missing' ? fail(404, 'not_found') : fail(409, 'last_admin')
 }
 
+interface ResetPasswordContext {
+  admin: SessionUser
+  target: User
+  ip: string | null
+  changedBy: { via: string; by: number }
+  audit: (event: AuditEvent, detail: object) => Promise<void>
+}
+
 /** Resets a user's password to a generated one, clears their ways in and failures, and audits the reset. */
 async function resetUserPassword(
   db: Pool,
-  admin: SessionUser,
-  target: User,
-  ip: string | null,
-  changedBy: { via: string; by: number },
-  audit: (event: AuditEvent, detail: object) => Promise<void>,
+  { admin, target, ip, changedBy, audit }: ResetPasswordContext,
 ): Promise<Response> {
   const password = generatePassword()
   const passwordHash = await hashPassword(password)
@@ -117,7 +121,7 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
 
   switch (change.intent) {
     case 'reset-password':
-      return resetUserPassword(db, admin, target, ip, changedBy, audit)
+      return resetUserPassword(db, { admin, target, ip, changedBy, audit })
     case 'disable':
     case 'enable': {
       const disabled = change.intent === 'disable'

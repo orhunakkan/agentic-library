@@ -176,6 +176,27 @@ async function lockShelf(tx: Db, userId: number, id: string): Promise<'manual' |
   return shelf.smart ? 'smart' : 'manual'
 }
 
+/** Puts a book on a locked manual shelf, claiming any model-filed entry as the reader's own choice. */
+async function putShelfBook(
+  tx: Db,
+  userId: number,
+  id: string,
+  book: BookRef,
+): Promise<'ok' | 'missing' | 'limit-books'> {
+  if (!(await ownsBook(tx, userId, book))) return 'missing'
+  const [already] = await tx`
+    update shelf_books set filed_by_model = false
+    where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}
+    returning 1`
+  if (already) return 'ok'
+  if ((await shelfBookCount(tx, userId)) >= MAX_SHELF_BOOKS_PER_USER) return 'limit-books'
+  await tx`
+    insert into shelf_books (shelf_id, user_id, book_slug, user_book_id)
+    values (${id}, ${userId}, ${book.slug}, ${book.userBookId})
+    on conflict do nothing`
+  return 'ok'
+}
+
 /** Puts a book on a manual shelf or takes it off. One the reader's model had put there is, once put on, their own choice. */
 export function setShelfBook(
   pool: Pool,
@@ -188,21 +209,11 @@ export function setShelfBook(
   return pool.begin(async (tx): Promise<ShelfRow | 'missing' | 'limit-books' | 'smart'> => {
     const kind = await lockShelf(tx, userId, id)
     if (kind !== 'manual') return kind
-    if (!on) {
-      await tx`delete from shelf_books where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}`
+    if (on) {
+      const put = await putShelfBook(tx, userId, id, book)
+      if (put !== 'ok') return put
     } else {
-      if (!(await ownsBook(tx, userId, book))) return 'missing'
-      const [already] = await tx`
-        update shelf_books set filed_by_model = false
-        where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}
-        returning 1`
-      if (!already) {
-        if ((await shelfBookCount(tx, userId)) >= MAX_SHELF_BOOKS_PER_USER) return 'limit-books'
-        await tx`
-          insert into shelf_books (shelf_id, user_id, book_slug, user_book_id)
-          values (${id}, ${userId}, ${book.slug}, ${book.userBookId})
-          on conflict do nothing`
-      }
+      await tx`delete from shelf_books where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}`
     }
     return (await shelfOf(tx, userId, id)) ?? 'missing'
   })

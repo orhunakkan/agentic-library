@@ -224,7 +224,7 @@ export const handleAccount = (request: Request) =>
       case 'email-add':
       case 'email-resend':
       case 'email-remove':
-        return await handleEmailForm(await i18nFor(request, session), session, form, ip, (password) =>
+        return handleEmailForm(await i18nFor(request, session), session, form, ip, (password) =>
           checkCurrentPassword(db, session, password, ip, 'email'),
         )
       case 'language':
@@ -463,15 +463,19 @@ function sendNowQuery({ outcome, sent }: PushResult): string {
   }
 }
 
+interface ProviderKeyForm {
+  userId: number
+  ip: string | null
+  provider: Exclude<Provider, 'compatible'>
+  intent: 'save' | 'delete'
+  form: FormData
+  options: ApiKeysOptions
+}
+
 /** Saves or deletes an API key for a hosted provider, returning the query the API keys page shows. */
 async function handleProviderKeyForm(
   db: Pool,
-  userId: number,
-  ip: string | null,
-  provider: Exclude<Provider, 'compatible'>,
-  intent: 'save' | 'delete',
-  form: FormData,
-  options: ApiKeysOptions,
+  { userId, ip, provider, intent, form, options }: ProviderKeyForm,
 ): Promise<string> {
   const rules = KEY_RULES[provider]
   const key = formField(form, 'key').trim()
@@ -527,6 +531,9 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
           ? await saveEndpointForm(db, session.userId, ip, form)
           : await deleteEndpointForm(db, session.userId, ip),
       )
-    return back(provider, await handleProviderKeyForm(db, session.userId, ip, provider, intent, form, options))
+    return back(
+      provider,
+      await handleProviderKeyForm(db, { userId: session.userId, ip, provider, intent, form, options }),
+    )
   })
 }

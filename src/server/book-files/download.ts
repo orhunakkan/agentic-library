@@ -73,6 +73,6 @@ export async function handleEpubDownload(request: Request, id: string): Promise<
     return await epubResponse(getDb(), session.userId, id, { request, account: session })
   } catch (error) {
     logError('book download', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }

@@ -69,13 +69,17 @@ function rateLimitFailure(status: number, headers: Headers): GitHubFailure {
   return { ok: false, problem: 'busy', retryAt: new Date(blockedUntil) }
 }
 
+interface ApiRequest {
+  shape: string
+  maxBytes: number
+  accept?: string
+  headers?: Record<string, string>
+}
+
 async function api(
   path: string,
-  shape: string,
-  accept: string,
-  maxBytes: number,
+  { shape, maxBytes, accept = GITHUB_JSON, headers = {} }: ApiRequest,
   options: GitHubOptions,
-  headers: Record<string, string> = {},
 ): Promise<GitHubResult<Answer & { headers: Headers }>> {
   const limited = limitedUntil()
   if (limited) return { ok: false, problem: 'busy', retryAt: limited }
@@ -130,11 +134,13 @@ export async function getRepo(
   name: string,
   options: GitHubOptions = {},
 ): Promise<GitHubResult<RepoInfo>> {
-  return repoAnswer(await api(repoPath(owner, name), '/repos/:o/:r', GITHUB_JSON, REPO_MAX_BYTES, options))
+  return repoAnswer(await api(repoPath(owner, name), { shape: '/repos/:o/:r', maxBytes: REPO_MAX_BYTES }, options))
 }
 
 export async function getRepoById(githubId: number, options: GitHubOptions = {}): Promise<GitHubResult<RepoInfo>> {
-  return repoAnswer(await api(`/repositories/${githubId}`, '/repositories/:id', GITHUB_JSON, REPO_MAX_BYTES, options))
+  return repoAnswer(
+    await api(`/repositories/${githubId}`, { shape: '/repositories/:id', maxBytes: REPO_MAX_BYTES }, options),
+  )
 }
 
 export async function resolveRef(
@@ -147,11 +153,13 @@ export async function resolveRef(
   const known = etags.get(path)
   const answer = await api(
     path,
-    '/repos/:o/:r/commits/:ref',
-    'application/vnd.github.sha',
-    SHA_MAX_BYTES,
+    {
+      shape: '/repos/:o/:r/commits/:ref',
+      accept: 'application/vnd.github.sha',
+      maxBytes: SHA_MAX_BYTES,
+      headers: known ? { 'if-none-match': known.etag } : undefined,
+    },
     options,
-    known ? { 'if-none-match': known.etag } : {},
   )
   if (!answer.ok) return answer
   const { status } = answer.value
@@ -178,7 +186,7 @@ export async function getTree(
   options: GitHubOptions = {},
 ): Promise<GitHubResult<ParsedTree>> {
   const path = `${repoPath(owner, name)}/git/trees/${sha}${recursive ? '?recursive=1' : ''}`
-  const answer = await api(path, '/repos/:o/:r/git/trees/:sha', GITHUB_JSON, TREE_MAX_BYTES, options)
+  const answer = await api(path, { shape: '/repos/:o/:r/git/trees/:sha', maxBytes: TREE_MAX_BYTES }, options)
   if (!answer.ok) return answer
   if (answer.value.status === 409) return { ok: false, problem: 'empty' }
   if (answer.value.status !== 200) return unavailable

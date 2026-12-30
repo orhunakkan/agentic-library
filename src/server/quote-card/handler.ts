@@ -53,6 +53,6 @@ export async function handleQuoteCard(request: Request, id: string): Promise<Res
     })
   } catch (error) {
     logError('quote card', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }

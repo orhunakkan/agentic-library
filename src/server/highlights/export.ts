@@ -61,7 +61,7 @@ export async function handleExport(request: Request, slug: string): Promise<Resp
     return attachment(body, exportFileName(slug, book.title, file.ext), file.type)
   } catch (error) {
     logError('highlights export', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }
 
@@ -86,6 +86,6 @@ export async function handleExportAll(request: Request): Promise<Response> {
     return attachment(body, exportAllFileName(options.now, file.ext), file.type)
   } catch (error) {
     logError('highlights export all', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }

@@ -86,13 +86,18 @@ function backToBook(book: BookRef, outcome: Record<string, string>, form: FormDa
   const back = new URLSearchParams({ book: slugOf(book), ...outcome })
   /** A field the form didn't send is none; FormData answers null for it, which the filter reads as the tag "null". */
   const field = (name: string) => form.get(name) ?? undefined
-  const { q, color, noted, tag } = parseHighlightFilter({
+  const {
+    q: query,
+    color,
+    noted,
+    tag,
+  } = parseHighlightFilter({
     q: field('q'),
     color: field('color'),
     noted: field('noted'),
     tag: field('tag'),
   })
-  if (q) back.set('q', q)
+  if (query) back.set('q', query)
   if (color) back.set('color', color)
   if (noted) back.set('noted', '1')
   if (tag) back.set('tag', tag)

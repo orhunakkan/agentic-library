@@ -22,7 +22,7 @@ const NOT_AN_IP = msg`That isn’t an IP address or a range such as 203.0.113.0/
 export async function handleActivityExport(request: Request): Promise<Response> {
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
   if (!session) return toSignIn('/account/activity')
-  if (!can(session.role, 'activity.view')) return await pageText(request, session, 404, NOT_FOUND)
+  if (!can(session.role, 'activity.view')) return pageText(request, session, 404, NOT_FOUND)
   try {
     const db = getDb()
     const { after: _, ...filter } = parseActivityFilter(Object.fromEntries(new URL(request.url).searchParams))
@@ -51,6 +51,6 @@ export async function handleActivityExport(request: Request): Promise<Response> 
     return attachment(csvFile(lines), `folio-activity-${day}.csv`, 'text/csv; charset=utf-8')
   } catch (error) {
     logError('activity export', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }

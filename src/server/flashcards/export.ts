@@ -26,7 +26,7 @@ export async function handleAnkiExport(request: Request, slug: string): Promise<
     return attachment(toAnkiText([{ title: book.title, cards }]), `folio-flashcards-${slug}.txt`, TEXT)
   } catch (error) {
     logError('flashcards export', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }
 
@@ -45,6 +45,6 @@ export async function handleAnkiExportAll(request: Request): Promise<Response> {
     return attachment(toAnkiText(books), `folio-flashcards-${isoDate(now)}.txt`, TEXT)
   } catch (error) {
     logError('flashcards export all', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }

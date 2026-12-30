@@ -166,13 +166,13 @@ export function charactersRetryAt(
   now: Date,
 ): Date | null {
   const inside = minutes
-    .filter((m) => m.minute.getTime() + MINUTE > now.getTime() - limit.windowMs)
+    .filter((entry) => entry.minute.getTime() + MINUTE > now.getTime() - limit.windowMs)
     .sort((a, b) => a.minute.getTime() - b.minute.getTime())
-  let total = inside.reduce((n, m) => n + m.characters, 0)
+  let total = inside.reduce((sum, entry) => sum + entry.characters, 0)
   if (total + adding <= limit.max) return null
-  for (const m of inside) {
-    total -= m.characters
-    if (total + adding <= limit.max) return new Date(m.minute.getTime() + MINUTE + limit.windowMs)
+  for (const entry of inside) {
+    total -= entry.characters
+    if (total + adding <= limit.max) return new Date(entry.minute.getTime() + MINUTE + limit.windowMs)
   }
   return new Date(now.getTime() + limit.windowMs)
 }

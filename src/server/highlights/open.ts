@@ -27,6 +27,6 @@ export async function handleOpen(request: Request, id: string): Promise<Response
     return seeOther(place ? place.href : `/account/highlights?book=${slug}`)
   } catch (error) {
     logError('highlight link', error)
-    return await pageText(request, session, 500, FAILED)
+    return pageText(request, session, 500, FAILED)
   }
 }
