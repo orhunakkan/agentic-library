@@ -86,6 +86,52 @@ export interface ListeningAskInput
   action: (typeof LISTENING_ACTIONS)[number] | null
 }
 
+/** Reads an optional flag that may only be omitted or `true`. */
+function optionalTrue(value: unknown): boolean | null {
+  if (value === undefined) return false
+  return value === true ? true : null
+}
+
+/** Reads the optional `spoken`, `conversation` and `tutor` flags and checks whether they are allowed here. */
+function parseVoiceAndTutorFlags(
+  value: Record<string, unknown>,
+  { allowSpoken, allowTutor }: { allowSpoken: boolean; allowTutor: boolean },
+): Pick<AskInput, 'spoken' | 'conversation' | 'tutor'> | null {
+  const spoken = optionalTrue(value.spoken)
+  if (spoken === null || (spoken && !allowSpoken)) return null
+  const conversation = optionalTrue(value.conversation)
+  if (conversation === null || (conversation && !spoken)) return null
+  const tutor = optionalTrue(value.tutor)
+  if (tutor === null || (tutor && !allowTutor)) return null
+  return { spoken, conversation, tutor }
+}
+
+/** Whether an action fits the quote, highlights and whole-book switches sent alongside it. */
+function isValidActionCombination(
+  action: AskAction | null,
+  { quote, highlights, wholeBook }: { quote: string; highlights: boolean; wholeBook: boolean },
+): boolean {
+  if (!action) return true
+  if ((action === 'explain' || action === 'define') && !quote) return false
+  if (ABOUT_THE_PAGES.includes(action) && quote) return false
+  if (highlights) return false
+  /** A study guide goes no further than the reader, whatever the whole-book switch says. */
+  if (action === 'guide' && wholeBook) return false
+  return true
+}
+
+/** Reads the quiz-only `followUp` and `mixed` options. */
+function parseQuizExtras(
+  value: Record<string, unknown>,
+  action: AskAction | null,
+): Pick<AskInput, 'followUp' | 'mixed'> | null {
+  const followUp = typeof value.followUp === 'string' ? value.followUp.toLowerCase() : null
+  if (value.followUp !== undefined && (!followUp || !isUuid(followUp) || action !== 'quiz')) return null
+  const mixed = optionalTrue(value.mixed)
+  if (mixed === null || (mixed && action !== 'quiz')) return null
+  return { followUp, mixed }
+}
+
 /**
  * A question from the player. It takes no passage, as the server supplies the one just heard, and none of what belongs
  * to a page of a text book: the whole-book switch, highlights, saved prompts, lookups and quizzes.
@@ -102,18 +148,15 @@ export function parseListeningAsk(value: unknown): ListeningAskInput | null {
   if (!asked || !history) return null
   if (value.action !== undefined && !isOneOf(value.action, LISTENING_ACTIONS)) return null
   const action = value.action ?? null
-  if (value.spoken !== undefined && (value.spoken !== true || action)) return null
-  if (value.conversation !== undefined && (value.conversation !== true || !value.spoken)) return null
-  if (value.tutor !== undefined && (value.tutor !== true || action)) return null
+  const flags = parseVoiceAndTutorFlags(value, { allowSpoken: !action, allowTutor: !action })
+  if (!flags) return null
   return {
     episode,
     positionMs,
     question: asked.question,
     history,
     action,
-    spoken: value.spoken === true,
-    conversation: value.conversation === true,
-    tutor: value.tutor === true,
+    ...flags,
   }
 }
 
@@ -154,37 +197,27 @@ export function parseAskInput(value: unknown): AskInput | null {
   const turns = parseHistory(value.history ?? [])
   if (!turns) return null
   if (value.highlights !== undefined && typeof value.highlights !== 'boolean') return null
+  const highlights = value.highlights === true
   if (value.action !== undefined && !isAction(value.action)) return null
   const action = isAction(value.action) ? value.action : null
-  if ((action === 'explain' || action === 'define') && !quote) return null
-  if (action && ABOUT_THE_PAGES.includes(action) && quote) return null
-  if (action && value.highlights === true) return null
-  /** A study guide goes no further than the reader, whatever the whole-book switch says. */
-  if (action === 'guide' && value.wholeBook) return null
+  if (!isValidActionCombination(action, { quote, highlights, wholeBook: value.wholeBook })) return null
   if (value.prompt !== undefined && !isPromptId(value.prompt)) return null
   const prompt = typeof value.prompt === 'string' ? value.prompt : null
-  if (prompt && (action || value.highlights === true)) return null
-  if (value.spoken !== undefined && value.spoken !== true) return null
-  const spoken = value.spoken === true
-  if (spoken && (action || prompt || value.highlights === true)) return null
-  if (value.conversation !== undefined && (value.conversation !== true || !spoken)) return null
-  if (value.tutor !== undefined && (value.tutor !== true || action)) return null
-  const followUp = typeof value.followUp === 'string' ? value.followUp.toLowerCase() : null
-  if (value.followUp !== undefined && (!followUp || !isUuid(followUp) || action !== 'quiz')) return null
-  if (value.mixed !== undefined && (value.mixed !== true || action !== 'quiz')) return null
+  if (prompt && (action || highlights)) return null
+  const flags = parseVoiceAndTutorFlags(value, { allowSpoken: !action && !prompt && !highlights, allowTutor: !action })
+  if (!flags) return null
+  const quizExtras = parseQuizExtras(value, action)
+  if (!quizExtras) return null
   return {
     position: where,
     wholeBook: value.wholeBook,
     question,
     quote: quote || null,
     history: turns,
-    highlights: value.highlights === true,
+    highlights,
     action,
     prompt,
-    spoken,
-    conversation: value.conversation === true,
-    tutor: value.tutor === true,
-    followUp,
-    mixed: value.mixed === true,
+    ...flags,
+    ...quizExtras,
   }
 }

@@ -41,14 +41,19 @@ export function sessionCookie(token: string, maxAgeSeconds: number): string {
 }
 
 /** A cookie for the whole site that scripts can't read, and that other sites' forms don't send. */
-export function httpOnlyCookie(name: string, value: string, maxAgeSeconds: number): string {
+export function httpOnlyCookie(
+  name: string,
+  value: string,
+  maxAgeSeconds: number,
+  secure = getConfig().cookieSecure,
+): string {
   return [
     `${name}=${value}`,
     'Path=/',
     `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
     'HttpOnly',
     'SameSite=Lax',
-    ...(getConfig().cookieSecure ? ['Secure'] : []),
+    ...(secure ? ['Secure'] : []),
   ].join('; ')
 }
 

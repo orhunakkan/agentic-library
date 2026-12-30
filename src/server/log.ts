@@ -43,28 +43,34 @@ function clean(value: unknown, depth = 0): unknown {
 
 const RESERVED = new Set(['time', 'level', 'event', 'requestId'])
 
-function write(level: Level, event: string, fields: LogFields = {}): void {
-  const extra = Object.fromEntries(
-    Object.entries(fields)
-      .filter(([key, value]) => !RESERVED.has(key) && value !== undefined)
-      .map(([key, value]) => [key, clean(value)]),
-  )
-  const name = redact(event)
-  const requestId = currentRequestId()
-  let line: string
-  if (format() === 'json')
-    line = JSON.stringify({
+function formatLogLine(
+  logFormat: LogFormat,
+  level: Level,
+  name: string,
+  extra: Record<string, unknown>,
+  requestId: string | undefined,
+): string {
+  if (logFormat === 'json') {
+    return JSON.stringify({
       time: new Date().toISOString(),
       level,
       event: name,
       ...(requestId ? { requestId } : {}),
       ...extra,
     })
-  else {
-    const { error, ...rest } = extra
-    const parts = Object.entries(rest).map(([key, value]) => `${key}=${JSON.stringify(value)}`)
-    line = [`[${name}]`, ...(error === undefined ? [] : [String(error)]), ...parts].join(' ')
   }
+  const { error, ...rest } = extra
+  const parts = Object.entries(rest).map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+  return [`[${name}]`, ...(error === undefined ? [] : [String(error)]), ...parts].join(' ')
+}
+
+function write(level: Level, event: string, fields: LogFields = {}): void {
+  const extra = Object.fromEntries(
+    Object.entries(fields)
+      .filter(([key, value]) => !RESERVED.has(key) && value !== undefined)
+      .map(([key, value]) => [key, clean(value)]),
+  )
+  const line = formatLogLine(format(), level, redact(event), extra, currentRequestId())
   if (level === 'info') console.log(line)
   else if (level === 'warn') console.warn(line)
   else console.error(line)

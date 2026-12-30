@@ -6,7 +6,7 @@ import { endedDetail, endUserAccess } from '../access-tokens/store.ts'
 import { type AuditEvent, recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
-import { getDb } from '../db.ts'
+import { getDb, type Pool } from '../db.ts'
 import { clearFailures } from '../login-attempts.ts'
 import { removePasskeysForReset } from '../passkeys/store.ts'
 import { generatePassword, hashPassword } from '../passwords.ts'
@@ -80,6 +80,34 @@ export const handleUserChange = (request: Request, username: string) =>
     },
   )
 
+function guardedRefusal(result: 'missing' | 'last_admin'): Response {
+  return result === 'missing' ? fail(404, 'not_found') : fail(409, 'last_admin')
+}
+
+/** Resets a user's password to a generated one, clears their ways in and failures, and audits the reset. */
+async function resetUserPassword(
+  db: Pool,
+  admin: SessionUser,
+  target: User,
+  ip: string | null,
+  changedBy: { via: string; by: number },
+  audit: (event: AuditEvent, detail: object) => Promise<void>,
+): Promise<Response> {
+  const password = generatePassword()
+  const passwordHash = await hashPassword(password)
+  await db.begin(async (tx) => {
+    await setPasswordHash(tx, target.id, passwordHash)
+    await removePasskeysForReset(tx, target.id, { ip, detail: changedBy })
+    await pauseForReset(tx, target.id, { ip, detail: changedBy })
+    /** A reader who lost their phone and their recovery codes comes to an admin for this. */
+    await turnOff(tx, target.id, { ip, detail: changedBy })
+  })
+  const ended = await endUserAccess(db, target.id, { via: 'admin', ip })
+  const failuresCleared = await clearFailures(db, target.username)
+  await audit('password.changed', { ...endedDetail(ended), failuresCleared })
+  return rowOf(admin, target.username, { password })
+}
+
 async function apply(request: Request, admin: SessionUser, target: User, change: UserChange): Promise<Response> {
   const db = getDb()
   const ip = requestIp(request)
@@ -88,27 +116,13 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
     recordEvent(db, event, { userId: target.id, ip, detail: { ...changedBy, ...detail } })
 
   switch (change.intent) {
-    case 'reset-password': {
-      const password = generatePassword()
-      const passwordHash = await hashPassword(password)
-      await db.begin(async (tx) => {
-        await setPasswordHash(tx, target.id, passwordHash)
-        await removePasskeysForReset(tx, target.id, { ip, detail: changedBy })
-        await pauseForReset(tx, target.id, { ip, detail: changedBy })
-        /** A reader who lost their phone and their recovery codes comes to an admin for this. */
-        await turnOff(tx, target.id, { ip, detail: changedBy })
-      })
-      const ended = await endUserAccess(db, target.id, { via: 'admin', ip })
-      const failuresCleared = await clearFailures(db, target.username)
-      await audit('password.changed', { ...endedDetail(ended), failuresCleared })
-      return rowOf(admin, target.username, { password })
-    }
+    case 'reset-password':
+      return resetUserPassword(db, admin, target, ip, changedBy, audit)
     case 'disable':
     case 'enable': {
       const disabled = change.intent === 'disable'
       const result = await setDisabledGuarded(db, target.id, disabled, { via: 'admin', ip })
-      if (result === 'missing') return fail(404, 'not_found')
-      if (result === 'last_admin') return fail(409, 'last_admin')
+      if (typeof result === 'string') return guardedRefusal(result)
       await audit(disabled ? 'user.disabled' : 'user.enabled', result)
       return rowOf(admin, target.username)
     }
@@ -123,15 +137,13 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
     }
     case 'role': {
       const result = await setRole(db, target.id, change.role)
-      if (result === 'missing') return fail(404, 'not_found')
-      if (result === 'last_admin') return fail(409, 'last_admin')
+      if (typeof result === 'string') return guardedRefusal(result)
       if (result.from !== result.to) await audit('user.role_changed', { from: result.from, to: result.to })
       return rowOf(admin, target.username)
     }
     case 'delete': {
       const result = await deleteAccount(db, target.id, { ip, detail: changedBy })
-      if (result === 'missing') return fail(404, 'not_found')
-      if (result === 'last_admin') return fail(409, 'last_admin')
+      if (result !== 'deleted') return guardedRefusal(result)
       return noStoreJson(200, { deleted: target.username })
     }
   }

@@ -7,18 +7,27 @@ import { isPrivileged } from '../../shared/permissions.ts'
 import { startSession } from '../account-actions.ts'
 import { setRole } from '../admin/store.ts'
 import { recordEvent } from '../audit.ts'
-import { forbidden, loginHref, loginWith, NO_STORE, readCookie, requestIp, sessionForRequest } from '../auth.ts'
+import {
+  forbidden,
+  httpOnlyCookie,
+  loginHref,
+  loginWith,
+  NO_STORE,
+  readCookie,
+  requestIp,
+  sessionForRequest,
+} from '../auth.ts'
 import { getConfig, type OidcConfig } from '../config.ts'
 import { checkCurrentPassword } from '../current-password.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { parseEmail } from '../email/input.ts'
 import { formField, readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
-import { beginAttempt, discardAttempt, ipBlockedUntil } from '../login-attempts.ts'
+import { discardAttempt } from '../login-attempts.ts'
 import { OIDC_START_LIMIT, overLimit } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { isSameOrigin } from '../security.ts'
 import { markReauthenticated, type SessionUser } from '../sessions.ts'
-import { finishSignIn } from '../sign-in.ts'
+import { beginPasswordlessSignIn, finishSignIn, recordPasswordlessFailure } from '../sign-in.ts'
 import { findUserByUsername, type Role } from '../users.ts'
 import { needsUserInfo, type OidcClaims, readClaims } from './claims.ts'
 import { type OidcOptions, oidcClient, redirectUri } from './client.ts'
@@ -54,14 +63,7 @@ const stateCookieName = (secure: boolean) => (secure ? '__Host-oidc' : 'oidc')
 
 /** Binds a trip to the browser that started it, which stops login CSRF and forced linking. */
 export function stateCookie(state: string, secure = getConfig().cookieSecure, maxAge = STATE_COOKIE_SECONDS): string {
-  return [
-    `${stateCookieName(secure)}=${state}`,
-    'Path=/',
-    `Max-Age=${maxAge}`,
-    'HttpOnly',
-    'SameSite=Lax',
-    ...(secure ? ['Secure'] : []),
-  ].join('; ')
+  return httpOnlyCookie(stateCookieName(secure), state, maxAge, secure)
 }
 
 export const clearStateCookie = (secure = getConfig().cookieSecure) => stateCookie('', secure, 0)
@@ -243,18 +245,10 @@ interface Trip {
 
 async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc: OidcConfig): Promise<Response> {
   const back = (error: FlowError) => redirect(loginWith(error, taken.next), [clear])
-  const attempt = await beginAttempt(db, { username: '', ip })
-  if (await ipBlockedUntil(db, ip, attempt)) {
-    await discardAttempt(db, attempt)
-    await recordEvent(db, 'login.locked', { ip, detail: { reason: 'ip blocked', via: 'oidc' } })
-    return back('unavailable')
-  }
+  const attempt = await beginPasswordlessSignIn(db, ip, 'oidc')
+  if (!attempt) return back('unavailable')
   const refuse = async (reason: string, error: FlowError, user?: { userId: number; username: string }) => {
-    await recordEvent(db, 'login.failed', {
-      userId: user?.userId ?? null,
-      ip,
-      detail: { ...(user ? { username: user.username } : {}), reason, via: 'oidc' },
-    })
+    await recordPasswordlessFailure(db, { ip, via: 'oidc', reason, user })
     return back(error)
   }
   const exchanged = await finish()
@@ -392,13 +386,26 @@ async function firstSignIn(
   return null
 }
 
-async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser, oidc: OidcConfig): Promise<Response> {
-  const back = (error: FlowError) => redirect(`/account?error=${error}#sso`, [clear])
+const accountError = (error: FlowError, clear: string) => redirect(`/account?error=${error}#sso`, [clear])
+
+/** Finishes the code exchange for a signed-in account flow (link or confirm) and checks group membership. */
+async function exchangeForAccount(
+  finish: Trip['finish'],
+  oidc: OidcConfig,
+  clear: string,
+): Promise<{ ok: true; issuer: string; claims: OidcClaims } | { ok: false; response: Response }> {
   const exchanged = await finish()
-  if (!exchanged.ok) return back(exchanged.problem)
+  if (!exchanged.ok) return { ok: false, response: accountError(exchanged.problem, clear) }
+  /** An identity that couldn't sign in is no use linked or confirming. */
+  if (!inAllowedGroup(oidc.allowedGroups, exchanged.claims.groups))
+    return { ok: false, response: accountError('sso-not-allowed', clear) }
+  return { ok: true, issuer: exchanged.issuer, claims: exchanged.claims }
+}
+
+async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser, oidc: OidcConfig): Promise<Response> {
+  const exchanged = await exchangeForAccount(finish, oidc, clear)
+  if (!exchanged.ok) return exchanged.response
   const { issuer, claims } = exchanged
-  /** An identity that couldn't sign in is no use linked. */
-  if (!inAllowedGroup(oidc.allowedGroups, claims.groups)) return back('sso-not-allowed')
   const linked = await linkIdentity(db, {
     userId: session.userId,
     issuer,
@@ -406,8 +413,8 @@ async function linkBack({ db, ip, clear, finish }: Trip, session: SessionUser, o
     email: claims.email,
     via: 'account',
   })
-  if (linked === 'taken') return back('sso-taken')
-  if (linked === 'already') return back('sso-failed')
+  if (linked === 'taken') return accountError('sso-taken', clear)
+  if (linked === 'already') return accountError('sso-failed', clear)
   await recordEvent(db, 'identity.linked', {
     userId: session.userId,
     ip,
@@ -431,16 +438,15 @@ async function confirmBack(
   session: SessionUser,
   oidc: OidcConfig,
 ): Promise<Response> {
-  const back = (error: FlowError) => redirect(`/account?error=${error}#sso`, [clear])
-  const exchanged = await finish()
-  if (!exchanged.ok) return back(exchanged.problem)
+  const exchanged = await exchangeForAccount(finish, oidc, clear)
+  if (!exchanged.ok) return exchanged.response
   const { issuer, claims } = exchanged
-  if (!inAllowedGroup(oidc.allowedGroups, claims.groups)) return back('sso-not-allowed')
   const identity = await findIdentity(db, issuer, claims.subject)
   const now = Date.now() / 1000
   const fresh =
     claims.authTime !== null && claims.authTime > now - CONFIRM_SECONDS && claims.authTime < now + CLOCK_SKEW_SECONDS
-  if (identity?.userId !== session.userId || !fresh || !session.sessionTokenHash) return back('sso-failed')
+  if (identity?.userId !== session.userId || !fresh || !session.sessionTokenHash)
+    return accountError('sso-failed', clear)
   await markReauthenticated(db, session.sessionTokenHash)
   return redirect(taken.next, [clear])
 }

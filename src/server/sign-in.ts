@@ -145,6 +145,37 @@ export async function checkSignInCode(
   return { ok: true, attempt: begun.attempt, used: step === 'code' ? 'code' : 'recovery code' }
 }
 
+/**
+ * Records a passwordless sign-in attempt (passkey or single sign-on) under the empty username and answers it, or null
+ * when the IP is blocked (discarding the attempt and auditing `login.locked`).
+ */
+export async function beginPasswordlessSignIn(db: Db, ip: string | null, via: string): Promise<Attempt | null> {
+  const attempt = await beginAttempt(db, { username: '', ip })
+  if (await ipBlockedUntil(db, ip, attempt)) {
+    await discardAttempt(db, attempt)
+    await recordEvent(db, 'login.locked', { ip, detail: { reason: 'ip blocked', via } })
+    return null
+  }
+  return attempt
+}
+
+/** Records a refused passwordless sign-in, attaching the account when one was identified. */
+export async function recordPasswordlessFailure(
+  db: Db,
+  {
+    ip,
+    via,
+    reason,
+    user,
+  }: { ip: string | null; via: string; reason: string; user?: { userId: number; username: string } },
+): Promise<void> {
+  await recordEvent(db, 'login.failed', {
+    userId: user ? user.userId : null,
+    ip,
+    detail: { ...(user ? { username: user.username } : {}), reason, via },
+  })
+}
+
 export async function finishSignIn(
   db: Db,
   { attempt, userId, ip, via }: { attempt: Attempt; userId: number; ip: string | null; via?: string },

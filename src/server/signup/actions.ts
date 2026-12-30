@@ -14,7 +14,7 @@ import { hashPassword, passwordProblem } from '../passwords.ts'
 import { SIGNUP_DAILY_LIMIT, SIGNUP_IP_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
 import { hashToken, isSameOrigin, isWellFormedToken } from '../security.ts'
-import { parseSignupFinish, parseSignupRequest, usernameProblem } from './input.ts'
+import { parseSignupFinish, parseSignupRequest, type SignupFinish, usernameProblem } from './input.ts'
 import {
   accountsWithAddress,
   cancelSignupToken,
@@ -94,6 +94,22 @@ async function handleRequest(request: Request, form: FormData | null): Promise<R
   }
 }
 
+type CredentialProblem =
+  | { reason: 'username' | 'taken' | 'mismatch'; extra?: undefined }
+  | { reason: 'policy'; extra: { reason: string } }
+
+/** Validates the chosen username, password policy and confirmation in order, or returns null when valid. */
+function validateSignupCredentials(
+  input: Pick<SignupFinish, 'username' | 'password' | 'confirm'>,
+): CredentialProblem | null {
+  const nameProblem = usernameProblem(input.username)
+  if (nameProblem) return { reason: nameProblem }
+  const problem = passwordProblem(input.password, input.username)
+  if (problem) return { reason: 'policy', extra: { reason: problem } }
+  if (input.confirm !== input.password) return { reason: 'mismatch' }
+  return null
+}
+
 async function handleFinish(request: Request, form: FormData): Promise<Response> {
   const input = parseSignupFinish(form)
   const token = form.get('token')
@@ -115,19 +131,10 @@ async function handleFinish(request: Request, form: FormData): Promise<Response>
         ip,
         detail: { kind: live.kind, reason, attempts: attempts ?? (await countRefusal(db, live.id)) },
       })
-    const nameProblem = usernameProblem(input.username)
-    if (nameProblem) {
-      await refuse(nameProblem)
-      return back(nameProblem)
-    }
-    const problem = passwordProblem(input.password, input.username)
-    if (problem) {
-      await refuse('policy')
-      return back('policy', { reason: problem })
-    }
-    if (input.confirm !== input.password) {
-      await refuse('mismatch')
-      return back('mismatch')
+    const credentialProblem = validateSignupCredentials(input)
+    if (credentialProblem) {
+      await refuse(credentialProblem.reason)
+      return back(credentialProblem.reason, credentialProblem.extra)
     }
 
     const passwordHash = await hashPassword(input.password)

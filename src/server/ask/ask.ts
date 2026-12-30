@@ -5,8 +5,8 @@ import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
 import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/events'
 import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { BookContent } from '~/shared/content/schema'
-import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
-import { type AiTarget, modelOf } from '../ai-call.ts'
+import { type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
+import { type AiTarget, modelOf, resolveAiTarget, withTargetKey } from '../ai-call.ts'
 import {
   compatibleClient,
   compatibleErrorCode,
@@ -15,9 +15,7 @@ import {
   schemaInstruction,
 } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
-import { getEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
-import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
 import { type Book, openTextBook, type TextBook } from '../books/book.ts'
@@ -179,16 +177,6 @@ const askRequest = (target: AiTarget, messages: AskMessages, study: StudyKind | 
   target.provider === 'compatible'
     ? ASK_REQUESTS.compatible(target.endpoint, messages, study)
     : ASK_REQUESTS[target.provider](target.model, messages, study)
-
-/** The model that answers for the reader's choice; null when their key or endpoint is missing. */
-async function resolveTarget(db: Db, userId: number, choice: AiChoice): Promise<AiTarget | null> {
-  if (choice === 'compatible') {
-    const endpoint = await getEndpoint(db, userId)
-    return endpoint && { provider: 'compatible', endpoint }
-  }
-  const provider = providerOf(choice) as 'anthropic' | 'openai'
-  return (await canUse(db, userId, provider)) ? { provider, model: choice } : null
-}
 
 type AskMessages = ReturnType<typeof askMessages>
 
@@ -406,7 +394,7 @@ export async function prepareAsk(
   if (!prereqs.ok) return refused(prereqs.refusal)
   const { prompt, writtenAt, studyPage, scope } = prereqs.value
 
-  const target = await resolveTarget(db, userId, model)
+  const target = await resolveAiTarget(db, userId, model)
   if (!target) return refused('no_key')
 
   const highlights =
@@ -890,10 +878,7 @@ async function runQuestion(
   const sent = gathered ? { ...job, send: gathered.send } : job
   try {
     const run = (apiKey: string | null) => runner.run(sent, job.request, apiKey, meter)
-    const { stop, read: studied } =
-      job.request.provider === 'compatible'
-        ? await withOptionalKey(job.userId, 'compatible', run, job.db)
-        : await withApiKey(job.userId, job.request.provider, run, job.db)
+    const { stop, read: studied } = await withTargetKey(job.db, job.userId, job.request, run)
     if (job.study && stop !== 'refusal') {
       const read = studyEvent(studied, job.study.scope.span, job.study.sourceOf)
       items = read.items

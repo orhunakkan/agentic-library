@@ -36,7 +36,13 @@ const section = (query = '') => seeOther(`/account${query ? `?${query}` : ''}#em
 
 const confirmHref = (token: string) => `${getConfig().appOrigin}/confirm-email?token=${token}`
 
-async function sendConfirmation(i18n: I18n, session: SessionUser, email: string, ip: string | null, resend: boolean) {
+async function sendConfirmation(
+  i18n: I18n,
+  session: SessionUser,
+  email: string,
+  ip: string | null,
+  { resend }: { resend: boolean },
+) {
   const db = getDb()
   const issued = await createToken(db, {
     userId: session.userId,
@@ -78,12 +84,12 @@ export async function handleEmailForm(
       if (!(await checkPassword(formField(form, 'current')))) return section('error=email-current')
       const user = await findUserById(db, session.userId)
       if (user?.email && sameAddress(user.email, email) && !user.emailBouncedAt) return section('error=email-same')
-      return sendConfirmation(i18n, session, email, ip, false)
+      return sendConfirmation(i18n, session, email, ip, { resend: false })
     }
     case 'email-resend': {
       const pending = await pendingAddress(db, session.userId)
       if (!pending || pending.bounced) return section()
-      return sendConfirmation(i18n, session, pending.email, ip, true)
+      return sendConfirmation(i18n, session, pending.email, ip, { resend: true })
     }
     default: {
       const pendingOnly = formField(form, 'pending') === '1'

@@ -362,27 +362,54 @@ async function sameOrigin(db: Db, userId: number, url: URL): Promise<boolean> {
   return current !== null && new URL(current.baseUrl).origin === url.origin
 }
 
+interface ParsedEndpointForm {
+  url: URL
+  model: string
+  contextTokens: number
+  key: string
+  removeKey: boolean
+  speech: { model: string; voices: string[] } | null
+}
+
+/** Validates the fields of the endpoint form, returning the parsed values or the query error to show. */
+function parseEndpointForm(form: FormData): { ok: true; value: ParsedEndpointForm } | { ok: false; query: string } {
+  const url = readEndpointUrl(formField(form, 'base_url'), { allowPrivate: getConfig().aiEndpointPrivate })
+  if (!url.ok) return { ok: false, query: `error=${ENDPOINT_URL_ERRORS[url.problem]}` }
+  const model = endpointModel(formField(form, 'model'))
+  if (!model) return { ok: false, query: 'error=endpoint-model' }
+  const contextTokens = endpointContext(formField(form, 'context'))
+  if (!contextTokens) return { ok: false, query: 'error=endpoint-context' }
+  const key = endpointKey(formField(form, 'key'))
+  if (key === null) return { ok: false, query: 'error=shape' }
+  const speech = endpointSpeech(formField(form, 'speech_model'), formField(form, 'speech_voices'))
+  if (typeof speech === 'string') return { ok: false, query: `error=${speech}` }
+  return {
+    ok: true,
+    value: {
+      url: url.url,
+      model,
+      contextTokens,
+      key,
+      removeKey: formField(form, 'remove_key') === 'on',
+      speech,
+    },
+  }
+}
+
 /**
  * Saves the reader's endpoint once it answers its model list, with its key sealed, or with none. A model the list leaves
  * out still saves, with a note. An empty key field keeps the saved key, unless the reader asks to remove it or the
  * endpoint moves to another origin, which a key must never follow. Answers the query the API keys page shows.
  */
 async function saveEndpointForm(db: Pool, userId: number, ip: string | null, form: FormData): Promise<string> {
-  const url = readEndpointUrl(formField(form, 'base_url'), { allowPrivate: getConfig().aiEndpointPrivate })
-  if (!url.ok) return `error=${ENDPOINT_URL_ERRORS[url.problem]}`
-  const model = endpointModel(formField(form, 'model'))
-  if (!model) return 'error=endpoint-model'
-  const contextTokens = endpointContext(formField(form, 'context'))
-  if (!contextTokens) return 'error=endpoint-context'
-  const key = endpointKey(formField(form, 'key'))
-  if (key === null) return 'error=shape'
-  const speech = endpointSpeech(formField(form, 'speech_model'), formField(form, 'speech_voices'))
-  if (typeof speech === 'string') return `error=${speech}`
-  const host = url.url.host
+  const parsed = parseEndpointForm(form)
+  if (!parsed.ok) return parsed.query
+  const { url, model, contextTokens, key, removeKey, speech } = parsed.value
+  const host = url.host
   const taken = await take(db, userId, 'api-key', { ip, as: 'ai_endpoint.saved', detail: { host } })
   if (!taken.ok) return 'error=limit'
-  const baseUrl = endpointBase(url.url)
-  const keeps = !key && formField(form, 'remove_key') !== 'on' && (await sameOrigin(db, userId, url.url))
+  const baseUrl = endpointBase(url)
+  const keeps = !key && !removeKey && (await sameOrigin(db, userId, url))
   const sent = key || (keeps ? await withOptionalKey(userId, 'compatible', async (saved) => saved, db) : null)
   const doFetch = readerEndpointFetch()
   const check = await checkEndpoint(baseUrl, sent, model, doFetch)
@@ -436,6 +463,44 @@ function sendNowQuery({ outcome, sent }: PushResult): string {
   }
 }
 
+/** Saves or deletes an API key for a hosted provider, returning the query the API keys page shows. */
+async function handleProviderKeyForm(
+  db: Pool,
+  userId: number,
+  ip: string | null,
+  provider: Exclude<Provider, 'compatible'>,
+  intent: 'save' | 'delete',
+  form: FormData,
+  options: ApiKeysOptions,
+): Promise<string> {
+  const rules = KEY_RULES[provider]
+  const key = formField(form, 'key').trim()
+  const shape = intent === 'save' ? rules.shape(key) : null
+  if (shape) return `error=${shape}`
+  const as = intent === 'save' ? 'api_key.saved' : 'api_key.deleted'
+  const taken = await take(db, userId, 'api-key', { ip, as, detail: { provider } })
+  if (!taken.ok) return 'error=limit'
+
+  if (intent === 'delete') {
+    if (!(await deleteKey(db, userId, provider))) await taken.settle({ deleted: false })
+    if (provider === 'readwise') await readwiseTokenDeleted(db, userId)
+    return 'status=deleted'
+  }
+  const check = await rules.check(key, options)
+  if (check.result === 'unavailable')
+    logError('api key check', `${provider} check failed with status ${check.status ?? 'none'}`)
+  if (check.result !== 'valid') {
+    await taken.settle({ outcome: check.result }, 'api_key.rejected')
+    return `error=${check.result}`
+  }
+  await saveKey(db, userId, provider, key)
+  if (provider === 'readwise') {
+    await readwiseTokenSaved(db, userId)
+    scheduleReadwisePush(userId)
+  }
+  return 'status=saved'
+}
+
 export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): Promise<Response> {
   const page = '/account/api-keys'
   const back = (provider: string, query: string) => seeOther(`${page}?${query}&provider=${provider}#${provider}`)
@@ -462,31 +527,6 @@ export function handleApiKeys(request: Request, options: ApiKeysOptions = {}): P
           ? await saveEndpointForm(db, session.userId, ip, form)
           : await deleteEndpointForm(db, session.userId, ip),
       )
-    const rules = KEY_RULES[provider]
-    const key = formField(form, 'key').trim()
-    const shape = intent === 'save' ? rules.shape(key) : null
-    if (shape) return back(provider, `error=${shape}`)
-    const as = intent === 'save' ? 'api_key.saved' : 'api_key.deleted'
-    const taken = await take(db, session.userId, 'api-key', { ip, as, detail: { provider } })
-    if (!taken.ok) return back(provider, 'error=limit')
-
-    if (intent === 'delete') {
-      if (!(await deleteKey(db, session.userId, provider))) await taken.settle({ deleted: false })
-      if (provider === 'readwise') await readwiseTokenDeleted(db, session.userId)
-      return back(provider, 'status=deleted')
-    }
-    const check = await rules.check(key, options)
-    if (check.result === 'unavailable')
-      logError('api key check', `${provider} check failed with status ${check.status ?? 'none'}`)
-    if (check.result !== 'valid') {
-      await taken.settle({ outcome: check.result }, 'api_key.rejected')
-      return back(provider, `error=${check.result}`)
-    }
-    await saveKey(db, session.userId, provider, key)
-    if (provider === 'readwise') {
-      await readwiseTokenSaved(db, session.userId)
-      scheduleReadwisePush(session.userId)
-    }
-    return back(provider, 'status=saved')
+    return back(provider, await handleProviderKeyForm(db, session.userId, ip, provider, intent, form, options))
   })
 }

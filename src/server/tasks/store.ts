@@ -6,6 +6,41 @@ import type { TaskStore } from './scheduler.ts'
 /** The longest error `task_runs` keeps; a longer one, such as a deep stack, is cut. */
 const ERROR_MAX = 4000
 
+type ReservedConnection = Awaited<ReturnType<Pool['reserve']>>
+
+async function releaseTaskLock(connection: ReservedConnection, name: string): Promise<void> {
+  try {
+    const [unlocked] = await connection<{ held: boolean }[]>`
+      select pg_advisory_unlock(hashtext('folio.task.' || ${name})) as held`
+    if (!unlocked?.held) logError('task lock', `${name}: the lock was gone before the run ended`)
+  } catch (error) {
+    /**
+     * The lock may still be held, and a connection holding it must not go back to the pool: end it, which ends the
+     * lock. If the connection is already gone, so is the lock.
+     */
+    logError('task lock', error)
+    await connection`select pg_terminate_backend(pg_backend_pid())`.catch(() => {})
+  } finally {
+    connection.release()
+  }
+}
+
+async function claimTaskLock(locks: Pool, name: string): Promise<(() => Promise<void>) | null> {
+  const connection = await locks.reserve()
+  try {
+    const [row] = await connection<{ locked: boolean }[]>`
+      select pg_try_advisory_lock(hashtext('folio.task.' || ${name})) as locked`
+    if (!row?.locked) {
+      connection.release()
+      return null
+    }
+  } catch (error) {
+    connection.release()
+    throw error
+  }
+  return () => releaseTaskLock(connection, name)
+}
+
 /**
  * Records runs in `task_runs` through `db`, and locks each task with a session advisory lock on its own connection,
  * taken from `locks` for the run and given back with it. A process that dies mid-run loses its connection, and with it
@@ -13,36 +48,7 @@ const ERROR_MAX = 4000
  */
 export function postgresTaskStore(db: Pool, locks: Pool): TaskStore {
   return {
-    claim: async (name) => {
-      const connection = await locks.reserve()
-      try {
-        const [row] = await connection<{ locked: boolean }[]>`
-          select pg_try_advisory_lock(hashtext('folio.task.' || ${name})) as locked`
-        if (!row?.locked) {
-          connection.release()
-          return null
-        }
-      } catch (error) {
-        connection.release()
-        throw error
-      }
-      return async () => {
-        try {
-          const [unlocked] = await connection<{ held: boolean }[]>`
-            select pg_advisory_unlock(hashtext('folio.task.' || ${name})) as held`
-          if (!unlocked?.held) logError('task lock', `${name}: the lock was gone before the run ended`)
-        } catch (error) {
-          /**
-           * The lock may still be held, and a connection holding it must not go back to the pool: end it, which ends
-           * the lock. If the connection is already gone, so is the lock.
-           */
-          logError('task lock', error)
-          await connection`select pg_terminate_backend(pg_backend_pid())`.catch(() => {})
-        } finally {
-          connection.release()
-        }
-      }
-    },
+    claim: (name) => claimTaskLock(locks, name),
     started: async (name) => {
       await db`
         insert into task_runs (name, last_started_at, runs) values (${name}, now(), 1)

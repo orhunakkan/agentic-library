@@ -192,6 +192,32 @@ function byChapter(
 }
 
 /**
+ * Finds the best listening basis at `at`, in precedence order: paired sentence, audiobook transcript, or paired chapter
+ * estimate. Returns `'silent'` when the transcript is ready before `at` with no words yet and no chapter estimate
+ * applies.
+ */
+async function resolveListeningBasis(
+  db: Db,
+  heard: { id: string; language: string; found: AskBook['found'] },
+  pair: Pair | null,
+  chapters: readonly AudiobookChapterRow[],
+  chapter: AudiobookChapterRow,
+  at: ListeningAt,
+): Promise<Found | 'silent' | null> {
+  if (pair) {
+    const sentence = await atSentence(db, heard.id, pair, chapter, at)
+    if (sentence) return sentence
+  }
+  const transcribed = await inTranscript(db, heard, chapters, chapter, at)
+  if (transcribed && transcribed !== 'silent') return transcribed
+  if (pair) {
+    const estimated = byChapter(pair, chapters, at)
+    if (estimated) return estimated
+  }
+  return transcribed === 'silent' ? 'silent' : null
+}
+
+/**
  * What Ask can answer from at a place in the reader's audiobook, from the surest to the least: the paired ebook up to
  * the sentence being narrated; the audiobook's transcript up to the last word heard, once all before it is done; or the
  * ebook up to an estimate. `episode` is the player's, the audio chapter's position. The text holds nothing after the
@@ -214,19 +240,16 @@ export async function listeningPlace(
   const ebook = matched && (await openAskBook(db, userId, matched.ebookSlug))
   const pair: Pair | null = ebook && { ebook, pages: await ebook.textBook.pages(), map: matched.map }
 
-  const sentence = pair && (await atSentence(db, audiobookId, pair, chapter, at))
   const heard = { id: audiobookId, language: audiobook.language, found: audiobook }
-  const transcribed = sentence ?? (await inTranscript(db, heard, chapters, chapter, at))
-  const silent = transcribed === 'silent'
-  const found = (silent ? null : transcribed) ?? (pair && byChapter(pair, chapters, at))
-  if (found)
+  const resolved = await resolveListeningBasis(db, heard, pair, chapters, chapter, at)
+  if (resolved && resolved !== 'silent')
     return {
-      ...found,
+      ...resolved,
       where: `${placeClock(at.ms)} into audio chapter ${chapter.position}, “${chapter.title}”`,
-      language: (found.basis !== 'transcript' && ebook ? ebook.textBook : audiobook).language,
+      language: (resolved.basis !== 'transcript' && ebook ? ebook.textBook : audiobook).language,
       conversation: ebook ? ebook.found.slug : slug,
     }
-  if (silent || pair?.map.some((match) => match !== null)) return { problem: 'too_early' }
+  if (resolved === 'silent' || pair?.map.some((match) => match !== null)) return { problem: 'too_early' }
   const transcript = await transcriptView(db, userId, audiobookId)
   return transcript?.state === 'waiting'
     ? { problem: 'transcribing', done: transcript.done, pieces: transcript.pieces }

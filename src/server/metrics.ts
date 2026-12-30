@@ -39,6 +39,39 @@ const holder = globalThis as { [HOLDER]?: Metrics }
 /** Up to ten minutes: an Ask answer streams for minutes, and a page answers in milliseconds. */
 const DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 600]
 
+function registerTaskGauges(metrics: Metrics, registers: Registry[]): void {
+  new Gauge({
+    name: 'folio_task_interval_seconds',
+    help: 'How often each scheduled task runs.',
+    labelNames: ['task'],
+    registers,
+    collect() {
+      this.reset()
+      for (const task of metrics.watched?.tasks ?? []) this.set({ task: task.name }, task.everyMs / 1000)
+    },
+  })
+  new Gauge({
+    name: 'folio_task_last_success_timestamp_seconds',
+    help: 'When each scheduled task last succeeded, in any process, as task_runs records it; absent until it has.',
+    labelNames: ['task'],
+    registers,
+    async collect() {
+      this.reset()
+      const watched = metrics.watched
+      if (!watched) return
+      try {
+        const names = new Set(watched.tasks.map((task) => task.name))
+        for (const run of await watched.lastSuccesses()) {
+          if (names.has(run.name) && run.lastSucceededAt)
+            this.set({ task: run.name }, Math.floor(run.lastSucceededAt.getTime() / 1000))
+        }
+      } catch (error) {
+        logError('metrics: reading the tasks’ last successes', error)
+      }
+    },
+  })
+}
+
 function createMetrics(): Metrics {
   const registry = new Registry()
   collectDefaultMetrics({ register: registry })
@@ -72,36 +105,7 @@ function createMetrics(): Metrics {
     }),
     watched: null,
   }
-  new Gauge({
-    name: 'folio_task_interval_seconds',
-    help: 'How often each scheduled task runs.',
-    labelNames: ['task'],
-    registers,
-    collect() {
-      this.reset()
-      for (const task of metrics.watched?.tasks ?? []) this.set({ task: task.name }, task.everyMs / 1000)
-    },
-  })
-  new Gauge({
-    name: 'folio_task_last_success_timestamp_seconds',
-    help: 'When each scheduled task last succeeded, in any process, as task_runs records it; absent until it has.',
-    labelNames: ['task'],
-    registers,
-    async collect() {
-      this.reset()
-      const watched = metrics.watched
-      if (!watched) return
-      try {
-        const names = new Set(watched.tasks.map((task) => task.name))
-        for (const run of await watched.lastSuccesses()) {
-          if (names.has(run.name) && run.lastSucceededAt)
-            this.set({ task: run.name }, Math.floor(run.lastSucceededAt.getTime() / 1000))
-        }
-      } catch (error) {
-        logError('metrics: reading the tasks’ last successes', error)
-      }
-    },
-  })
+  registerTaskGauges(metrics, registers)
   return metrics
 }
 

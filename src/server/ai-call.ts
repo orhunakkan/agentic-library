@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type OpenAI from 'openai'
 import type { AskErrorCode } from '~/shared/ask/events'
-import { type AiModelId, providerOf } from '~/shared/lib/ai-models'
+import { type AiChoice, type AiModelId, providerOf } from '~/shared/lib/ai-models'
 import {
   compatibleClient,
   compatibleErrorCode,
@@ -195,9 +195,8 @@ export async function askOnce<E extends string = never>(
   }
 }
 
-/** The model that answers the reader: their Ask choice on their key, or their endpoint; null when they have neither. */
-export async function readerAiTarget(db: Db, userId: number): Promise<AiTarget | null> {
-  const choice = await getAiModel(db, userId)
+/** The model that answers for `choice` on the reader's key or endpoint; null when it is missing. */
+export async function resolveAiTarget(db: Db, userId: number, choice: AiChoice): Promise<AiTarget | null> {
   const provider = providerOf(choice)
   if (provider === 'compatible') {
     const endpoint = await getEndpoint(db, userId)
@@ -206,11 +205,16 @@ export async function readerAiTarget(db: Db, userId: number): Promise<AiTarget |
   return (await canUse(db, userId, provider)) ? { provider, model: choice as AiModelId } : null
 }
 
+/** The model that answers the reader: their Ask choice on their key, or their endpoint; null when they have neither. */
+export async function readerAiTarget(db: Db, userId: number): Promise<AiTarget | null> {
+  return resolveAiTarget(db, userId, await getAiModel(db, userId))
+}
+
 /** Runs `fn` with the reader's key for a target: their provider's, or their endpoint's, null when it has none. */
 export const withTargetKey = <T>(
   db: Db,
   userId: number,
-  target: AiTarget,
+  target: Pick<AiTarget, 'provider'>,
   fn: (apiKey: string | null) => Promise<T>,
 ): Promise<T> =>
   target.provider === 'compatible'

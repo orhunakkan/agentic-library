@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { msg } from '@lingui/core/macro'
-import { NO_STORE, requestIp, sessionForRequest, toSignIn } from '../auth.ts'
+import { attachment, requestIp, sessionForRequest, toSignIn } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { FAILED, NOT_FOUND, pageText } from '../i18n/text-answer.ts'
@@ -29,13 +29,7 @@ export async function handleAccountExport(request: Request): Promise<Response> {
     const json = JSON.stringify(toAccountExport(rows, { now, origin: getConfig().appOrigin, titles }), null, 2)
     const bytes = Buffer.byteLength(json)
     await taken.settle({ bytes })
-    return new Response(json, {
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        'content-disposition': `attachment; filename="${exportFileName(rows.account.username, now)}"`,
-        'cache-control': NO_STORE,
-      },
-    })
+    return attachment(json, exportFileName(rows.account.username, now), 'application/json; charset=utf-8')
   } catch (error) {
     logError('account export', error)
     return await pageText(request, session, 500, FAILED)
