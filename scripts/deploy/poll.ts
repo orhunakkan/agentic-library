@@ -80,10 +80,11 @@ function readRecord(): DeployRecord[] {
   return file && existsSync(file) ? readDeployRecord(readFileSync(file, 'utf8')) : []
 }
 
-/** One GitHub REST call. The answer is `unknown` until the caller narrows it. */
-function github(token: string) {
+/** One GitHub REST call against `repo`. The answer is `unknown` until the caller narrows it. */
+function github(token: string, repo: string) {
   return async (method: 'GET' | 'POST', path: string, body?: object): Promise<unknown> => {
-    const response = await fetch(`${API}${path}`, {
+    const fullPath = `/repos/${repo}${path}`
+    const response = await fetch(`${API}${fullPath}`, {
       method,
       headers: {
         accept: 'application/vnd.github+json',
@@ -95,7 +96,7 @@ function github(token: string) {
       body: body ? JSON.stringify(body) : undefined,
     })
     if (response.status === 404) return null
-    if (!response.ok) throw new Error(`GitHub answered ${response.status} to ${method} ${path.split('?')[0]}`)
+    if (!response.ok) throw new Error(`GitHub answered ${response.status} to ${method} ${fullPath.split('?')[0]}`)
     return response.json()
   }
 }
@@ -109,12 +110,12 @@ const records = (candidate: unknown): Record<string, unknown>[] =>
  * The environment's waiting requests: among its newest ones, those whose latest status is still waiting, read newest
  * first, stopping at the first that isn't, since everything older has been dealt with.
  */
-async function waitingRequests(call: Call, repo: string, environment: Environment): Promise<WaitingRequest[]> {
+async function waitingRequests(call: Call, environment: Environment): Promise<WaitingRequest[]> {
   const query = new URLSearchParams({ environment, per_page: String(RECENT_REQUESTS) })
   const waiting: WaitingRequest[] = []
-  for (const deployment of records(await call('GET', `/repos/${repo}/deployments?${query}`))) {
+  for (const deployment of records(await call('GET', `/deployments?${query}`))) {
     if (typeof deployment.id !== 'number' || typeof deployment.sha !== 'string') continue
-    const [latest] = records(await call('GET', `/repos/${repo}/deployments/${deployment.id}/statuses?per_page=1`))
+    const [latest] = records(await call('GET', `/deployments/${deployment.id}/statuses?per_page=1`))
     const state = latest ? latest.state : null
     if (state !== null && !(typeof state === 'string' && WAITING_STATES.has(state))) break
     waiting.push({ id: deployment.id, sha: deployment.sha })
@@ -122,14 +123,14 @@ async function waitingRequests(call: Call, repo: string, environment: Environmen
   return waiting
 }
 
-async function factsAbout(call: Call, repo: string, environment: Environment, sha: string): Promise<ShaFacts> {
-  const compare = await call('GET', `/repos/${repo}/compare/main...${sha}`)
+async function factsAbout(call: Call, environment: Environment, sha: string): Promise<ShaFacts> {
+  const compare = await call('GET', `/compare/main...${sha}`)
   const status = isRecord(compare) ? compare.status : null
   const relationToMain: RelationToMain =
     status === 'identical' || status === 'behind' || status === 'ahead' || status === 'diverged' ? status : null
   const ci = ciStateOf(sha, [
-    ...(await ciRuns(call, repo, { per_page: '100' })),
-    ...(await ciRuns(call, repo, { head_sha: sha, event: 'push', branch: 'main', per_page: '20' })),
+    ...(await ciRuns(call, { per_page: '100' })),
+    ...(await ciRuns(call, { head_sha: sha, event: 'push', branch: 'main', per_page: '20' })),
   ])
   return { sha, relationToMain, ci, ...recordFacts(readRecord(), environment, sha) }
 }
@@ -138,8 +139,8 @@ async function factsAbout(call: Call, repo: string, environment: Environment, sh
  * One page of `ci.yml` runs, newest first. Unfiltered, it holds the newest runs as they are now. Filtered, it goes
  * through GitHub's search index, which can leave out recent runs, so ciStateOf picks out the commit's runs itself.
  */
-async function ciRuns(call: Call, repo: string, query: Record<string, string>) {
-  const runs = await call('GET', `/repos/${repo}/actions/workflows/ci.yml/runs?${new URLSearchParams(query)}`)
+async function ciRuns(call: Call, query: Record<string, string>) {
+  const runs = await call('GET', `/actions/workflows/ci.yml/runs?${new URLSearchParams(query)}`)
   return records(isRecord(runs) ? runs.workflow_runs : null)
 }
 
@@ -158,10 +159,16 @@ function describe(environment: Environment, action: Action): string {
   }
 }
 
-async function setStatus(call: Call, repo: string, id: number, state: string, description: string, tries = 1) {
+interface StatusUpdate {
+  state: string
+  description: string
+  tries?: number
+}
+
+async function setStatus(call: Call, id: number, { state, description, tries = 1 }: StatusUpdate) {
   for (let attempt = 1; ; attempt++) {
     try {
-      await call('POST', `/repos/${repo}/deployments/${id}/statuses`, { state, description, auto_inactive: false })
+      await call('POST', `/deployments/${id}/statuses`, { state, description, auto_inactive: false })
       return
     } catch (error) {
       if (attempt >= tries) throw error
@@ -170,39 +177,39 @@ async function setStatus(call: Call, repo: string, id: number, state: string, de
   }
 }
 
-async function act(call: Call, repo: string, environment: Environment, action: Action): Promise<void> {
+async function act(call: Call, environment: Environment, action: Action): Promise<void> {
   if (action.kind === 'wait') return
-  if (action.kind === 'supersede') return setStatus(call, repo, action.id, 'inactive', 'Superseded by a newer request')
-  if (action.kind === 'refuse') return setStatus(call, repo, action.id, 'failure', REFUSALS[action.reason])
-  if (action.kind === 'already_deployed') return setStatus(call, repo, action.id, 'success', 'Already deployed')
+  if (action.kind === 'supersede')
+    return setStatus(call, action.id, { state: 'inactive', description: 'Superseded by a newer request' })
+  if (action.kind === 'refuse')
+    return setStatus(call, action.id, { state: 'failure', description: REFUSALS[action.reason] })
+  if (action.kind === 'already_deployed')
+    return setStatus(call, action.id, { state: 'success', description: 'Already deployed' })
   const file = recordFile()
   if (!file) throw new Error('no STATE_DIRECTORY to record deploys in: run this from folio-deploy-poll.service')
-  await setStatus(call, repo, action.id, 'in_progress', 'Deploying')
+  await setStatus(call, action.id, { state: 'in_progress', description: 'Deploying' })
   const deploy = spawnSync('sudo', ['-n', DEPLOY_SCRIPT, SCRIPT_ENVIRONMENT[environment], action.sha], {
     stdio: ['ignore', 'inherit', 'inherit'],
   })
   const deployed = deploy.status === 0
   console.log(`${environment}: the deploy script ${deployed ? 'succeeded' : `failed (exit ${deploy.status})`}`)
   if (deployed) appendFileSync(file, `${JSON.stringify({ environment, sha: action.sha, deployment: action.id })}\n`)
-  await setStatus(
-    call,
-    repo,
-    action.id,
-    deployed ? 'success' : 'failure',
-    deployed ? 'Deployed' : 'The deploy failed',
-    4,
-  )
+  await setStatus(call, action.id, {
+    state: deployed ? 'success' : 'failure',
+    description: deployed ? 'Deployed' : 'The deploy failed',
+    tries: 4,
+  })
 }
 
-async function pollEnvironment(call: Call, repo: string, environment: Environment, dryRun: boolean) {
-  const waiting = await waitingRequests(call, repo, environment)
+async function pollEnvironment(call: Call, environment: Environment, dryRun: boolean) {
+  const waiting = await waitingRequests(call, environment)
   const newest = newestOf(waiting)
-  const facts = newest && isFullSha(newest.sha) ? await factsAbout(call, repo, environment, newest.sha) : null
+  const facts = newest && isFullSha(newest.sha) ? await factsAbout(call, environment, newest.sha) : null
   const actions = decide(environment, waiting, facts)
   if (!actions.length) console.log(`${environment}: nothing waiting`)
   for (const action of actions) {
     console.log(`${dryRun ? 'would ' : ''}${describe(environment, action)}`)
-    if (!dryRun) await act(call, repo, environment, action)
+    if (!dryRun) await act(call, environment, action)
   }
 }
 
@@ -219,12 +226,12 @@ async function run(argv: string[]): Promise<boolean> {
   }
   const repo = options.repo ?? DEFAULT_REPO
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new UsageError('--repo must be owner/name')
-  const call = github(readToken())
+  const call = github(readToken(), repo)
   let allPolled = true
   /** Each environment on its own, so a failure in dev's pass never stops production's. */
   for (const environment of ENVIRONMENTS)
     try {
-      await pollEnvironment(call, repo, environment, options['dry-run'] === true)
+      await pollEnvironment(call, environment, options['dry-run'] === true)
     } catch (error) {
       allPolled = false
       console.error(`poll: ${environment}: ${messageOf(error)}`)

@@ -244,15 +244,17 @@ function titleAnchors(
   return { parsedAudio, anchors: longestRun(titleMatches(parsedAudio, parsedText)) }
 }
 
-function interpolateRemaining(
-  audio: readonly { durationMs: number }[],
-  text: readonly { pageCount: number }[],
-  anchors: readonly [number, number][],
-  credit: (i: number) => boolean,
-  rest: readonly number[],
-  map: ChapterMap,
-): void {
-  const audioAt = starts(audio.map((chapter, i) => (credit(i) ? 0 : Math.max(0, chapter.durationMs))))
+interface InterpolationInput {
+  audio: readonly { durationMs: number }[]
+  text: readonly { pageCount: number }[]
+  anchors: readonly [number, number][]
+  isCreditChapter: (index: number) => boolean
+  unmapped: readonly number[]
+  map: ChapterMap
+}
+
+function interpolateRemaining({ audio, text, anchors, isCreditChapter, unmapped, map }: InterpolationInput): void {
+  const audioAt = starts(audio.map((chapter, i) => (isCreditChapter(i) ? 0 : Math.max(0, chapter.durationMs))))
   const pageAt = starts(text.map((chapter) => Math.max(1, chapter.pageCount)))
   const end = {
     audioIndex: audio.length,
@@ -270,7 +272,7 @@ function interpolateRemaining(
     })),
     end,
   ]
-  for (const audioIndex of rest) {
+  for (const audioIndex of unmapped) {
     const after = bounds.findIndex((bound) => bound.audioIndex > audioIndex)
     const from = bounds[after - 1] ?? bounds[0]
     const to = bounds[after] ?? end
@@ -301,18 +303,19 @@ export function autoMap(
   const { parsedAudio, anchors } = titleAnchors(audio, text)
   const firstAnchor = anchors[0]?.[0] ?? audio.length
   const lastAnchor = anchors.at(-1)?.[0] ?? -1
-  const credit = (i: number) => (i < firstAnchor || i > lastAnchor) && isCredit(parsedAudio[i] as ParsedTitle)
+  const isCreditChapter = (index: number) =>
+    (index < firstAnchor || index > lastAnchor) && isCredit(parsedAudio[index] as ParsedTitle)
   for (const [audioIndex, textIndex] of anchors) map[audioIndex] = textIndex
 
-  const rest = audio.flatMap((_, i) => (credit(i) || map[i] !== null ? [] : [i]))
-  if (!anchors.length && rest.length === text.length) {
-    rest.forEach((audioIndex, i) => {
+  const unmapped = audio.flatMap((_, i) => (isCreditChapter(i) || map[i] !== null ? [] : [i]))
+  if (!anchors.length && unmapped.length === text.length) {
+    unmapped.forEach((audioIndex, i) => {
       map[audioIndex] = i
     })
     return map
   }
 
-  interpolateRemaining(audio, text, anchors, credit, rest, map)
+  interpolateRemaining({ audio, text, anchors, isCreditChapter, unmapped, map })
   return map
 }
 

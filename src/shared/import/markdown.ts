@@ -50,21 +50,6 @@ function markdownParser(maths: MathsLoader | undefined): ParseMarkdown {
   }
 }
 
-async function zipItems(
-  parseMarkdown: ParseMarkdown,
-  markdown: string,
-  items: HtmlItem[],
-  pool: PicturePool,
-  base: string,
-  entry: ReadEntry,
-  chapterFiles: ReadonlySet<string>,
-) {
-  const root = await parseMarkdown(markdown)
-  await pool.load(pictureSources(root), base, entry)
-  const links = (href: string) => linkedPath(href, base, chapterFiles)
-  walkHtml(root, items, { pictures: pool.lookup(base), titleAsCaption: true, links })
-}
-
 /** The file of `available` that a relative link from the folder `base` leads to, ignoring any #fragment. */
 function linkedPath(href: string, base: string, available: ReadonlySet<string>): string | null {
   const target = decodePath(href.split('#')[0] ?? '')
@@ -85,14 +70,23 @@ function detailsFrom(fields: Record<string, string>): BookDetails {
   }
 }
 
-function book(
-  items: HtmlItem[],
-  pool: PicturePool,
-  fields: Record<string, string>,
-  fallbackTitle: string,
-  cover: SourceCover | null = null,
-  starts: readonly FileStart[] = [],
-): MarkdownBook {
+interface MarkdownBookInput {
+  items: HtmlItem[]
+  pool: PicturePool
+  fields: Record<string, string>
+  fallbackTitle: string
+  cover?: SourceCover | null
+  starts?: readonly FileStart[]
+}
+
+function buildMarkdownBook({
+  items,
+  pool,
+  fields,
+  fallbackTitle,
+  cover = null,
+  starts = [],
+}: MarkdownBookInput): MarkdownBook {
   const title = fields.title?.trim() || onlyH1(items) || fallbackTitle
   const { chapters, level } = chaptersOf(items, title, undefined, starts)
   return {
@@ -117,7 +111,7 @@ export async function readMarkdownFile(
   const pool = new PicturePool()
   const root = await markdownParser(options.maths)(body)
   walkHtml(root, items, { pictures: pool.lookup(''), titleAsCaption: true })
-  return book(items, pool, fields, titleFromFileName(fileName))
+  return buildMarkdownBook({ items, pool, fields, fallbackTitle: titleFromFileName(fileName) })
 }
 
 const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
@@ -164,11 +158,18 @@ export async function readMarkdownZip(
     const parsed = frontMatter(await read(path))
     if (i === 0 && !Object.keys(fields).length) fields = parsed.fields
     starts.push({ at: items.length, key: path })
-    await zipItems(parseMarkdown, parsed.body, items, pool, dirname(path), entry, chapterFiles)
+    const base = dirname(path)
+    const root = await parseMarkdown(parsed.body)
+    await pool.load(pictureSources(root), base, entry)
+    walkHtml(root, items, {
+      pictures: pool.lookup(base),
+      titleAsCaption: true,
+      links: (href) => linkedPath(href, base, chapterFiles),
+    })
   }
 
   const cover = await zipCover(zip, paths, [summaryPath, tomlPath])
-  return book(items, pool, fields, titleFromFileName(fileName), cover, starts)
+  return buildMarkdownBook({ items, pool, fields, fallbackTitle: titleFromFileName(fileName), cover, starts })
 }
 
 async function zipCover(

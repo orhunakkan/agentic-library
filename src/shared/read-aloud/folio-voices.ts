@@ -788,14 +788,16 @@ const KOKORO_DATASET = {
   by: null,
 } as const
 
-function kokoroVoice(
-  id: string,
-  name: string,
-  lang: 'en-US' | 'en-GB',
-  gender: 'female' | 'male',
-  file: string,
-  sha256: string,
-): FolioVoice {
+interface KokoroVoiceSpec {
+  id: string
+  name: string
+  lang: 'en-US' | 'en-GB'
+  gender: 'female' | 'male'
+  file: string
+  sha256: string
+}
+
+function kokoroVoice({ id, name, lang, gender, file, sha256 }: KokoroVoiceSpec): FolioVoice {
   return {
     id,
     engine: 'kokoro',
@@ -811,38 +813,38 @@ function kokoroVoice(
 }
 
 const KOKORO_VOICES: readonly FolioVoice[] = [
-  kokoroVoice(
-    'en_US-kokoro-heart',
-    'Heart',
-    'en-US',
-    'female',
-    'af_heart.bin',
-    'd583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
-  ),
-  kokoroVoice(
-    'en_US-kokoro-michael',
-    'Michael',
-    'en-US',
-    'male',
-    'am_michael.bin',
-    '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
-  ),
-  kokoroVoice(
-    'en_GB-kokoro-emma',
-    'Emma',
-    'en-GB',
-    'female',
-    'bf_emma.bin',
-    '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73',
-  ),
-  kokoroVoice(
-    'en_GB-kokoro-george',
-    'George',
-    'en-GB',
-    'male',
-    'bm_george.bin',
-    'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc',
-  ),
+  kokoroVoice({
+    id: 'en_US-kokoro-heart',
+    name: 'Heart',
+    lang: 'en-US',
+    gender: 'female',
+    file: 'af_heart.bin',
+    sha256: 'd583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
+  }),
+  kokoroVoice({
+    id: 'en_US-kokoro-michael',
+    name: 'Michael',
+    lang: 'en-US',
+    gender: 'male',
+    file: 'am_michael.bin',
+    sha256: '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
+  }),
+  kokoroVoice({
+    id: 'en_GB-kokoro-emma',
+    name: 'Emma',
+    lang: 'en-GB',
+    gender: 'female',
+    file: 'bf_emma.bin',
+    sha256: '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73',
+  }),
+  kokoroVoice({
+    id: 'en_GB-kokoro-george',
+    name: 'George',
+    lang: 'en-GB',
+    gender: 'male',
+    file: 'bm_george.bin',
+    sha256: 'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc',
+  }),
 ]
 
 export const FOLIO_VOICES: readonly FolioVoice[] = [
