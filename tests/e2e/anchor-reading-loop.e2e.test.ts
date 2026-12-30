@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { anthropicKey, STUB_RIGHT_ANSWER } from '../stubs/anthropic-stub.ts'
-import { expect, selectPassage, test } from './support/fixtures.ts'
+import { expect, selectPassage, test, waitForHydrated } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 const HIGHLIGHT_NOTE = 'Remember this lighthouse detail'
@@ -54,6 +54,7 @@ test.describe('anchor reading loop @smoke', () => {
 
     /** Reload the reader page (flushing the sync outbox on pagehide) and assert both position and highlight persisted. */
     await page.reload()
+    await waitForHydrated(page)
     await expect(page).toHaveURL(advancedUrl)
     await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
 
@@ -79,6 +80,7 @@ test.describe('anchor reading loop @smoke', () => {
     await expect(anthropicSection.getByText('Key saved.', { exact: true })).toBeVisible()
 
     await page.goto(advancedUrl)
+    await waitForHydrated(page)
     await page.getByRole('button', { name: /^Ask/ }).click()
 
     const askPanel = page.getByRole('complementary', { name: 'Ask this book' })
