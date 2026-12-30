@@ -201,6 +201,8 @@ function LibraryPage() {
   const [pastOutcome, setPastOutcome] = useState<LibrarySearch | null>(null)
 
   const hasAudio = library.stats.audiobooks > 0
+  const hasRemoved = library.removed.length > 0
+  const canSelect = signedIn && (selecting || allShelves.length > 0)
   const browsing = !text && filter === 'all' && !status
   const chips = libraryChips({
     collections: library.collections,
@@ -220,21 +222,25 @@ function LibraryPage() {
       <LibraryHeader library={library} />
 
       {signedIn && pastOutcome !== urlSearch && (
-        <BulkNoticeLine search={urlSearch} shelves={readerShelves.shelves} removedAny={library.removed.length > 0} />
+        <BulkNoticeLine search={urlSearch} shelves={readerShelves.shelves} removedAny={hasRemoved} />
       )}
 
       <FilterChips
         chips={chips}
         shelfChips={shelfChips}
         filter={filter}
-        shown={shown}
         onSelect={(next) => setSearch({ filter: next })}
-        sort={sort}
-        onSort={(next) => setSearch({ sort: next === 'shelf' ? undefined : next })}
-        status={signedIn ? (status ?? null) : undefined}
-        onStatus={(next) => setSearch({ status: next ?? undefined })}
         onNewSmart={signedIn ? () => setMakingSmart(true) : undefined}
-        selecting={signedIn && (selecting || allShelves.length > 0) ? selecting : undefined}
+        controls={
+          <LibraryControls
+            shown={shown}
+            sort={sort}
+            onSort={(next) => setSearch({ sort: next === 'shelf' ? undefined : next })}
+            status={signedIn ? (status ?? null) : undefined}
+            onStatus={(next) => setSearch({ status: next ?? undefined })}
+            selecting={canSelect ? selecting : undefined}
+          />
+        }
       />
       {makingSmart && (
         <SmartShelfDialog
@@ -260,24 +266,30 @@ function LibraryPage() {
         </div>
       )}
 
-      <LibraryShelves
-        shelves={shelves}
-        pressedShelf={pressedShelf}
-        readerShelves={readerShelves}
-        ownShelves={library}
-        collectionTitles={collectionTitles}
-        browsing={browsing}
-        removedAny={library.removed.length > 0}
-        signedIn={signedIn}
-        freeBooks={library.freeBooks}
-        query={deferredQuery}
-        pick={pick}
-        onClear={clearFilters}
-        onShelfDeleted={() => {
-          setSearch({ filter: undefined })
-          requestAnimationFrame(() => document.getElementById(ALL_CHIP_ID)?.focus())
-        }}
-      />
+      {shelves.length === 0 ? (
+        <NoRows
+          browsing={browsing}
+          removedAny={hasRemoved}
+          signedIn={signedIn}
+          freeBooks={library.freeBooks}
+          query={deferredQuery}
+          onClear={clearFilters}
+        />
+      ) : (
+        <LibraryShelves
+          shelves={shelves}
+          pressedShelf={pressedShelf}
+          readerShelves={readerShelves}
+          ownShelves={library}
+          collectionTitles={collectionTitles}
+          searching={deferredQuery.trim() !== ''}
+          pick={pick}
+          onShelfDeleted={() => {
+            setSearch({ filter: undefined })
+            requestAnimationFrame(() => document.getElementById(ALL_CHIP_ID)?.focus())
+          }}
+        />
+      )}
 
       {selecting && (
         <BulkBar
@@ -376,13 +388,8 @@ function LibraryShelves({
   readerShelves,
   ownShelves,
   collectionTitles,
-  browsing,
-  removedAny,
-  signedIn,
-  freeBooks,
-  query,
+  searching,
   pick,
-  onClear,
   onShelfDeleted,
 }: {
   shelves: readonly Shelf[]
@@ -390,28 +397,11 @@ function LibraryShelves({
   readerShelves: ShelvesApi
   ownShelves: Pick<LibraryData, 'myShelf' | 'myArticles'>
   collectionTitles: ReadonlyMap<string, string>
-  browsing: boolean
-  removedAny: boolean
-  signedIn: boolean
-  freeBooks: boolean
-  query: string
+  searching: boolean
   pick: PickBook | undefined
-  onClear: () => void
   onShelfDeleted: () => void
 }) {
   const { t } = useLingui()
-  if (shelves.length === 0) {
-    return (
-      <NoRows
-        browsing={browsing}
-        removedAny={removedAny}
-        signedIn={signedIn}
-        freeBooks={freeBooks}
-        query={query}
-        onClear={onClear}
-      />
-    )
-  }
   return shelves.map((shelf) => {
     if (pressedShelf && shelf.slug === shelfFilter(pressedShelf.id)) {
       return (
@@ -420,7 +410,7 @@ function LibraryShelves({
           shelf={shelf}
           readerShelf={pressedShelf}
           api={readerShelves}
-          searching={query.trim() !== ''}
+          searching={searching}
           pick={pick}
           onDeleted={onShelfDeleted}
         />
@@ -527,6 +517,26 @@ function EmptyCard({ testId, title, children }: { testId: string; title: ReactNo
       </p>
       {children}
     </div>
+  )
+}
+
+function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+  const { t } = useLingui()
+  const searched = query.trim()
+  return (
+    <EmptyCard
+      testId="library-no-results"
+      title={searched ? t`No results for “${searched}”. Try another word.` : t`No books match these filters.`}
+    >
+      <button
+        type="button"
+        onClick={onClear}
+        data-testid="library-clear-filters"
+        className="mt-5 inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
+      >
+        <Trans>Clear filters</Trans>
+      </button>
+    </EmptyCard>
   )
 }
 
@@ -704,8 +714,10 @@ function LibraryControls({
   shown: number
   sort: LibrarySort
   onSort: (sort: LibrarySort) => void
+  /** The status picked, null for any; undefined leaves the menu out, as for a visitor who is signed out. */
   status: LibraryStatusFilter | null | undefined
   onStatus: (status: LibraryStatusFilter | null) => void
+  /** Whether books are being ticked; undefined leaves the link out, as signed out or with no books. */
   selecting: boolean | undefined
 }) {
   const { t, i18n } = useLingui()
@@ -760,29 +772,17 @@ function FilterChips({
   chips,
   shelfChips,
   filter,
-  shown,
   onSelect,
-  sort,
-  onSort,
-  status,
-  onStatus,
   onNewSmart,
-  selecting,
+  controls,
 }: {
   chips: FilterChip[]
   shelfChips: FilterChip[]
   filter: string
-  shown: number
   onSelect: (filter: string | undefined) => void
-  sort: LibrarySort
-  onSort: (sort: LibrarySort) => void
-  /** The status picked, null for any; undefined leaves the menu out, as for a visitor who is signed out. */
-  status: LibraryStatusFilter | null | undefined
-  onStatus: (status: LibraryStatusFilter | null) => void
   /** Opens the new smart shelf dialog; undefined leaves the button out, as for a visitor who is signed out. */
   onNewSmart: (() => void) | undefined
-  /** Whether books are being ticked; undefined leaves the link out, as signed out or with no books. */
-  selecting: boolean | undefined
+  controls: ReactNode
 }) {
   const { t } = useLingui()
   return (
@@ -790,14 +790,7 @@ function FilterChips({
       {chips.map((chip) => (
         <FilterChipButton key={chip.value} chip={chip} active={filter === chip.value} onSelect={onSelect} />
       ))}
-      <LibraryControls
-        shown={shown}
-        sort={sort}
-        onSort={onSort}
-        status={status}
-        onStatus={onStatus}
-        selecting={selecting}
-      />
+      {controls}
       {(shelfChips.length > 0 || onNewSmart) && (
         <>
           <span aria-hidden className="basis-full" />
@@ -821,26 +814,6 @@ function FilterChips({
         </>
       )}
     </fieldset>
-  )
-}
-
-function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
-  const { t } = useLingui()
-  const searched = query.trim()
-  return (
-    <EmptyCard
-      testId="library-no-results"
-      title={searched ? t`No results for “${searched}”. Try another word.` : t`No books match these filters.`}
-    >
-      <button
-        type="button"
-        onClick={onClear}
-        data-testid="library-clear-filters"
-        className="mt-5 inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
-      >
-        <Trans>Clear filters</Trans>
-      </button>
-    </EmptyCard>
   )
 }
 
