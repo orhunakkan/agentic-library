@@ -15,7 +15,7 @@ import {
 } from '~/client/features/highlights/highlights-client'
 import { RETRY_MS } from '~/client/features/sync/outbox'
 import type { ChangeResult } from '~/client/lib/post'
-import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
+import { browserStorage, readItem, removeItem, writeItem } from '~/client/lib/storage-keys'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isHighlightColor } from '~/shared/highlights/colors'
@@ -374,11 +374,7 @@ function collectPendingMarks(changes: readonly PendingChange[], book: string): P
 function createPendingStorage(storage: () => Storage | null) {
   const read = () => parseStored(readItem(storage(), PENDING_KEY))
 
-  const forget = () => {
-    try {
-      storage()?.removeItem(PENDING_KEY)
-    } catch {}
-  }
+  const forget = () => removeItem(storage(), PENDING_KEY)
 
   const write = (account: string, changes: PendingChange[], sending?: ChangeKey) => {
     if (changes.length === 0) {

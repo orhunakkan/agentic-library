@@ -218,14 +218,21 @@ const chapterSummary = (chapter: SpeechChapter): NonNullable<ReadAloudState['cha
   chapterCount: chapter.chapterCount,
 })
 
-const progressFor = (
-  chapter: SpeechChapter,
-  plan: Plan,
-  cursor: Cursor,
-  intro: boolean,
-  rate: number,
-  engine: ReadAloudState['engine'],
-): Pick<ReadAloudState, 'page' | 'utterance' | 'fraction' | 'minutesLeft'> => {
+const progressFor = ({
+  chapter,
+  plan,
+  cursor,
+  intro,
+  rate,
+  engine,
+}: {
+  chapter: SpeechChapter
+  plan: Plan
+  cursor: Cursor
+  intro: boolean
+  rate: number
+  engine: ReadAloudState['engine']
+}): Pick<ReadAloudState, 'page' | 'utterance' | 'fraction' | 'minutesLeft'> => {
   const page = chapter.pages[cursor.pageIndex]
   const utterance = intro ? null : utteranceAt(plan, cursor)
   return {
@@ -239,14 +246,20 @@ const progressFor = (
   }
 }
 
-const startTarget = (
-  pages: SpeechChapter['pages'],
-  chapter: number,
-  position: PagePosition | null,
-  saved: SavedPosition | null,
-  at: StartAt,
-): { at: 'start' | { pageIndex: number; offset: number }; play: boolean; noIntro: boolean } => {
-  const pageIndex = position ? pages.findIndex((p) => samePosition(p.position, position)) : -1
+const startTarget = ({
+  pages,
+  chapter,
+  position,
+  saved,
+  at,
+}: {
+  pages: SpeechChapter['pages']
+  chapter: number
+  position: PagePosition | null
+  saved: SavedPosition | null
+  at: StartAt
+}): { at: 'start' | { pageIndex: number; offset: number }; play: boolean; noIntro: boolean } => {
+  const pageIndex = position ? pages.findIndex((page) => samePosition(page.position, position)) : -1
   const page = pages[pageIndex]
   const savedHere =
     saved !== null && saved.chapter === chapter && page !== undefined && samePosition(saved.position, page.position)
@@ -467,15 +480,23 @@ function createVoiceManager({
     })
   }
 
-  const resolveStartVoice = async (
-    mine: number,
-    book: string,
-    language: string,
-    voices: VoiceLike[],
-    downloaded: FolioVoice[],
-    cloud: Promise<SpeechVoicesState>,
-    keys: Promise<KeyVoicesState>,
-  ): Promise<boolean> => {
+  const resolveStartVoice = async ({
+    mine,
+    book,
+    language,
+    voices,
+    downloaded,
+    cloud,
+    keys,
+  }: {
+    mine: number
+    book: string
+    language: string
+    voices: VoiceLike[]
+    downloaded: FolioVoice[]
+    cloud: Promise<SpeechVoicesState>
+    keys: Promise<KeyVoicesState>
+  }): Promise<boolean> => {
     const resolved = resolveVoice({
       voices,
       downloaded: deps.localSpeaker ? downloaded : [],
@@ -492,13 +513,19 @@ function createVoiceManager({
     let voice = resolved.voice
     const showCloud = (loaded: SpeechVoicesState) => showCloudVoices(mine, loaded, language)
     const showKeys = (loaded: KeyVoicesState) => showKeyVoices(mine, loaded, language)
-    const pickCloudChoice = async <T, U>(
-      target: Promise<T>,
-      applyTarget: (loaded: T) => void,
-      deferred: Promise<U>,
-      applyDeferred: (loaded: U) => void,
-      readList: () => CloudVoices | VoiceLike[],
-    ): Promise<VoiceLike | null | 'stale'> => {
+    const pickCloudChoice = async <T, U>({
+      target,
+      applyTarget,
+      deferred,
+      applyDeferred,
+      readList,
+    }: {
+      target: Promise<T>
+      applyTarget: (loaded: T) => void
+      deferred: Promise<U>
+      applyDeferred: (loaded: U) => void
+      readList: () => CloudVoices | VoiceLike[]
+    }): Promise<VoiceLike | null | 'stale'> => {
       const answer = await target
       if (mine !== session()) return 'stale'
       applyTarget(answer)
@@ -508,8 +535,20 @@ function createVoiceManager({
     }
     if (cloudChoice && deps.cloudSpeaker) {
       const picked = cloudChoice.startsWith(CLOUD_VOICE_PREFIX)
-        ? await pickCloudChoice(cloud, showCloud, keys, showKeys, () => state().cloudVoices)
-        : await pickCloudChoice(keys, showKeys, cloud, showCloud, () => state().keyVoices)
+        ? await pickCloudChoice({
+            target: cloud,
+            applyTarget: showCloud,
+            deferred: keys,
+            applyDeferred: showKeys,
+            readList: () => state().cloudVoices,
+          })
+        : await pickCloudChoice({
+            target: keys,
+            applyTarget: showKeys,
+            deferred: cloud,
+            applyDeferred: showCloud,
+            readList: () => state().keyVoices,
+          })
       if (picked === 'stale') return false
       voice = picked
     } else {
@@ -657,7 +696,14 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     if (current && cursor) {
       state = {
         ...state,
-        ...progressFor(current.data.chapter, current.plan, cursor, intro, state.rate, state.engine),
+        ...progressFor({
+          chapter: current.data.chapter,
+          plan: current.plan,
+          cursor,
+          intro,
+          rate: state.rate,
+          engine: state.engine,
+        }),
       }
     }
     publish()
@@ -909,6 +955,49 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     restartIfPlaying,
   })
 
+  const loadAndStart = async ({
+    mine,
+    book,
+    chapter,
+    position,
+    saved,
+    at,
+    cloud,
+    keys,
+  }: {
+    mine: number
+    book: string
+    chapter: number
+    position: PagePosition | null
+    saved: SavedPosition | null
+    at: StartAt
+    cloud: Promise<SpeechVoicesState>
+    keys: Promise<KeyVoicesState>
+  }) => {
+    const [voices, fetched, downloaded] = await Promise.all([
+      deps.loadVoices(),
+      getChapter(chapter),
+      voiceManager.downloadedVoices(),
+    ])
+    if (mine !== session) return
+    if (!fetched.ok) {
+      close(fetched.reason === 'not-found' ? { kind: 'unavailable' } : { kind: 'load-failed' })
+      return
+    }
+    const ready = await voiceManager.resolveStartVoice({
+      mine,
+      book,
+      language: fetched.data.book.language,
+      voices,
+      downloaded,
+      cloud,
+      keys,
+    })
+    if (!ready || mine !== session) return
+    if (downloaded.length > 0) void deps.voiceStore?.ensureEngine().catch(() => {})
+    await goToChapter(chapter, startTarget({ pages: fetched.data.chapter.pages, chapter, position, saved, at }))
+  }
+
   const start = (book: string, at: StartAt) => {
     deps.arbiter.beforeReadAloud()
     const same =
@@ -942,30 +1031,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const position = at.kind === 'saved' ? (saved?.position ?? null) : at.position
     const cloud = voiceManager.cloudVoicesFor(book)
     const keys = voiceManager.keyVoicesFor(book)
-    void (async () => {
-      const [voices, fetched, downloaded] = await Promise.all([
-        deps.loadVoices(),
-        getChapter(chapter),
-        voiceManager.downloadedVoices(),
-      ])
-      if (mine !== session) return
-      if (!fetched.ok) {
-        close(fetched.reason === 'not-found' ? { kind: 'unavailable' } : { kind: 'load-failed' })
-        return
-      }
-      const ready = await voiceManager.resolveStartVoice(
-        mine,
-        book,
-        fetched.data.book.language,
-        voices,
-        downloaded,
-        cloud,
-        keys,
-      )
-      if (!ready || mine !== session) return
-      if (downloaded.length > 0) void deps.voiceStore?.ensureEngine().catch(() => {})
-      await goToChapter(chapter, startTarget(fetched.data.chapter.pages, chapter, position, saved, at))
-    })()
+    void loadAndStart({ mine, book, chapter, position, saved, at, cloud, keys })
   }
 
   const moveTo = (to: Cursor | null) => {

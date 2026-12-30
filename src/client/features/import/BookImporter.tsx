@@ -1,4 +1,4 @@
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { ChevronLeft, ChevronRight, Eye, FileUp, LoaderCircle, Merge, Trash2 } from 'lucide-react'
@@ -172,30 +172,21 @@ function checkEpubNarration(overlay: Narration['overlay'], context: NarrationCon
   }))
 }
 
-/** Replaces the active review stage when the same pick and PDF document are still open. */
-function updatePdfReview(
-  setStage: Dispatch<SetStateAction<Stage>>,
-  picks: ReturnType<typeof latestPick>,
-  pick: PickToken,
-  book: PdfBook,
-  update: (current: ReviewStageState) => ReviewStageState,
-) {
-  setStage((current) =>
-    picks.isCurrent(pick) && current.kind === 'review' && current.pdf?.book === book ? update(current) : current,
-  )
-}
-
 /** Re-runs PDF layout with updated overrides while guarding stage updates against stale picks or closed books. */
 async function rereadPdf(
   pdf: PdfReview,
   overrides: PdfOverrides,
-  picks: ReturnType<typeof latestPick>,
-  setStage: Dispatch<SetStateAction<Stage>>,
-  locale: string,
+  {
+    picks,
+    setStage,
+    locale,
+  }: { picks: ReturnType<typeof latestPick>; setStage: Dispatch<SetStateAction<Stage>>; locale: string },
 ) {
   const pick = picks.current()
   const updateReview = (update: (current: ReviewStageState) => ReviewStageState) =>
-    updatePdfReview(setStage, picks, pick, pdf.book, update)
+    setStage((current) =>
+      picks.isCurrent(pick) && current.kind === 'review' && current.pdf?.book === pdf.book ? update(current) : current,
+    )
   updateReview((current) => ({ ...current, error: undefined, pdf: { ...pdf, rereading: true } }))
   try {
     const { draft: next, styles, report } = await pdf.book.reread(overrides)
@@ -327,7 +318,7 @@ function useFileReader({
     }
   }
 
-  const reread = (pdf: PdfReview, overrides: PdfOverrides) => rereadPdf(pdf, overrides, picks, setStage, locale)
+  const reread = (pdf: PdfReview, overrides: PdfOverrides) => rereadPdf(pdf, overrides, { picks, setStage, locale })
 
   return { duplicate, read, reread }
 }
@@ -1371,13 +1362,10 @@ const maxPictures = MAX_BOOK_IMAGES
 function reasonText(
   reason: LeftOutReason,
   n: number,
-  imageBytesLeft: number,
-  userPictureBytes: number,
-  locale: string,
-  size: (bytes: number) => string,
+  { imageBytesLeft, userPictureBytes, i18n }: { imageBytesLeft: number; userPictureBytes: number; i18n: I18n },
 ): MessageDescriptor {
   /** Each reason is a plural on the count, so a language can choose its noun's and verb's forms. */
-  const count = countText(n, locale)
+  const count = countText(n, i18n.locale)
   switch (reason) {
     case 'remote':
       return msg`${plural(n, {
@@ -1405,8 +1393,8 @@ function reasonText(
         other: `${count} past this book’s limit of ${maxPictures} pictures or 30 MB`,
       })}`
     case 'room': {
-      const left = size(imageBytesLeft)
-      const room = size(userPictureBytes)
+      const left = byteSize(i18n, imageBytesLeft)
+      const room = byteSize(i18n, userPictureBytes)
       return msg`${plural(n, {
         one: `${count} past the room left in your library (${left} of ${room})`,
         other: `${count} past the room left in your library (${left} of ${room})`,
@@ -1460,11 +1448,7 @@ function PictureSummary({
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {reasons.map((reason) => (
               <li key={reason}>
-                {t(
-                  reasonText(reason, plan.leftOut[reason], imageBytesLeft, userPictureBytes, i18n.locale, (bytes) =>
-                    byteSize(i18n, bytes),
-                  ),
-                )}
+                {t(reasonText(reason, plan.leftOut[reason], { imageBytesLeft, userPictureBytes, i18n }))}
               </li>
             ))}
           </ul>

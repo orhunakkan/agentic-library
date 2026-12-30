@@ -1,3 +1,4 @@
+import { post } from '~/client/lib/post'
 import { ASK_ERROR_CODES } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
 import { AI_PROVIDERS } from '~/shared/lib/ai-models'
@@ -101,12 +102,7 @@ async function send<T>(
 ): Promise<XrayResult<T>> {
   let response: Response
   try {
-    response = await fetch(xrayEndpoint(book).path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    })
+    response = await post(xrayEndpoint(book).path, body, signal)
   } catch {
     return { ok: false, problem: signal?.aborted ? 'stopped' : 'offline' }
   }

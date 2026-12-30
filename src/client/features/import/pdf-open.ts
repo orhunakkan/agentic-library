@@ -55,15 +55,19 @@ export function paddedBox(box: Box, page: { width: number; height: number }): Bo
 export const cropScale = (box: Box): number =>
   Math.min(CROP_SCALE, IMAGE_MAX_WIDTH / box.width, IMAGE_MAX_HEIGHT / box.height)
 
+interface RenderOptions {
+  pageNumber: number
+  box?: Box | null
+  scale: number
+  type: 'image/png' | 'image/jpeg'
+  quality?: number
+}
+
 async function render(
   doc: PDFDocumentProxy,
-  number: number,
-  box: Box | null,
-  scale: number,
-  type: 'image/png' | 'image/jpeg',
-  quality?: number,
+  { pageNumber, box = null, scale, type, quality }: RenderOptions,
 ): Promise<Uint8Array> {
-  const page = await doc.getPage(number)
+  const page = await doc.getPage(pageNumber)
   try {
     const viewport = page.getViewport({ scale })
     const area = box ?? { x: 0, y: 0, width: viewport.width / scale, height: viewport.height / scale }
@@ -101,14 +105,12 @@ async function coverOf(doc: PDFDocumentProxy, source: PdfSource): Promise<Source
   })
   if (!covered) return null
   try {
-    const bytes = await render(
-      doc,
-      1,
-      null,
-      Math.min(CROP_SCALE, COVER_WIDTH / first.width),
-      'image/jpeg',
-      COVER_QUALITY,
-    )
+    const bytes = await render(doc, {
+      pageNumber: 1,
+      scale: Math.min(CROP_SCALE, COVER_WIDTH / first.width),
+      type: 'image/jpeg',
+      quality: COVER_QUALITY,
+    })
     const info = sniffImage(bytes)
     return info ? { bytes, info, from: 'pdf' } : null
   } catch {
@@ -162,18 +164,22 @@ async function cropRegion(
   if (!page) return null
   const box = paddedBox(region.box, page)
   try {
-    return await render(doc, region.page, box, cropScale(box), 'image/png')
+    return await render(doc, { pageNumber: region.page, box, scale: cropScale(box), type: 'image/png' })
   } catch {
     return null
   }
 }
 
+interface PdfReadContext {
+  doc: PDFDocumentProxy
+  fileName: string
+  extracted: PdfSource
+  cover: SourceCover | null
+  crops: Map<string, Uint8Array | null>
+}
+
 async function buildPdfRead(
-  doc: PDFDocumentProxy,
-  fileName: string,
-  extracted: PdfSource,
-  cover: SourceCover | null,
-  crops: Map<string, Uint8Array | null>,
+  { doc, fileName, extracted, cover, crops }: PdfReadContext,
   overrides: PdfOverrides,
   step: OpenOptions,
 ): Promise<PdfRead> {
@@ -227,13 +233,13 @@ export async function openPdf(fileName: string, bytes: Uint8Array, options: Open
       onProgress: (done, total) => onProgress?.({ stage: 'reading', done, total }),
     })
     cover = await coverOf(doc, source)
-    const first = await buildPdfRead(doc, fileName, source, cover, crops, {}, { signal, onProgress })
+    const first = await buildPdfRead({ doc, fileName, extracted: source, cover, crops }, {}, { signal, onProgress })
     return {
       ...first,
       reread: async (overrides, step = {}) => {
         if (!source) throw new ImportError('This PDF has been closed. Choose the file again.', { code: 'pdf-closed' })
         try {
-          return await buildPdfRead(doc, fileName, source, cover, crops, overrides, step)
+          return await buildPdfRead({ doc, fileName, extracted: source, cover, crops }, overrides, step)
         } catch (error) {
           throw readError(error, step.signal)
         }

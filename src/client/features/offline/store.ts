@@ -1,4 +1,4 @@
-import { browserStorage } from '~/client/lib/storage-keys'
+import { browserStorage, removeItem, writeItem } from '~/client/lib/storage-keys'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { firstReadingHref } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
@@ -199,11 +199,17 @@ export function bookFiles(book: OfflineBook): string[] {
   return cover && !book.pictures.includes(cover) ? [...book.pictures, cover] : [...book.pictures]
 }
 
-async function removeEntries(cache: Cache, slug: string, keep: ReadonlySet<string> = new Set()) {
-  for (const request of await cache.keys()) {
+/** Deletes every cached entry in `cache` for which `matches` returns true. */
+export async function deleteMatching(cache: Cache | null, matches: (request: Request) => boolean): Promise<void> {
+  if (!cache) return
+  for (const request of await cache.keys()) if (matches(request)) await cache.delete(request)
+}
+
+function removeEntries(cache: Cache, slug: string, keep: ReadonlySet<string> = new Set()) {
+  return deleteMatching(cache, (request) => {
     const { pathname, key } = pathOf(request)
-    if (bookOfUrl(pathname) === slug && !keep.has(key)) await cache.delete(request)
-  }
+    return bookOfUrl(pathname) === slug && !keep.has(key)
+  })
 }
 
 export interface SaveOptions {
@@ -310,13 +316,7 @@ async function forgetAudioCopies(env: OfflineEnv): Promise<void> {
  * are; and every book's highlights and bookmarks, which are an account's even in a catalogue book.
  */
 export async function forgetPrivateDownloads(env: OfflineEnv = offlineEnv()): Promise<void> {
-  const cache = await booksCache(env)
-  if (cache) {
-    for (const request of await cache.keys()) {
-      const slug = bookOfUrl(pathnameOf(request))
-      if (slug && isPrivateBookSlug(slug)) await cache.delete(request)
-    }
-  }
+  await deleteMatching(await booksCache(env), (request) => isPrivateBookSlug(bookOfUrl(pathnameOf(request))))
   await env.caches?.delete(REPOS_CACHE)
   await forgetAllMarks(env)
   await forgetAudioCopies(env)
@@ -340,11 +340,11 @@ export async function forgetAccountFiles(env: OfflineEnv = offlineEnv()): Promis
 export async function sweepOrphans(env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await booksCache(env)
   if (cache) {
-    const books = new Set((await listDownloads(env)).map((d) => d.slug))
-    for (const request of await cache.keys()) {
+    const books = new Set((await listDownloads(env)).map((download) => download.slug))
+    await deleteMatching(cache, (request) => {
       const slug = bookOfUrl(pathnameOf(request))
-      if (slug && !books.has(slug)) await cache.delete(request)
-    }
+      return slug !== null && !books.has(slug)
+    })
   }
   await afterRemoval(env)
 }
@@ -360,10 +360,8 @@ export function readChecked(storage: Storage | null): Record<string, number> {
 }
 
 function writeChecked(storage: Storage | null, checked: Record<string, number>) {
-  try {
-    if (Object.keys(checked).length === 0) storage?.removeItem(CHECKED_KEY)
-    else storage?.setItem(CHECKED_KEY, JSON.stringify(checked))
-  } catch {}
+  if (Object.keys(checked).length === 0) removeItem(storage, CHECKED_KEY)
+  else writeItem(storage, CHECKED_KEY, JSON.stringify(checked))
 }
 
 export function stampChecked(slugs: readonly string[], env: OfflineEnv = offlineEnv()): void {

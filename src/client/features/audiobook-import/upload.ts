@@ -25,14 +25,21 @@ export function wait(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-async function uploadFile(
-  file: Blob,
-  fileNumber: number,
-  from: number,
-  send: SendChunk,
-  signal: AbortSignal,
-  onReceived: (received: number) => void,
-): Promise<{ ok: true } | { ok: false; problem: AudiobookProblem; received: number }> {
+async function uploadFile({
+  file,
+  fileNumber,
+  from,
+  send,
+  signal,
+  onReceived,
+}: {
+  file: Blob
+  fileNumber: number
+  from: number
+  send: SendChunk
+  signal: AbortSignal
+  onReceived: (received: number) => void
+}): Promise<{ ok: true } | { ok: false; problem: AudiobookProblem; received: number }> {
   let offset = from
   let failures = 0
   while (offset < file.size) {
@@ -61,30 +68,38 @@ export async function uploadAll(
   options: { signal: AbortSignal; parallel?: number; onProgress?: (bytes: number) => void },
 ): Promise<UploadResult> {
   const held = files.map((_, i) => received[i] ?? 0)
-  const report = () => options.onProgress?.(held.reduce((n, b) => n + b, 0))
+  const report = () => options.onProgress?.(held.reduce((total, bytes) => total + bytes, 0))
   const stopping = new AbortController()
   const signal = AbortSignal.any([options.signal, stopping.signal])
   let failure: AudiobookProblem | null = null
   let next = 0
   report()
-  const worker = async () => {
-    while (next < files.length && !failure) {
-      const i = next++
-      const file = files[i] as Blob
-      try {
-        const result = await uploadFile(file, i + 1, held[i] ?? 0, send, signal, (bytes) => {
-          held[i] = bytes
+
+  const uploadOne = async (index: number) => {
+    const file = files[index] as Blob
+    try {
+      const result = await uploadFile({
+        file,
+        fileNumber: index + 1,
+        from: held[index] ?? 0,
+        send,
+        signal,
+        onReceived: (bytes) => {
+          held[index] = bytes
           report()
-        })
-        if (!result.ok) {
-          held[i] = result.received
-          failure ??= result.problem
-          stopping.abort()
-        }
-      } catch (error) {
-        if (options.signal.aborted || !stopping.signal.aborted) throw error
-      }
+        },
+      })
+      if (result.ok) return
+      held[index] = result.received
+      failure ??= result.problem
+      stopping.abort()
+    } catch (error) {
+      if (options.signal.aborted || !stopping.signal.aborted) throw error
     }
+  }
+
+  const worker = async () => {
+    while (next < files.length && !failure) await uploadOne(next++)
   }
   await Promise.all(Array.from({ length: Math.min(options.parallel ?? PARALLEL_FILES, files.length) }, worker))
   if (options.signal.aborted) throw abortError()

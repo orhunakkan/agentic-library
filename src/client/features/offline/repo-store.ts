@@ -21,6 +21,7 @@ import {
 import {
   afterRemoval,
   checkedLately,
+  deleteMatching,
   existingCache,
   forgetChecked,
   inBatches,
@@ -72,11 +73,11 @@ export async function readRepoFile(
 }
 
 /** Deletes every key of copy `id` that `drop` picks: its entry, or the files of one of its commits. */
-async function removeKeys(cache: Cache, id: string, drop: (key: NonNullable<RepoKey>) => boolean) {
-  for (const request of await cache.keys()) {
+function removeKeys(cache: Cache | null, id: string, drop: (key: NonNullable<RepoKey>) => boolean) {
+  return deleteMatching(cache, (request) => {
     const key = repoKeyOf(pathnameOf(request))
-    if (key?.id === id && drop(key)) await cache.delete(request)
-  }
+    return key?.id === id && drop(key)
+  })
 }
 
 export interface NewRepoCopy {
@@ -204,8 +205,7 @@ export async function saveRepoCopy(
 export const mayOpenRepo = (id: string, env: OfflineEnv = offlineEnv()) => checkedLately(repoCheckKey(id), env)
 
 export async function removeRepoCopy(id: string, env: OfflineEnv = offlineEnv()): Promise<void> {
-  const cache = await reposCache(env)
-  if (cache) await removeKeys(cache, id, () => true)
+  await removeKeys(await reposCache(env), id, () => true)
   forgetChecked([repoCheckKey(id)], env)
   await afterRemoval(env)
 }
@@ -221,10 +221,8 @@ function isOrphan(key: RepoKey, commits: ReadonlyMap<string, string>): boolean {
 export async function sweepRepoOrphans(env: OfflineEnv = offlineEnv()): Promise<void> {
   const cache = await reposCache(env)
   if (cache) {
-    const commits = new Map((await listRepoCopies(env)).map((c) => [c.id, c.commit]))
-    for (const request of await cache.keys()) {
-      if (isOrphan(repoKeyOf(pathnameOf(request)), commits)) await cache.delete(request)
-    }
+    const commits = new Map((await listRepoCopies(env)).map((copy) => [copy.id, copy.commit]))
+    await deleteMatching(cache, (request) => isOrphan(repoKeyOf(pathnameOf(request)), commits))
   }
   await afterRemoval(env)
 }

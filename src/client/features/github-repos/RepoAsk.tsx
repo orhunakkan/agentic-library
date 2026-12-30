@@ -60,11 +60,13 @@ function blockedBy(setup: Setup | null): Blocker | null {
 /** Appends a completed or stopped user/assistant exchange to the thread when the answer is non-empty. */
 function appendExchange(
   turns: readonly ThreadTurn[],
-  question: string,
-  quote: string | null,
-  startedAt: number,
-  answer: RepoAnswer,
-  stopped: boolean,
+  {
+    question,
+    quote,
+    startedAt,
+    answer,
+    stopped,
+  }: { question: string; quote: string | null; startedAt: number; answer: RepoAnswer; stopped: boolean },
 ): readonly ThreadTurn[] | null {
   if (!answer.text.trim()) return null
   const userTurn: ThreadTurn = { role: 'user', text: questionWithQuote(question, quote), citations: [], at: startedAt }
@@ -119,7 +121,7 @@ function useRepoAskSession(repoId: string, path: string | null, onAccepted: () =
         setFailure({ problem, question: trimmed, quote: asked, ...(retryAt ? { retryAt } : {}) })
       const startedAt = Date.now()
       const save = (answer: RepoAnswer, stopped: boolean) => {
-        const next = appendExchange(turnsRef.current, trimmed, asked, startedAt, answer, stopped)
+        const next = appendExchange(turnsRef.current, { question: trimmed, quote: asked, startedAt, answer, stopped })
         if (next) keep(next)
       }
       let latest: RepoAnswer = { text: '', citations: [] }

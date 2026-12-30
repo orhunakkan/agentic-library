@@ -20,6 +20,7 @@ import { audioDownloadsRunning } from './audio-locks'
 import {
   afterRemoval,
   checkedLately,
+  deleteMatching,
   existingCache,
   forgetChecked,
   listCachedSummaries,
@@ -176,12 +177,6 @@ export async function saveAudioCopy(copy: NewAudioCopy, env: OfflineEnv = offlin
   return saved
 }
 
-/** Deletes audiobook `id`'s keys in the audio cache: its entry and its cover. */
-async function removeKeys(cache: Cache | null, id: string) {
-  if (!cache) return
-  for (const request of await cache.keys()) if (audioKeyOf(pathnameOf(request))?.id === id) await cache.delete(request)
-}
-
 async function removeFolder(root: FileSystemDirectoryHandle | null, id: string) {
   await orNone(root?.removeEntry(id, { recursive: true }) ?? Promise.resolve())
 }
@@ -192,7 +187,7 @@ async function removeFolder(root: FileSystemDirectoryHandle | null, id: string) 
  */
 export async function dropAudioCopy(id: string, env: OfflineEnv): Promise<void> {
   announceAudioChange({ kind: 'removing', id })
-  await removeKeys(await audioCache(env), id)
+  await deleteMatching(await audioCache(env), (request) => audioKeyOf(pathnameOf(request))?.id === id)
   await removeFolder(await audioRoot(env, false), id)
   forgetChecked([audioCheckKey(id)], env)
   announceAudioChange({ kind: 'removed', id })
@@ -215,11 +210,10 @@ export async function sweepAudioOrphans(env: OfflineEnv = offlineEnv()): Promise
     if (await readWholeAudioCopy(summary.id, env)) kept.add(summary.id)
     else await dropAudioCopy(summary.id, env)
   }
-  const cache = await audioCache(env)
-  for (const request of (await cache?.keys()) ?? []) {
+  await deleteMatching(await audioCache(env), (request) => {
     const key = audioKeyOf(pathnameOf(request))
-    if (!key || !kept.has(key.id)) await cache?.delete(request)
-  }
+    return !key || !kept.has(key.id)
+  })
   const root = await audioRoot(env, false)
   const names: string[] = []
   for await (const [name] of root ?? []) names.push(name)
