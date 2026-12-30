@@ -27,7 +27,7 @@ import { type EditingNote, RepoHighlightsTab } from './RepoHighlightsTab'
 import { ListenButton, useRepoListen } from './RepoListen'
 import { RepoMarks } from './RepoMarks'
 import { type PanelTab, RepoPanel } from './RepoPanel'
-import { RefLine, VersionLine } from './ReposPage'
+import { RefLine, RepoErrorNotice, VersionLine } from './ReposPage'
 import { RepoTree, type TreeState } from './RepoTree'
 import type { Placed } from './repo-highlight-list'
 import {
@@ -44,7 +44,6 @@ import {
   PICTURES_OFFLINE_TEXT,
   type RepoProblem,
   refreshedMessage,
-  repoProblemMessage,
   sizeMessage,
 } from './repo-messages'
 import { refreshRepo, repoHref, repoRawHref } from './repos-client'
@@ -543,7 +542,7 @@ function RepoHeader({
   onTogglePanel,
   onRefresh,
 }: RepoHeaderProps) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   return (
     <header className="flex flex-col gap-4 border-b border-line pb-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -593,11 +592,7 @@ function RepoHeader({
           {t(refreshedMessage(refreshed.changed, repo.commit))}
         </Notice>
       )}
-      {error && (
-        <Notice kind="error" data-testid="repo-error">
-          {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
-        </Notice>
-      )}
+      {error && <RepoErrorNotice problem={error.problem} retryAt={error.retryAt} data-testid="repo-error" />}
       {repo.goneAt && (
         <Notice kind="warning" data-testid="repo-gone">
           {t(GONE_TEXT)}
@@ -618,6 +613,53 @@ function useRepoRunCode(repo: RepoView, path: string) {
   return { access: runAccess(viewer), target, edits, session, context, close: () => setTarget(null) }
 }
 
+/** Builds the GitHub blob or tree URL matching the viewer's current file, folder, or repository root target. */
+function githubUrlForTarget(repo: RepoView, target: Ready['target'], path: string): string {
+  const isFile = target.kind === 'file'
+  return githubBlobUrl(
+    repo.owner,
+    repo.name,
+    repo.commit,
+    isFile || target.kind === 'folder' ? path : '',
+    isFile ? 'blob' : 'tree',
+  )
+}
+
+function RepoPanelFrame({
+  wide,
+  open,
+  onClose,
+  children,
+}: {
+  wide: boolean
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+}) {
+  const { t } = useLingui()
+  if (wide) {
+    if (!open) return null
+    return (
+      <aside aria-label={t`Ask about this repository`} className="w-[24rem] shrink-0">
+        <div className="sticky top-6 h-[calc(100dvh-3rem)] overflow-hidden rounded-xl border border-line">
+          {children}
+        </div>
+      </aside>
+    )
+  }
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(isOpen) => !isOpen && onClose()}
+      tone="default"
+      data-testid="repo-ask-sheet"
+      className="h-[85dvh] max-w-[640px] overflow-hidden bg-surface"
+    >
+      {children}
+    </BottomSheet>
+  )
+}
+
 export function RepoViewer({
   data,
   path,
@@ -634,14 +676,7 @@ export function RepoViewer({
   const [drawer, setDrawer] = useState(false)
   const { refreshing, refreshed, error, refresh } = useRefresh(repo.id, data.refreshed)
 
-  const isFile = data.target.kind === 'file'
-  const onGitHub = githubBlobUrl(
-    repo.owner,
-    repo.name,
-    repo.commit,
-    isFile || data.target.kind === 'folder' ? path : '',
-    isFile ? 'blob' : 'tree',
-  )
+  const onGitHub = githubUrlForTarget(repo, data.target, path)
   const treeProps = {
     repoId: repo.id,
     state,
@@ -737,23 +772,10 @@ export function RepoViewer({
             )}
           </div>
         </div>
-        {wide && panelView && (
-          <aside aria-label={t`Ask about this repository`} className="w-[24rem] shrink-0">
-            <div className="sticky top-6 h-[calc(100dvh-3rem)] overflow-hidden rounded-xl border border-line">
-              {panelView}
-            </div>
-          </aside>
-        )}
+        <RepoPanelFrame wide={wide} open={panelView !== null} onClose={closePanel}>
+          {panelView}
+        </RepoPanelFrame>
       </div>
-      <BottomSheet
-        open={!wide && panelView !== null}
-        onOpenChange={(open) => !open && closePanel()}
-        tone="default"
-        data-testid="repo-ask-sheet"
-        className="h-[85dvh] max-w-[640px] overflow-hidden bg-surface"
-      >
-        {!wide && panelView}
-      </BottomSheet>
 
       <RunDialog target={run.target} access={run.access} edits={run.edits} session={run.session} onClose={run.close} />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
@@ -764,7 +786,7 @@ export function RepoViewer({
 }
 
 export function RepoUnavailable({ state }: { state: Exclude<RepoViewState, Ready> }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const router = useRouter()
   const problem: RepoProblem = state.state === 'not_found' ? 'unavailable' : state.state
   return (
@@ -780,9 +802,11 @@ export function RepoUnavailable({ state }: { state: Exclude<RepoViewState, Ready
       >
         {t`Repository`}
       </h1>
-      <Notice kind="error" data-testid="repo-error">
-        {t(repoProblemMessage(problem, state.state === 'busy' ? state.retryAt : null, { locale: i18n.locale }))}
-      </Notice>
+      <RepoErrorNotice
+        problem={problem}
+        retryAt={state.state === 'busy' ? state.retryAt : null}
+        data-testid="repo-error"
+      />
       <Button
         type="button"
         variant="secondary"

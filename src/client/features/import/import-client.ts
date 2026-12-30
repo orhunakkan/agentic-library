@@ -116,10 +116,14 @@ export function finishBook(id: string): Promise<ImportResult<true>> {
 
 export async function uploadPicture(
   id: string,
-  n: number,
+  pictureNumber: number,
   blob: Blob,
 ): Promise<ImportResult<{ width: number; height: number }, PictureProblem>> {
-  const answer = await postBody(`/account/books/${encodeURIComponent(id)}/images/${n}`, blob, blob.type || 'image/png')
+  const answer = await postBody(
+    `/account/books/${encodeURIComponent(id)}/images/${pictureNumber}`,
+    blob,
+    blob.type || 'image/png',
+  )
   if (!answer) return failed
   if (answer.ok) {
     const { width, height } = answer.data

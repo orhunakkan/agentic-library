@@ -57,6 +57,26 @@ function blockedBy(setup: Setup | null): Blocker | null {
   return setup.hasKey && setup.provider !== 'compatible' ? null : 'no_key'
 }
 
+/** Appends a completed or stopped user/assistant exchange to the thread when the answer is non-empty. */
+function appendExchange(
+  turns: readonly ThreadTurn[],
+  question: string,
+  quote: string | null,
+  startedAt: number,
+  answer: RepoAnswer,
+  stopped: boolean,
+): readonly ThreadTurn[] | null {
+  if (!answer.text.trim()) return null
+  const userTurn: ThreadTurn = { role: 'user', text: questionWithQuote(question, quote), citations: [], at: startedAt }
+  const assistantTurn: ThreadTurn = {
+    role: 'assistant',
+    ...answer,
+    at: Date.now(),
+    ...(stopped ? { stopped: true as const } : {}),
+  }
+  return [...turns, userTurn, assistantTurn]
+}
+
 /** Manages Ask setup, per-repository thread state, SSE streaming, cancellation, and thread clearing. */
 function useRepoAskSession(repoId: string, path: string | null, onAccepted: () => void) {
   const [setup, setSetup] = useState<Setup | null>(null)
@@ -97,19 +117,10 @@ function useRepoAskSession(repoId: string, path: string | null, onAccepted: () =
       setPending({ question: trimmed, quote: asked, text: '', citations: [] })
       const fail = (problem: RepoAskProblem, retryAt?: string) =>
         setFailure({ problem, question: trimmed, quote: asked, ...(retryAt ? { retryAt } : {}) })
-      const userTurn: ThreadTurn = {
-        role: 'user',
-        text: questionWithQuote(trimmed, asked),
-        citations: [],
-        at: Date.now(),
-      }
+      const startedAt = Date.now()
       const save = (answer: RepoAnswer, stopped: boolean) => {
-        if (!answer.text.trim()) return
-        keep([
-          ...turnsRef.current,
-          userTurn,
-          { role: 'assistant', ...answer, at: Date.now(), ...(stopped ? { stopped: true as const } : {}) },
-        ])
+        const next = appendExchange(turnsRef.current, trimmed, asked, startedAt, answer, stopped)
+        if (next) keep(next)
       }
       let latest: RepoAnswer = { text: '', citations: [] }
       try {
@@ -381,6 +392,21 @@ function Question({ text }: { text: string }) {
   )
 }
 
+function AssistantTurn({ turn }: { turn: ThreadTurn }) {
+  const { t } = useLingui()
+  return (
+    <li data-testid="repo-ask-answer">
+      <AnswerText text={turn.text} citations={turn.citations} />
+      {turn.stopped && <p className="mt-1 text-[13px] text-muted">{t`Stopped.`}</p>}
+      {turn.text.trim() && (
+        <div className="mt-1 -ml-2">
+          <ReportAnswer surface="repo" text={plainAnswer(turn.text)} site />
+        </div>
+      )}
+    </li>
+  )
+}
+
 function threadStatus(pending: Pending | null, failureText: string | null, readingText: string): string {
   if (pending) return pending.text ? '' : readingText
   if (failureText) return failureText
@@ -425,15 +451,7 @@ function Thread({
             turn.role === 'user' ? (
               <Question key={`user-${turn.at}`} text={turn.text} />
             ) : (
-              <li key={`answer-${turn.at}`} data-testid="repo-ask-answer">
-                <AnswerText text={turn.text} citations={turn.citations} />
-                {turn.stopped && <p className="mt-1 text-[13px] text-muted">{t`Stopped.`}</p>}
-                {turn.text.trim() && (
-                  <div className="mt-1 -ml-2">
-                    <ReportAnswer surface="repo" text={plainAnswer(turn.text)} site />
-                  </div>
-                )}
-              </li>
+              <AssistantTurn key={`answer-${turn.at}`} turn={turn} />
             ),
           )}
           {pending && (

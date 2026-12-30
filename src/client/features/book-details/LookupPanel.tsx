@@ -28,17 +28,9 @@ export interface LookupBook {
   isbn: string | null
 }
 
-export function LookupPanel({
-  book,
-  onApplied,
-  onClose,
-}: {
-  book: LookupBook
-  onApplied: (applied: Applied) => void
-  onClose: () => void
-}) {
+/** Manages lookup search inputs, match results, selection toggles, and applying a chosen match. */
+function useBookLookup(book: LookupBook, onApplied: (applied: Applied) => void) {
   const { t } = useLingui()
-  const id = useId()
   const [title, setTitle] = useState(book.title)
   const [author, setAuthor] = useState(book.author)
   const [isbn, setIsbn] = useState(book.isbn ?? '')
@@ -48,12 +40,9 @@ export function LookupPanel({
   const [applying, setApplying] = useState<string | null>(null)
   const [matches, setMatches] = useState<LookupMatch[] | null>(null)
   const [status, setStatus] = useState('')
-  const titleField = useRef<HTMLInputElement>(null)
 
-  useEffect(() => titleField.current?.focus(), [])
-
-  async function search(e: FormEvent) {
-    e.preventDefault()
+  async function search(event: FormEvent) {
+    event.preventDefault()
     if (searching) return
     if (!title.trim() && !isbn.trim()) {
       setStatus(t(LOOKUP_PROBLEMS.invalid))
@@ -71,7 +60,7 @@ export function LookupPanel({
     setStatus(t(matchesMessage(found.value.length)))
   }
 
-  async function use(match: LookupMatch) {
+  async function apply(match: LookupMatch) {
     if (applying) return
     setApplying(idOf(match))
     setStatus('')
@@ -85,13 +74,66 @@ export function LookupPanel({
     onApplied(applied.value)
   }
 
+  return {
+    title,
+    setTitle,
+    author,
+    setAuthor,
+    isbn,
+    setIsbn,
+    useCover,
+    setUseCover,
+    useDescription,
+    setUseDescription,
+    searching,
+    applying,
+    matches,
+    status,
+    search,
+    apply,
+  }
+}
+
+export function LookupPanel({
+  book,
+  onApplied,
+  onClose,
+}: {
+  book: LookupBook
+  onApplied: (applied: Applied) => void
+  onClose: () => void
+}) {
+  const { t } = useLingui()
+  const id = useId()
+  const titleField = useRef<HTMLInputElement>(null)
+  const {
+    title,
+    setTitle,
+    author,
+    setAuthor,
+    isbn,
+    setIsbn,
+    useCover,
+    setUseCover,
+    useDescription,
+    setUseDescription,
+    searching,
+    applying,
+    matches,
+    status,
+    search,
+    apply,
+  } = useBookLookup(book, onApplied)
+
+  useEffect(() => titleField.current?.focus(), [])
+
   return (
     <section
       aria-labelledby={`${id}-title`}
       className="mt-6 rounded-2xl border border-line bg-page p-4 sm:p-5"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation()
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
           onClose()
         }
       }}
@@ -142,7 +184,7 @@ export function LookupPanel({
             applyingId={applying}
             onUseCoverChange={setUseCover}
             onUseDescriptionChange={setUseDescription}
-            onApply={(chosen) => void use(chosen)}
+            onApply={(chosen) => void apply(chosen)}
           />
         )}
       </div>

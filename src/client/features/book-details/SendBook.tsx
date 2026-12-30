@@ -93,7 +93,7 @@ export function useEpubShare(href: string, nav: ShareNavigator | undefined): Epu
     [href],
   )
 
-  const press = () => {
+  async function runPress() {
     if (!nav || busy.current || shown.state === 'unsupported') return
     busy.current = true
     const mine = run.current
@@ -125,20 +125,20 @@ export function useEpubShare(href: string, nav: ShareNavigator | undefined): Epu
 
     const kept = file.current
     if (shown.state === 'ready' && kept) {
-      void share(kept, 'ready', true)
+      await share(kept, 'ready', true)
       return
     }
     move('preparing', null, true)
-    void (async () => {
-      const fetched = await fetchFile(href, EPUB_TYPE, 'book.epub')
-      if (!here()) return
-      if (!fetched.ok) return move('idle', FETCH_PROBLEMS[fetched.problem])
-      file.current = fetched.file
-      const active = nav.userActivation?.isActive
-      if (active === false) return move('ready', READY)
-      await share(fetched.file, 'preparing', active === true)
-    })()
+    const fetched = await fetchFile(href, EPUB_TYPE, 'book.epub')
+    if (!here()) return
+    if (!fetched.ok) return move('idle', FETCH_PROBLEMS[fetched.problem])
+    file.current = fetched.file
+    const active = nav.userActivation?.isActive
+    if (active === false) return move('ready', READY)
+    await share(fetched.file, 'preparing', active === true)
   }
+
+  const press = () => void runPress()
 
   const { state, sharing, message } = shown
   return { state, sharing, message, problem: message !== null && message !== READY, press }

@@ -5,7 +5,7 @@ import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, use
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { fileSizeMessage, lengthMessage } from '~/client/features/book-details/book-facts'
 import { uploadCover } from '~/client/features/book-details/details-client'
-import { CoverAndDetails, type ReviewCover } from '~/client/features/import/BookImporter'
+import { CoverAndDetails, type ReviewCover, useBeforeUnloadGuard } from '~/client/features/import/BookImporter'
 import { discardUpload, fillDetails } from '~/client/features/import/import-client'
 import { countText } from '~/client/features/import/import-problems'
 import { LanguageField } from '~/client/features/import/LanguageField'
@@ -75,12 +75,7 @@ function useAudiobookUpload({ stage, setStage, cover, titleLookup, onImported, o
   const coverRefusal = useRef<CoverRefusal | undefined>(undefined)
 
   const busy = stage.kind === 'uploading' || stage.kind === 'stopped' || stage.kind === 'checking'
-  useEffect(() => {
-    if (!busy) return
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [busy])
+  useBeforeUnloadGuard(busy)
   useEffect(() => () => controller.current?.abort(), [])
 
   const refused = (draft: AudiobookDraft, id: string | null, problem: AudiobookProblem) => {
@@ -403,44 +398,7 @@ function Review({
         </Notice>
       )}
 
-      <fieldset className="grid gap-4 sm:grid-cols-2" disabled={locked}>
-        <legend className="sr-only">
-          <Trans>Audiobook details</Trans>
-        </legend>
-        <TextField
-          className="sm:col-span-2"
-          label={t`Title`}
-          name="title"
-          data-testid="audiobook-import-title"
-          required
-          maxLength={300}
-          value={draft.title}
-          onChange={(e) => onChange({ ...draft, title: e.target.value })}
-        />
-        <TextField
-          label={t`Author`}
-          name="author"
-          data-testid="audiobook-import-author"
-          required
-          maxLength={200}
-          value={draft.author}
-          onChange={(e) => onChange({ ...draft, author: e.target.value })}
-        />
-        <TextField
-          label={t`Read by`}
-          name="narrator"
-          data-testid="audiobook-import-narrator"
-          hint={t`Optional`}
-          maxLength={200}
-          value={draft.narrator}
-          onChange={(e) => onChange({ ...draft, narrator: e.target.value })}
-        />
-        <LanguageField
-          data-testid="audiobook-import-language"
-          value={draft.language}
-          onChange={(language) => onChange({ ...draft, language })}
-        />
-      </fieldset>
+      <AudiobookPrimaryFields draft={draft} locked={locked} onChange={onChange} />
 
       <CoverAndDetails
         draft={draft}
@@ -464,6 +422,58 @@ function Review({
         </div>
       )}
     </form>
+  )
+}
+
+function AudiobookPrimaryFields({
+  draft,
+  locked,
+  onChange,
+}: {
+  draft: AudiobookDraft
+  locked: boolean
+  onChange: (draft: AudiobookDraft) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <fieldset className="grid gap-4 sm:grid-cols-2" disabled={locked}>
+      <legend className="sr-only">
+        <Trans>Audiobook details</Trans>
+      </legend>
+      <TextField
+        className="sm:col-span-2"
+        label={t`Title`}
+        name="title"
+        data-testid="audiobook-import-title"
+        required
+        maxLength={300}
+        value={draft.title}
+        onChange={(event) => onChange({ ...draft, title: event.target.value })}
+      />
+      <TextField
+        label={t`Author`}
+        name="author"
+        data-testid="audiobook-import-author"
+        required
+        maxLength={200}
+        value={draft.author}
+        onChange={(event) => onChange({ ...draft, author: event.target.value })}
+      />
+      <TextField
+        label={t`Read by`}
+        name="narrator"
+        data-testid="audiobook-import-narrator"
+        hint={t`Optional`}
+        maxLength={200}
+        value={draft.narrator}
+        onChange={(event) => onChange({ ...draft, narrator: event.target.value })}
+      />
+      <LanguageField
+        data-testid="audiobook-import-language"
+        value={draft.language}
+        onChange={(language) => onChange({ ...draft, language })}
+      />
+    </fieldset>
   )
 }
 

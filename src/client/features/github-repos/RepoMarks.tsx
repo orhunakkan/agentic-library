@@ -154,12 +154,10 @@ export function RepoMarks({
     const root = previewRootOf(body, preview)
     if (!root || !preview) return
     const twin = [...placedNow.current].find(([, at]) => at?.start === passage.start && at.end === passage.end)?.[0]
+    if (twin && withNote) return onNote(twin)
     if (twin) {
-      if (withNote) onNote(twin)
-      else {
-        const rect = paintedRect(ranges.current, twin)
-        if (rect) setPopover({ key: twin, rect })
-      }
+      const rect = paintedRect(ranges.current, twin)
+      if (rect) setPopover({ key: twin, rect })
       return
     }
     const text = readPage(root).text

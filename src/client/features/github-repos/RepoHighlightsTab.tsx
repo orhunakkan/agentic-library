@@ -19,6 +19,50 @@ export interface EditingNote {
 const small =
   'inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-muted transition hover:bg-panel hover:text-ink'
 
+function HighlightNote({
+  item,
+  editing,
+  onSave,
+  onEdit,
+  onCancel,
+  onDelete,
+}: {
+  item: RepoHighlightItem
+  editing: EditingNote | null
+  onSave: (note: string) => Promise<boolean>
+  onEdit: () => void
+  onCancel: () => void
+  onDelete: () => void
+}) {
+  const { t } = useLingui()
+  if (editing?.key === item.key) {
+    return <NoteEditor initial={item.note ?? ''} autoFocus={editing.focus} onSave={onSave} onCancel={onCancel} />
+  }
+  return (
+    <>
+      {item.note && (
+        <p
+          className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]"
+          data-testid="repo-highlight-note"
+        >
+          <span className="sr-only">{t`Note:`} </span>
+          {item.note}
+        </p>
+      )}
+      <div className="mt-1 -ml-2.5 flex flex-wrap gap-1">
+        <button type="button" className={small} onClick={onEdit} data-testid="repo-highlight-edit-note">
+          <NotebookPen className="size-3.5" aria-hidden />
+          {item.note ? t`Edit note` : t`Add note`}
+        </button>
+        <button type="button" className={small} onClick={onDelete} data-testid="repo-highlight-delete">
+          <Trash2 className="size-3.5" aria-hidden />
+          {t`Delete`}
+        </button>
+      </div>
+    </>
+  )
+}
+
 function Item({
   item,
   earlier,
@@ -36,7 +80,6 @@ function Item({
   setEditing: (next: EditingNote | null) => void
 }) {
   const { t } = useLingui()
-  const editingNote = editing?.key === item.key
   const color = t(COLOR_MESSAGES[item.color])
   return (
     <li className="py-3" data-testid="repo-highlight" data-key={item.key}>
@@ -62,50 +105,18 @@ function Item({
               {item.path}
             </AppLink>
           )}
-          {editingNote ? (
-            <NoteEditor
-              initial={item.note ?? ''}
-              autoFocus={editing.focus}
-              onSave={async (note) => {
-                const ok = await highlights.list.saveNote(item.key, note)
-                if (ok) setEditing(null)
-                return ok
-              }}
-              onCancel={() => setEditing(null)}
-            />
-          ) : (
-            <>
-              {item.note && (
-                <p
-                  className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]"
-                  data-testid="repo-highlight-note"
-                >
-                  <span className="sr-only">{t`Note:`} </span>
-                  {item.note}
-                </p>
-              )}
-              <div className="mt-1 -ml-2.5 flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  className={small}
-                  onClick={() => setEditing({ key: item.key, focus: true })}
-                  data-testid="repo-highlight-edit-note"
-                >
-                  <NotebookPen className="size-3.5" aria-hidden />
-                  {item.note ? t`Edit note` : t`Add note`}
-                </button>
-                <button
-                  type="button"
-                  className={small}
-                  onClick={() => void highlights.list.remove(item.key)}
-                  data-testid="repo-highlight-delete"
-                >
-                  <Trash2 className="size-3.5" aria-hidden />
-                  {t`Delete`}
-                </button>
-              </div>
-            </>
-          )}
+          <HighlightNote
+            item={item}
+            editing={editing}
+            onSave={async (note) => {
+              const ok = await highlights.list.saveNote(item.key, note)
+              if (ok) setEditing(null)
+              return ok
+            }}
+            onEdit={() => setEditing({ key: item.key, focus: true })}
+            onCancel={() => setEditing(null)}
+            onDelete={() => void highlights.list.remove(item.key)}
+          />
         </div>
       </div>
     </li>

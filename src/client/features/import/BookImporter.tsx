@@ -76,6 +76,7 @@ import {
   checkNarration,
   importNarration,
   NARRATION_STEPS,
+  type NarrationContext,
   type NarrationProgress,
   type NarrationReason,
   type NarrationResult,
@@ -147,13 +148,72 @@ function usePdfLifecycle(pdfBook: PdfBook | undefined) {
 }
 
 /** Asks the browser to confirm before leaving while a multi-step import is active. */
-function useBeforeUnloadGuard(active: boolean) {
+export function useBeforeUnloadGuard(active: boolean) {
   useEffect(() => {
     if (!active) return
     const ask = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
   }, [active])
+}
+
+type ReviewStageState = Extract<Stage, { kind: 'review' }>
+
+/** Why a file couldn't be read, in the page's language. */
+function readFileProblem(error: unknown, otherwise: MessageDescriptor, locale: string): MessageDescriptor {
+  return error instanceof ImportError ? importFileText(error.problem, locale) : otherwise
+}
+
+/** Checks whether a narrated EPUB's audio can be imported, falling back to an unreadable refusal on error. */
+function checkEpubNarration(overlay: Narration['overlay'], context: NarrationContext) {
+  return checkNarration(overlay, context).catch(() => ({
+    kind: 'refused' as const,
+    reason: msg`Its audio couldn’t be read.`,
+  }))
+}
+
+/** Replaces the active review stage when the same pick and PDF document are still open. */
+function updatePdfReview(
+  setStage: Dispatch<SetStateAction<Stage>>,
+  picks: ReturnType<typeof latestPick>,
+  pick: PickToken,
+  book: PdfBook,
+  update: (current: ReviewStageState) => ReviewStageState,
+) {
+  setStage((current) =>
+    picks.isCurrent(pick) && current.kind === 'review' && current.pdf?.book === book ? update(current) : current,
+  )
+}
+
+/** Re-runs PDF layout with updated overrides while guarding stage updates against stale picks or closed books. */
+async function rereadPdf(
+  pdf: PdfReview,
+  overrides: PdfOverrides,
+  picks: ReturnType<typeof latestPick>,
+  setStage: Dispatch<SetStateAction<Stage>>,
+  locale: string,
+) {
+  const pick = picks.current()
+  const updateReview = (update: (current: ReviewStageState) => ReviewStageState) =>
+    updatePdfReview(setStage, picks, pick, pdf.book, update)
+  updateReview((current) => ({ ...current, error: undefined, pdf: { ...pdf, rereading: true } }))
+  try {
+    const { draft: next, styles, report } = await pdf.book.reread(overrides)
+    updateReview((current) => ({
+      ...current,
+      draft: { ...current.draft, chapters: next.chapters, pictures: next.pictures },
+      pdf: {
+        book: pdf.book,
+        read: { styles, report, overrides },
+        edited: false,
+        rereading: false,
+        run: pdf.run + 1,
+      },
+    }))
+  } catch (error) {
+    const message = readFileProblem(error, REREAD_FAILED, locale)
+    updateReview((current) => ({ ...current, error: message, pdf: { ...pdf, rereading: false } }))
+  }
 }
 
 interface FileReaderOptions {
@@ -180,10 +240,6 @@ function useFileReader({
   limits,
   locale,
 }: FileReaderOptions) {
-  /** Why a file couldn't be read, in the page's language. */
-  const readProblem = (error: unknown, otherwise: MessageDescriptor) =>
-    error instanceof ImportError ? importFileText(error.problem, locale) : otherwise
-
   /**
    * The book the reader already has of the file being reviewed, once the server has said. It is kept apart from the
    * stage, so an answer that comes while a save runs is still there if the save fails.
@@ -210,16 +266,7 @@ function useFileReader({
       narration: overlay ? { overlay, check: null, keep: true } : undefined,
     })
     if (!overlay) return
-    const check = await checkNarration(overlay, {
-      audiobooks,
-      audioBytesUsed,
-      bookCount,
-      limits,
-      locale,
-    }).catch(() => ({
-      kind: 'refused' as const,
-      reason: msg`Its audio couldn’t be read.`,
-    }))
+    const check = await checkEpubNarration(overlay, { audiobooks, audioBytesUsed, bookCount, limits, locale })
     setStage((current) =>
       current.kind === 'review' && current.narration?.overlay === overlay
         ? { ...current, narration: { ...current.narration, check } }
@@ -235,11 +282,7 @@ function useFileReader({
       backToPicker()
     }
     setStage({ kind: 'reading', fileName: file.name, cancel })
-    const { openPdf } = await import('./pdf-open')
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    /** Fingerprinted before pdf.js is given the bytes, as its worker may take them. */
-    const koreaderSource = fileSource(file.name, bytes)
-    const book = await openPdf(file.name, bytes, {
+    const { book, koreader } = await openPdfWithSource(file, {
       signal: controller.signal,
       onProgress: (progress) => {
         if (picks.isCurrent(pick)) setStage({ kind: 'reading', fileName: file.name, progress, cancel })
@@ -254,7 +297,7 @@ function useFileReader({
       draft,
       fileName: file.name,
       pdf: { book, read: { styles, report, overrides }, edited: false, rereading: false, run: 0 },
-      koreader: koreaderSource && { ...koreaderSource, pdfPages: report.pages },
+      koreader,
     })
   }
 
@@ -280,41 +323,11 @@ function useFileReader({
     } catch (error) {
       if (!picks.isCurrent(pick)) return
       if (isAbort(error)) return backToPicker()
-      backToPicker(readProblem(error, READ_FAILED))
+      backToPicker(readFileProblem(error, READ_FAILED, locale))
     }
   }
 
-  async function reread(pdf: PdfReview, overrides: PdfOverrides) {
-    const pick = picks.current()
-    const isCurrentReview = (current: Stage): current is Extract<Stage, { kind: 'review' }> =>
-      picks.isCurrent(pick) && current.kind === 'review' && current.pdf?.book === pdf.book
-    setStage((current) =>
-      isCurrentReview(current) ? { ...current, error: undefined, pdf: { ...pdf, rereading: true } } : current,
-    )
-    try {
-      const { draft: next, styles, report } = await pdf.book.reread(overrides)
-      setStage((previousStage) =>
-        isCurrentReview(previousStage)
-          ? {
-              ...previousStage,
-              draft: { ...previousStage.draft, chapters: next.chapters, pictures: next.pictures },
-              pdf: {
-                book: pdf.book,
-                read: { styles, report, overrides },
-                edited: false,
-                rereading: false,
-                run: pdf.run + 1,
-              },
-            }
-          : previousStage,
-      )
-    } catch (error) {
-      const message = readProblem(error, REREAD_FAILED)
-      setStage((current) =>
-        isCurrentReview(current) ? { ...current, error: message, pdf: { ...pdf, rereading: false } } : current,
-      )
-    }
-  }
+  const reread = (pdf: PdfReview, overrides: PdfOverrides) => rereadPdf(pdf, overrides, picks, setStage, locale)
 
   return { duplicate, read, reread }
 }
@@ -481,6 +494,140 @@ interface BookImporterProps {
   onBusy?: (busy: boolean) => void
 }
 
+interface OfferedImportOptions {
+  stage: Stage
+  offered?: { file: File; key: string }
+  initialProblem?: 'gone' | 'too-large'
+  onBusy?: (busy: boolean) => void
+  onPick: (files: File[]) => void
+  onProblem: (error: MessageDescriptor) => void
+}
+
+/** Syncs busy state, picks each offered file once when free, and reports an initial shared-file problem once. */
+function useOfferedImport({ stage, offered, initialProblem, onBusy, onPick, onProblem }: OfferedImportOptions) {
+  /** Saving, an audiobook's form or upload, or a queue running: a new file would cut it off, so an offered one waits. */
+  const busy =
+    stage.kind === 'saving' ||
+    stage.kind === 'audio' ||
+    stage.kind === 'narrating' ||
+    (stage.kind === 'queue' && stage.running)
+  useEffect(() => {
+    onBusy?.(busy)
+  }, [busy, onBusy])
+
+  const offeredKey = useRef<string | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an offered file is picked once per key, when it arrives or the importer is free again; a later pick is the reader's own.
+  useEffect(() => {
+    if (!offered || busy || offeredKey.current === offered.key) return
+    offeredKey.current = offered.key
+    onPick([offered.file])
+  }, [offered?.key, busy])
+
+  const problemShown = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: why a shared file couldn't be given is said once, when the page learns it.
+  useEffect(() => {
+    if (!initialProblem || problemShown.current) return
+    problemShown.current = true
+    onProblem(initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE)
+  }, [initialProblem])
+}
+
+interface ImportStageViewProps {
+  stage: Stage
+  audiobooks: boolean
+  imageBytesUsed: number
+  audioBytesUsed: number
+  titleLookup: boolean
+  limits: InstanceLimits
+  duplicate: Duplicate | null
+  stopping: boolean
+  setStage: Dispatch<SetStateAction<Stage>>
+  onPick: (files: File[]) => void
+  onBackToPicker: (error?: MessageDescriptor) => void
+  onStopQueue: () => void
+  onRetryQueue: (items: QueueItem[]) => void
+  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
+  onReread: (pdf: PdfReview, overrides: PdfOverrides) => void
+  onSave: (
+    session: ReviewSession,
+    cover: ReviewCover | null,
+    plan: PicturePlan,
+    pictures: ReadonlyMap<number, ReviewPicture>,
+  ) => void
+  onCancelReview: () => void
+}
+
+function ImportStageView({
+  stage,
+  audiobooks,
+  imageBytesUsed,
+  audioBytesUsed,
+  titleLookup,
+  limits,
+  duplicate,
+  stopping,
+  setStage,
+  onPick,
+  onBackToPicker,
+  onStopQueue,
+  onRetryQueue,
+  onImported,
+  onReread,
+  onSave,
+  onCancelReview,
+}: ImportStageViewProps) {
+  if (stage.kind === 'pick')
+    return <Picker error={stage.error} reading={null} audiobooks={audiobooks} onFiles={onPick} />
+  if (stage.kind === 'reading')
+    return (
+      <Picker reading={{ progress: stage.progress, cancel: stage.cancel }} audiobooks={audiobooks} onFiles={onPick} />
+    )
+  if (stage.kind === 'queue')
+    return (
+      <ImportQueue
+        items={stage.items}
+        running={stage.running}
+        stopping={stopping}
+        onStop={onStopQueue}
+        onRetry={() => onRetryQueue(stage.items)}
+        onDone={() => onBackToPicker()}
+      />
+    )
+  if (stage.kind === 'narrating') return <NarrationStatus progress={stage.progress} />
+  if (stage.kind === 'narration-failed') return <NarrationFailed ebookId={stage.ebookId} reason={stage.reason} />
+  if (stage.kind === 'audio')
+    return (
+      <Suspense
+        fallback={
+          <p className="mt-4 text-[14.5px] text-muted" data-testid="audiobook-import-loading">
+            <Trans>Loading the audiobook importer…</Trans>
+          </p>
+        }
+      >
+        <AudiobookImporter
+          files={stage.files}
+          audioBytesUsed={audioBytesUsed}
+          titleLookup={titleLookup}
+          limits={limits}
+          onImported={onImported}
+          onCancel={onBackToPicker}
+        />
+      </Suspense>
+    )
+  return (
+    <ReviewStage
+      stage={stage}
+      imageBytesUsed={imageBytesUsed}
+      userPictureBytes={limits.userPictureBytes}
+      duplicate={duplicate}
+      setStage={setStage}
+      onReread={onReread}
+      onSave={onSave}
+      onCancel={onCancelReview}
+    />
+  )
+}
+
 export function BookImporter({
   imageBytesUsed,
   audiobooks = false,
@@ -557,79 +704,34 @@ export function BookImporter({
     setStage({ kind: 'audio', files: route.files })
   }
 
-  /** Saving, an audiobook's form or upload, or a queue running: a new file would cut it off, so an offered one waits. */
-  const busy =
-    stage.kind === 'saving' ||
-    stage.kind === 'audio' ||
-    stage.kind === 'narrating' ||
-    (stage.kind === 'queue' && stage.running)
-  useEffect(() => {
-    onBusy?.(busy)
-  }, [busy, onBusy])
+  useOfferedImport({
+    stage,
+    offered,
+    initialProblem,
+    onBusy,
+    onPick: pick,
+    onProblem: backToPicker,
+  })
 
-  const offeredKey = useRef<string | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: an offered file is picked once per key, when it arrives or the importer is free again; a later pick is the reader's own.
-  useEffect(() => {
-    if (!offered || busy || offeredKey.current === offered.key) return
-    offeredKey.current = offered.key
-    pick([offered.file])
-  }, [offered?.key, busy])
-
-  const problemShown = useRef(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: why a shared file couldn't be given is said once, when the page learns it.
-  useEffect(() => {
-    if (!initialProblem || problemShown.current) return
-    problemShown.current = true
-    backToPicker(initialProblem === 'gone' ? SHARED_FILE_GONE : SOURCE_TOO_LARGE)
-  }, [initialProblem])
-
-  if (stage.kind === 'pick') return <Picker error={stage.error} reading={null} audiobooks={audiobooks} onFiles={pick} />
-  if (stage.kind === 'reading')
-    return (
-      <Picker reading={{ progress: stage.progress, cancel: stage.cancel }} audiobooks={audiobooks} onFiles={pick} />
-    )
-  if (stage.kind === 'queue')
-    return (
-      <ImportQueue
-        items={stage.items}
-        running={stage.running}
-        stopping={stopping}
-        onStop={stopQueue}
-        onRetry={() => void runFiles(stage.items)}
-        onDone={() => backToPicker()}
-      />
-    )
-  if (stage.kind === 'narrating') return <NarrationStatus progress={stage.progress} />
-  if (stage.kind === 'narration-failed') return <NarrationFailed ebookId={stage.ebookId} reason={stage.reason} />
-  if (stage.kind === 'audio')
-    return (
-      <Suspense
-        fallback={
-          <p className="mt-4 text-[14.5px] text-muted" data-testid="audiobook-import-loading">
-            <Trans>Loading the audiobook importer…</Trans>
-          </p>
-        }
-      >
-        <AudiobookImporter
-          files={stage.files}
-          audioBytesUsed={audioBytesUsed}
-          titleLookup={titleLookup}
-          limits={limits}
-          onImported={onImported}
-          onCancel={backToPicker}
-        />
-      </Suspense>
-    )
   return (
-    <ReviewStage
+    <ImportStageView
       stage={stage}
+      audiobooks={audiobooks}
       imageBytesUsed={imageBytesUsed}
-      userPictureBytes={limits.userPictureBytes}
+      audioBytesUsed={audioBytesUsed}
+      titleLookup={titleLookup}
+      limits={limits}
       duplicate={duplicate}
+      stopping={stopping}
       setStage={setStage}
+      onPick={pick}
+      onBackToPicker={backToPicker}
+      onStopQueue={stopQueue}
+      onRetryQueue={(items) => void runFiles(items)}
+      onImported={onImported}
       onReread={(pdf, overrides) => void reread(pdf, overrides)}
       onSave={(session, cover, plan, pictures) => void save(session, cover, plan, pictures)}
-      onCancel={() => {
+      onCancelReview={() => {
         picks.invalidate()
         backToPicker()
       }}
@@ -717,15 +819,30 @@ async function readStandardBook(
   return { draft, koreader: epubSource(fileSource(file.name, bytes), draft) }
 }
 
+interface PdfOpenOptions {
+  signal?: AbortSignal
+  onProgress?: (progress: PdfProgress) => void
+}
+
+/** Opens a PDF after fingerprinting its bytes before pdf.js's worker can transfer them. */
+async function openPdfWithSource(
+  file: File,
+  options?: PdfOpenOptions,
+): Promise<{ book: PdfBook; koreader: KoreaderSource | null }> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  /** Fingerprinted before pdf.js is given the bytes, as its worker may take them. */
+  const source = fileSource(file.name, bytes)
+  const { openPdf } = await import('./pdf-open')
+  const book = await openPdf(file.name, bytes, options)
+  const koreader = source && { ...source, pdfPages: book.report.pages }
+  return { book, koreader }
+}
+
 /** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
 async function readForQueue(file: File): Promise<QueueRead> {
   const kind = sourceKind(file.name)
   if (kind !== 'pdf') return readStandardBook(file, kind)
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const source = fileSource(file.name, bytes)
-  const { openPdf } = await import('./pdf-open')
-  const book = await openPdf(file.name, bytes)
-  const koreader = source && { ...source, pdfPages: book.report.pages }
+  const { book, koreader } = await openPdfWithSource(file)
   return { draft: book.draft, close: () => book.close(), koreader }
 }
 
@@ -1341,10 +1458,10 @@ function PictureSummary({
             <Trans>Why?</Trans>
           </summary>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {reasons.map((r) => (
-              <li key={r}>
+            {reasons.map((reason) => (
+              <li key={reason}>
                 {t(
-                  reasonText(r, plan.leftOut[r], imageBytesLeft, userPictureBytes, i18n.locale, (bytes) =>
+                  reasonText(reason, plan.leftOut[reason], imageBytesLeft, userPictureBytes, i18n.locale, (bytes) =>
                     byteSize(i18n, bytes),
                   ),
                 )}

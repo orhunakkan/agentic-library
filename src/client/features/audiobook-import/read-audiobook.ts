@@ -158,6 +158,47 @@ export interface ReadOptions {
   keepOrder?: boolean
 }
 
+/** Validates that all files share a compatible audio type and returns them in playback order. */
+function orderAudioReads(
+  reads: readonly FileRead[],
+  keepOrder: boolean,
+): { type: AudioFileType; ordered: readonly FileRead[] } {
+  const type = reads[0]?.type ?? 'mp3'
+  if (reads.some((read) => read.type !== type) || (type === 'mp4' && reads.length !== 1 && !keepOrder))
+    fail(problem('mixed'))
+  const ordered =
+    type === 'mp3' && !keepOrder
+      ? playOrder(
+          reads.map((read) => ({ name: read.file.name, disc: read.tags.disk.no, track: read.tags.track.no })),
+        ).map((i) => reads[i] as FileRead)
+      : reads
+  return { type, ordered }
+}
+
+/** Extracts title, author, narrator, language, details, and embedded cover from the first ordered audio file. */
+async function metadataFromTags(
+  first: FileRead,
+  parse: Parse,
+): Promise<Pick<AudiobookDraft, 'title' | 'author' | 'narrator' | 'language' | 'details' | 'cover'>> {
+  const { tags } = first
+  const author = tag(tags.albumartist) || tag(tags.artist)
+  const composer = tag(tags.composer)
+  const language = tag(tags.language)
+  const year = tags.year && tags.year >= 1 && tags.year <= new Date().getFullYear() + 1 ? tags.year : null
+  const description =
+    cleanDescription(tags.longDescription) ??
+    cleanDescription(tags.description?.[0]) ??
+    cleanDescription(tags.comment?.find((comment) => comment.text)?.text)
+  return {
+    title: (tag(tags.album) || tag(tags.title) || titleFromFileName(first.file.name)).slice(0, 300),
+    author: author.slice(0, 200),
+    narrator: composer && composer !== author ? composer.slice(0, 200) : '',
+    language: LANGUAGE_TAG.test(language) ? language : 'en',
+    details: { ...NO_DETAILS, description, publishedYear: year },
+    cover: await coverOf(first.file, parse),
+  }
+}
+
 export async function readAudiobook(picked: readonly File[], options: ReadOptions): Promise<AudiobookDraft> {
   const parse = options.parse ?? parseBlob
   const bytes = picked.reduce((n, f) => n + f.size, 0)
@@ -176,38 +217,14 @@ export async function readAudiobook(picked: readonly File[], options: ReadOption
     },
     () => options.onProgress?.(++done, picked.length),
   )
-  const type = reads[0]?.type ?? 'mp3'
-  if (reads.some((r) => r.type !== type) || (type === 'mp4' && reads.length !== 1 && !options.keepOrder))
-    fail(problem('mixed'))
-
-  const ordered =
-    type === 'mp3' && !options.keepOrder
-      ? playOrder(reads.map((r) => ({ name: r.file.name, disc: r.tags.disk.no, track: r.tags.track.no }))).map(
-          (i) => reads[i] as FileRead,
-        )
-      : reads
-  const built = buildChapters(ordered.map((r) => r.reading))
+  const { type, ordered } = orderAudioReads(reads, Boolean(options.keepOrder))
+  const built = buildChapters(ordered.map((read) => read.reading))
   if (!built.ok) return fail(problem(built.problem))
-
-  const first = ordered[0] as FileRead
-  const tags = first.tags
-  const author = tag(tags.albumartist) || tag(tags.artist)
-  const composer = tag(tags.composer)
-  const language = tag(tags.language)
-  const year = tags.year && tags.year >= 1 && tags.year <= new Date().getFullYear() + 1 ? tags.year : null
-  const description =
-    cleanDescription(tags.longDescription) ??
-    cleanDescription(tags.description?.[0]) ??
-    cleanDescription(tags.comment?.find((c) => c.text)?.text)
+  const metadata = await metadataFromTags(ordered[0] as FileRead, parse)
   return {
     type,
-    files: ordered.map((r) => r.file),
-    title: (tag(tags.album) || tag(tags.title) || titleFromFileName(first.file.name)).slice(0, 300),
-    author: author.slice(0, 200),
-    narrator: composer && composer !== author ? composer.slice(0, 200) : '',
-    language: LANGUAGE_TAG.test(language) ? language : 'en',
-    details: { ...NO_DETAILS, description, publishedYear: year },
-    cover: await coverOf(first.file, parse),
+    files: ordered.map((read) => read.file),
+    ...metadata,
     chapters: built.chapters,
     from: built.from,
     totalMs: totalMs(built.chapters),

@@ -4,7 +4,7 @@ import type { AudiobookProblem } from './audiobook-problems'
 
 const RETRY_DELAYS_MS = [1000, 3000, 9000] as const
 
-export type SendChunk = (n: number, offset: number, bytes: Blob, signal: AbortSignal) => Promise<ChunkAnswer>
+export type SendChunk = (fileNumber: number, offset: number, bytes: Blob, signal: AbortSignal) => Promise<ChunkAnswer>
 
 export type UploadResult = { ok: true } | { ok: false; problem: AudiobookProblem; received: number[] }
 

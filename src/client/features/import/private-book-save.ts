@@ -32,7 +32,7 @@ type Step<P extends string> = Promise<{ ok: true } | Refusal<P>>
 export interface PrivateBookSteps<R extends { ok: false }> {
   start(book: BookStart): Promise<{ ok: true; value: { id: string } } | R>
   uploadCover?(id: string, blob: Blob, from: CoverFrom): Step<UploadProblem>
-  uploadPicture(id: string, n: number, blob: Blob): Step<PictureProblem>
+  uploadPicture(id: string, pictureNumber: number, blob: Blob): Step<PictureProblem>
   uploadChapter(id: string, position: number, body: string): Step<ImportProblem>
   finish(id: string): Step<ImportProblem>
   discard(id: string): void
@@ -60,7 +60,10 @@ export type PrivateBookResult<R> =
   | { ok: false; at: 'picture'; problem: PictureProblem; max?: number }
   | { ok: false; at: 'chapter' | 'finish'; problem: ImportProblem; max?: number }
 
-export function keptPictures(uploads: readonly number[], blobOf: (n: number) => Blob | undefined): Blob[] | null {
+export function keptPictures(
+  uploads: readonly number[],
+  blobOf: (pictureNumber: number) => Blob | undefined,
+): Blob[] | null {
   const blobs = uploads.map(blobOf)
   return blobs.every((b) => b !== undefined) ? blobs : null
 }
@@ -113,9 +116,9 @@ async function uploadPictures<R extends { ok: false }>(
   const failures: unknown[] = []
   const worker = async () => {
     while (next < pictures.length && failures.length === 0) {
-      const n = ++next
+      const pictureNumber = ++next
       try {
-        await must(steps.uploadPicture(id, n, pictures[n - 1] as Blob), (problem) => ({
+        await must(steps.uploadPicture(id, pictureNumber, pictures[pictureNumber - 1] as Blob), (problem) => ({
           ok: false,
           at: 'picture',
           problem,

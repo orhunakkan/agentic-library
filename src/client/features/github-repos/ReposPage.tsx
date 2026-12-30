@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { Modal } from '~/client/features/admin/ConfirmDialog'
@@ -57,6 +57,28 @@ export function VersionLine({ repo }: { repo: RepoView }) {
   )
 }
 
+export function RepoErrorNotice({
+  problem,
+  retryAt,
+  id,
+  'data-testid': testId,
+  children,
+}: {
+  problem: RepoProblem
+  retryAt?: string | null
+  id?: string
+  'data-testid': string
+  children?: ReactNode
+}) {
+  const { t, i18n } = useLingui()
+  return (
+    <Notice kind="error" id={id} data-testid={testId}>
+      {t(repoProblemMessage(problem, retryAt, { locale: i18n.locale }))}
+      {children}
+    </Notice>
+  )
+}
+
 interface Problem {
   problem: RepoProblem
   retryAt?: string | null
@@ -68,7 +90,7 @@ const problemOf = (failure: RepoFailure | undefined, problem: RepoProblem): Prob
 })
 
 function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const [url, setUrl] = useState('')
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<(Problem & { existingId?: string }) | null>(null)
@@ -117,8 +139,12 @@ function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
         </Button>
       </div>
       {error && (
-        <Notice kind="error" id="repos-add-error" data-testid="repos-add-error">
-          {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
+        <RepoErrorNotice
+          problem={error.problem}
+          retryAt={error.retryAt}
+          id="repos-add-error"
+          data-testid="repos-add-error"
+        >
           {error.problem === 'exists' && error.existingId && (
             <>
               {' '}
@@ -144,7 +170,7 @@ function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
               </button>
             </>
           )}
-        </Notice>
+        </RepoErrorNotice>
       )}
     </form>
   )
@@ -163,7 +189,7 @@ function RepoCard({
   onRefresh: ReturnType<typeof useRepos>['refresh']
   onRemove: (repo: RepoView) => void
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const [refreshing, setRefreshing] = useState(false)
   const [status, setStatus] = useState<{ changed: boolean } | null>(null)
   const [error, setError] = useState<Problem | null>(null)
@@ -206,11 +232,7 @@ function RepoCard({
           {t(refreshedMessage(status.changed, repo.commit))}
         </Notice>
       )}
-      {error && (
-        <Notice kind="error" data-testid="repo-error">
-          {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
-        </Notice>
-      )}
+      {error && <RepoErrorNotice problem={error.problem} retryAt={error.retryAt} data-testid="repo-error" />}
       {!offline && (
         <div className="mt-4 flex flex-wrap gap-3">
           <Button
@@ -241,7 +263,7 @@ function RemoveDialog({
   onClose: () => void
   onRemove: ReturnType<typeof useRepos>['remove']
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<Problem | null>(null)
   const confirm = async () => {
@@ -268,11 +290,7 @@ function RemoveDialog({
             {t`Remove repository`}
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">{t(removeQuestion(repo))}</p>
-          {error && (
-            <Notice kind="error" data-testid="repo-remove-error">
-              {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
-            </Notice>
-          )}
+          {error && <RepoErrorNotice problem={error.problem} retryAt={error.retryAt} data-testid="repo-remove-error" />}
           <div className="mt-6 flex flex-wrap gap-3">
             <Button
               type="button"
@@ -355,9 +373,7 @@ export function ReposPage({ state, offline = false }: { state: ReposState; offli
           offline={offline}
         />
       ) : (
-        <Notice kind="error" data-testid="repos-error">
-          {t(repoProblemMessage(state.state === 'signed_out' ? 'signed_out' : 'failed'))}
-        </Notice>
+        <RepoErrorNotice problem={state.state === 'signed_out' ? 'signed_out' : 'failed'} data-testid="repos-error" />
       )}
     </AccountPage>
   )

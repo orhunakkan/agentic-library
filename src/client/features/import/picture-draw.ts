@@ -26,17 +26,23 @@ export function canvasBlob(canvas: Canvas, type: OutputType, quality?: number): 
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality))
 }
 
-async function encode(source: Source, width: number, height: number, type: OutputType, quality: number) {
+export function drawToCanvas(source: Source, width: number, height: number, fillWhite: boolean): Canvas | null {
   const canvas = canvasOf(width, height)
   const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null
   if (!context) return null
-  if (type === 'image/jpeg') {
+  if (fillWhite) {
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, width, height)
   }
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = 'high'
   context.drawImage(source, 0, 0, width, height)
+  return canvas
+}
+
+async function encode(source: Source, width: number, height: number, type: OutputType, quality: number) {
+  const canvas = drawToCanvas(source, width, height, type === 'image/jpeg')
+  if (!canvas) return null
   try {
     return await canvasBlob(canvas, type, quality)
   } catch {

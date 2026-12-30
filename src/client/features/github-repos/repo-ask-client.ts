@@ -62,13 +62,19 @@ export async function readAnswer(
 ): Promise<{ answer: RepoAnswer; problem: RepoAskProblem | null }> {
   const answer: RepoAnswer = { text: '', citations: [] }
   for await (const event of events) {
-    if (event.type === 'text') answer.text += cleanModelText(event.text)
-    else if (event.type === 'citation') {
-      answer.text += citationMarker(answer.citations.length)
-      answer.citations.push({ pageHref: event.pageHref, label: event.label, citedText: event.citedText })
-    } else if (event.type === 'error')
-      return { answer, problem: Object.hasOwn(STREAM_ERRORS, event.code) ? STREAM_ERRORS[event.code] : 'failed' }
-    else if (event.type === 'done') return { answer, problem: event.stop === 'refusal' ? 'refusal' : null }
+    switch (event.type) {
+      case 'text':
+        answer.text += cleanModelText(event.text)
+        break
+      case 'citation':
+        answer.text += citationMarker(answer.citations.length)
+        answer.citations.push({ pageHref: event.pageHref, label: event.label, citedText: event.citedText })
+        break
+      case 'error':
+        return { answer, problem: Object.hasOwn(STREAM_ERRORS, event.code) ? STREAM_ERRORS[event.code] : 'failed' }
+      case 'done':
+        return { answer, problem: event.stop === 'refusal' ? 'refusal' : null }
+    }
     onChange({ text: answer.text, citations: [...answer.citations] })
   }
   return { answer, problem: 'failed' }
