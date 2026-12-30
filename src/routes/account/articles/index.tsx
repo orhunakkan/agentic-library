@@ -11,7 +11,7 @@ import { getArticles } from '~/server/account-functions'
 import { handleArticlesForm } from '~/server/articles/actions'
 import { MAX_ARTICLE_URL_LENGTH } from '~/shared/articles/contract'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { isUuid } from '~/shared/uuid'
 
 interface ArticlesSearch {
@@ -40,12 +40,7 @@ export const Route = createFileRoute('/account/articles/')({
   },
   loader: () => getArticles(),
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Articles`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Articles`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleArticlesForm(request) } },
   component: ArticlesScreen,

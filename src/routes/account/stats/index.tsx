@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { StatsPage } from '~/client/features/reading-stats/StatsPage'
 import { getReadingStats } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/stats/')({
   beforeLoad: ({ context }) => {
@@ -14,12 +14,7 @@ export const Route = createFileRoute('/account/stats/')({
     if (data.state === 'signed_out') throw redirect({ to: '/login', search: { next: '/account/stats' } })
     return data
   },
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Reading stats`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Reading stats`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: StatsScreen,
 })

@@ -8,7 +8,7 @@ import {
 import { getBookFlashcards, getFlashcardBooks } from '~/server/account-functions'
 import { handleFlashcardsForm } from '~/server/flashcards/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 interface FlashcardsSearch {
   book?: string
@@ -28,12 +28,7 @@ export const Route = createFileRoute('/account/flashcards/')({
   },
   loaderDeps: ({ search }) => ({ book: search.book }),
   loader: ({ deps }) => (deps.book ? getBookFlashcards({ data: { book: deps.book } }) : getFlashcardBooks()),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Flashcards`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Flashcards`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleFlashcardsForm(request) } },
   component: FlashcardsScreen,

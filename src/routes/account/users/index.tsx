@@ -17,7 +17,7 @@ import { type UsersDialog, useUsers } from '~/client/features/admin/use-users'
 import type { ConfirmAction } from '~/client/features/admin/users-store'
 import { getUsersPage } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { can } from '~/shared/permissions'
 
 export const Route = createFileRoute('/account/users/')({
@@ -25,12 +25,7 @@ export const Route = createFileRoute('/account/users/')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/users' } })
   },
   loader: () => getUsersPage(),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Users`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Users`)),
   component: UsersScreen,
 })
 
@@ -129,73 +124,43 @@ function DialogBody({
   users: ReturnType<typeof useUsers>
 }) {
   const { t } = useLingui()
+  const commonProps = { titleId, sending: users.sending, error: users.dialogError, onCancel: users.close }
   switch (dialog.kind) {
     case 'add':
-      return (
-        <AddUserDialog
-          titleId={titleId}
-          sending={users.sending}
-          error={users.dialogError}
-          onAdd={users.add}
-          onCancel={users.close}
-        />
-      )
+      return <AddUserDialog {...commonProps} onAdd={users.add} />
     case 'confirm': {
       const copy = CONFIRM[dialog.action]
       return (
         <ConfirmDialog
           testId="user-action"
           testKey={dialog.action}
-          titleId={titleId}
           title={t(copy.title(dialog.username))}
           body={t(copy.body)}
           confirm={t(copy.confirm)}
-          sending={users.sending}
-          error={users.dialogError}
+          {...commonProps}
           onConfirm={users.confirm}
-          onCancel={users.close}
         />
       )
     }
     case 'delete':
-      return (
-        <DeleteUserDialog
-          titleId={titleId}
-          username={dialog.username}
-          sending={users.sending}
-          error={users.dialogError}
-          onDelete={users.remove}
-          onCancel={users.close}
-        />
-      )
+      return <DeleteUserDialog {...commonProps} username={dialog.username} onDelete={users.remove} />
     case 'password':
       return (
         <PasswordPanel titleId={titleId} username={dialog.username} password={dialog.password} onDone={users.close} />
       )
     case 'invite':
-      return (
-        <InviteDialog
-          titleId={titleId}
-          sending={users.sending}
-          error={users.dialogError}
-          onCreate={users.invite}
-          onCancel={users.close}
-        />
-      )
+      return <InviteDialog {...commonProps} onCreate={users.invite} />
     case 'invite-link':
       return <InviteLinkPanel titleId={titleId} link={dialog.link} onDone={users.close} />
     case 'revoke':
       return (
         <ConfirmDialog
           testId="invite-revoke"
-          titleId={titleId}
           title={t`Revoke this invite?`}
           body={t`The link stops working.`}
           confirm={t`Revoke`}
-          sending={users.sending}
-          error={users.dialogError}
+          {...commonProps}
           onConfirm={users.revoke}
-          onCancel={users.close}
         />
       )
   }

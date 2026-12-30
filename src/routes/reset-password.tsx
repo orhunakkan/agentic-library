@@ -13,19 +13,13 @@ import { AccountPage, Button, Notice, TextField } from '~/client/features/accoun
 import { getResetPage } from '~/server/account-functions'
 import { handleResetPassword } from '~/server/email/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/reset-password')({
   validateSearch: resetSearch,
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => getResetPage({ data: { token: deps.token } }),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Choose a new password`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-      { name: 'referrer', content: 'strict-origin' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Choose a new password`), { strictReferrer: true }),
   server: { handlers: { POST: ({ request }) => handleResetPassword(request) } },
   component: ResetPasswordPage,
 })

@@ -10,7 +10,7 @@ import { isRepoOfflineMissing, repoViewFromCopy } from '~/client/features/offlin
 import { getRepoView } from '~/server/account-functions'
 import { handleRepoAction } from '~/server/github-repos/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 interface RepoSearch {
   path?: string
@@ -51,7 +51,7 @@ export const Route = createFileRoute('/account/repos/$id/')({
       loaderData?.state === 'ready'
         ? `${loaderData.repo.owner}/${loaderData.repo.name}`
         : pageI18n(match.context)._(msg`Repository`)
-    return { meta: [{ title: `${pageName} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }
+    return privateHead(pageName)
   },
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request, params }) => handleRepoAction(request, params.id) } },

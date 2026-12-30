@@ -25,7 +25,7 @@ import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
 import type { HighlightStyle } from '~/shared/highlights/styles'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatNumber } from '~/shared/i18n/intl-format'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 const ERRORS = ['missing', 'invalid', 'unavailable', 'tags'] as const
 const STATUSES = ['deleted', 'deleted-book', 'tagged'] as const
@@ -61,12 +61,7 @@ export const Route = createFileRoute('/account/highlights/')({
   },
   loaderDeps: ({ search: { book, q, color, noted, tag } }) => ({ book, q, color, noted, tag }),
   loader: ({ deps }) => getHighlightsPage({ data: deps }),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Highlights`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Highlights`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleHighlightsForm(request) } },
   component: HighlightsScreen,
@@ -369,39 +364,30 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
       </p>
       <ul className="divide-y divide-line">
         {hits.map((hit) => (
-          <li
-            key={hit.id}
-            className="flex gap-3 py-4 first:pt-0 last:pb-0"
-            data-testid="my-highlights-hit"
-            data-key={hit.id}
-          >
-            <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[hit.color])} />
-            <div className="min-w-0 flex-1 text-[14.5px]">
-              <HighlightBody color={hit.color} style={hit.style} text={hit.text} note={hit.note} tags={hit.tags} />
-              <p className="mt-2 text-[13.5px] text-muted">
-                {hit.book.removed ? (
-                  <span className="font-medium text-ink">{hit.book.title}</span>
-                ) : (
-                  <Link
-                    to="/account/highlights"
-                    search={{ book: hit.book.slug, ...filter }}
-                    className="font-medium text-accent underline-offset-2 hover:underline"
-                    data-testid="my-highlights-hit-book"
-                    data-key={hit.id}
-                  >
-                    {hit.book.title}
-                  </Link>
-                )}
-                {hit.book.author && ` · ${hit.book.author}`} ·{' '}
-                <Trans>
-                  changed <DateTime iso={hit.updatedAt} />
-                </Trans>
-              </p>
-              <div className="mt-2">
-                <ShareImageLink id={hit.id} title={hit.book.title} />
-              </div>
+          <HighlightRow key={hit.id} item={hit} testId="my-highlights-hit">
+            <p className="mt-2 text-[13.5px] text-muted">
+              {hit.book.removed ? (
+                <span className="font-medium text-ink">{hit.book.title}</span>
+              ) : (
+                <Link
+                  to="/account/highlights"
+                  search={{ book: hit.book.slug, ...filter }}
+                  className="font-medium text-accent underline-offset-2 hover:underline"
+                  data-testid="my-highlights-hit-book"
+                  data-key={hit.id}
+                >
+                  {hit.book.title}
+                </Link>
+              )}
+              {hit.book.author && ` · ${hit.book.author}`} ·{' '}
+              <Trans>
+                changed <DateTime iso={hit.updatedAt} />
+              </Trans>
+            </p>
+            <div className="mt-2">
+              <ShareImageLink id={hit.id} title={hit.book.title} />
             </div>
-          </li>
+          </HighlightRow>
         ))}
       </ul>
     </Section>
@@ -424,6 +410,28 @@ function NoMatch({ book }: { book?: string }) {
         </Link>
       </Trans>
     </p>
+  )
+}
+
+interface HighlightRowItem {
+  id: string
+  color: HighlightColor
+  style: HighlightStyle
+  text: string
+  note: string | null
+  tags: readonly string[]
+}
+
+/** Shared list-item shell for a highlight: its colour bar, passage/note/tags body, and row-specific footer. */
+function HighlightRow({ item, testId, children }: { item: HighlightRowItem; testId: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3 py-4 first:pt-0 last:pb-0" data-testid={testId} data-key={item.id}>
+      <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[item.color])} />
+      <div className="min-w-0 flex-1 text-[14.5px]">
+        <HighlightBody color={item.color} style={item.style} text={item.text} note={item.note} tags={item.tags} />
+        {children}
+      </div>
+    </li>
   )
 }
 
@@ -592,58 +600,43 @@ function HighlightList({
   return (
     <ul className="divide-y divide-line">
       {highlights.map((highlight) => (
-        <li
-          key={highlight.id}
-          className="flex gap-3 py-4 first:pt-0 last:pb-0"
-          data-testid="my-highlights-item"
-          data-key={highlight.id}
-        >
-          <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[highlight.color])} />
-          <div className="min-w-0 flex-1 text-[14.5px]">
-            <HighlightBody
-              color={highlight.color}
-              style={highlight.style}
-              text={highlight.text}
-              note={highlight.note}
-              tags={highlight.tags}
-            />
-            {highlight.status === 'missing' && (
-              <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
-                <Trans>This passage changed or moved, so it can’t be shown on the page.</Trans>
-              </p>
+        <HighlightRow key={highlight.id} item={highlight} testId="my-highlights-item">
+          {highlight.status === 'missing' && (
+            <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
+              <Trans>This passage changed or moved, so it can’t be shown on the page.</Trans>
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {linked && highlight.place && (
+              <AppLink
+                href={highlight.place.href}
+                preload={false}
+                data-testid="my-highlights-place"
+                data-key={highlight.id}
+                className="inline-flex min-h-9 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
+              >
+                {placeLabel(i18n, highlight.place.label)}
+              </AppLink>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              {linked && highlight.place && (
-                <AppLink
-                  href={highlight.place.href}
-                  preload={false}
-                  data-testid="my-highlights-place"
-                  data-key={highlight.id}
-                  className="inline-flex min-h-9 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
-                >
-                  {placeLabel(i18n, highlight.place.label)}
-                </AppLink>
-              )}
-              <ShareImageLink id={highlight.id} title={title} />
-              <form method="post" action="/account/highlights">
-                <input type="hidden" name="intent" value="delete" />
-                <input type="hidden" name="id" value={highlight.id} />
-                <FilterFields filter={filter} />
-                <button
-                  type="submit"
-                  data-testid="my-highlights-delete"
-                  data-key={highlight.id}
-                  className="inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-red-700 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
-                >
-                  <Trans>
-                    Delete<span className="sr-only"> this highlight</span>
-                  </Trans>
-                </button>
-              </form>
-            </div>
-            <TagForm highlight={highlight} filter={filter} tagList={tagList} />
+            <ShareImageLink id={highlight.id} title={title} />
+            <form method="post" action="/account/highlights">
+              <input type="hidden" name="intent" value="delete" />
+              <input type="hidden" name="id" value={highlight.id} />
+              <FilterFields filter={filter} />
+              <button
+                type="submit"
+                data-testid="my-highlights-delete"
+                data-key={highlight.id}
+                className="inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-red-700 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+              >
+                <Trans>
+                  Delete<span className="sr-only"> this highlight</span>
+                </Trans>
+              </button>
+            </form>
           </div>
-        </li>
+          <TagForm highlight={highlight} filter={filter} tagList={tagList} />
+        </HighlightRow>
       ))}
     </ul>
   )

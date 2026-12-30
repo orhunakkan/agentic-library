@@ -15,7 +15,7 @@ import {
   parseActivityFilter,
 } from '~/shared/activity/filter'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { can } from '~/shared/permissions'
 
 const ACTION = '/account/activity'
@@ -27,12 +27,7 @@ export const Route = createFileRoute('/account/activity')({
   },
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => getActivityPage({ data: deps }),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Activity`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Activity`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: ActivityScreen,
 })

@@ -5,7 +5,7 @@ import { FEED_DONE_TEXT, FEED_NOTICE_TEXT, type FeedDone, type FeedError } from 
 import { getFeed } from '~/server/account-functions'
 import { handleFeedForm } from '~/server/feeds/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 interface FeedSearch {
   status?: FeedDone
@@ -25,9 +25,7 @@ export const Route = createFileRoute('/account/feed/')({
   },
   loader: () => getFeed(),
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [{ title: `${pageI18n(match.context)._(msg`Feed`)} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Feed`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleFeedForm(request) } },
   component: FeedScreen,

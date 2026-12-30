@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ConsentPage } from '~/client/features/connected-apps/ConsentPage'
 import { type ConsentShown, handleConsent, showConsent } from '~/server/oauth/authorize'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 /**
  * Where an app sends a reader to connect it to their library, and where the page's forms post. Both handlers read the
@@ -29,12 +29,7 @@ export const Route = createFileRoute('/oauth/authorize')({
   },
   /** Nothing of it is kept once the reader leaves the page. */
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Connect an app`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Connect an app`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: ConsentScreen,
 })

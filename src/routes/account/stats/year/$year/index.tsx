@@ -4,7 +4,7 @@ import { YearReviewPage } from '~/client/features/reading-stats/YearReviewPage'
 import { yearTitleText } from '~/client/features/reading-stats/year-text'
 import { getYearReview } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { yearReviewHref } from '~/shared/reading-stats/year-copy'
 import { yearParam } from '~/shared/reading-stats/year-review'
 
@@ -32,7 +32,7 @@ export const Route = createFileRoute('/account/stats/year/$year/')({
       loaderData?.state === 'ready'
         ? yearTitleText(i18n, loaderData.review.year, loaderData.review.complete)
         : i18n._(msg`Year in review`)
-    return { meta: [{ title: `${title} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }
+    return privateHead(title)
   },
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: YearReviewScreen,

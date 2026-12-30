@@ -26,40 +26,120 @@ import type { Provider } from '~/server/api-keys'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatCount } from '~/shared/i18n/intl-format'
 import { AI_MODELS, type AiChoice, type AiProvider, DEFAULT_AI_MODEL, providerName } from '~/shared/lib/ai-models'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { DEFAULT_SPEECH_MODEL, SPEECH_MODELS, type SpeechModelId } from '~/shared/lib/speech-models'
 
 /** The providers with a key section of their own; the endpoint's key is part of its section. */
 type KeyProvider = Exclude<Provider, 'compatible'>
 
-const PROVIDER_NAMES: Record<KeyProvider, string> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  elevenlabs: 'ElevenLabs',
-  readwise: 'Readwise',
+interface KeyProviderConfig {
+  name: string
+  /** The key field's label, by what each provider calls the secret a reader pastes: Readwise calls it an access token. */
+  keyLabel: MessageDescriptor
+  /** The key field's label when it replaces a saved key. */
+  newKeyLabel: MessageDescriptor
+  saveLabel: MessageDescriptor
+  prefix: string
+  placeholder: MessageDescriptor | string
+  about: ReactNode
+  note: ReactNode
 }
 
-/** The key field's label, by what each provider calls the secret a reader pastes: Readwise calls it an access token. */
-const KEY_LABEL: Record<KeyProvider, MessageDescriptor> = {
-  anthropic: msg`Anthropic API key`,
-  openai: msg`OpenAI API key`,
-  elevenlabs: msg`ElevenLabs API key`,
-  readwise: msg`Readwise access token`,
-}
-
-/** The key field's label when it replaces a saved key. */
-const NEW_KEY_LABEL: Record<KeyProvider, MessageDescriptor> = {
-  anthropic: msg`New Anthropic API key`,
-  openai: msg`New OpenAI API key`,
-  elevenlabs: msg`New ElevenLabs API key`,
-  readwise: msg`New Readwise access token`,
-}
-
-const SAVE_LABEL: Record<KeyProvider, MessageDescriptor> = {
-  anthropic: msg`Save`,
-  openai: msg`Save`,
-  elevenlabs: msg`Save key`,
-  readwise: msg`Save token`,
+const KEY_PROVIDERS: Record<KeyProvider, KeyProviderConfig> = {
+  anthropic: {
+    name: 'Anthropic',
+    keyLabel: msg`Anthropic API key`,
+    newKeyLabel: msg`New Anthropic API key`,
+    saveLabel: msg`Save`,
+    prefix: 'sk-ant-',
+    placeholder: 'sk-ant-…',
+    about: null,
+    note: null,
+  },
+  openai: {
+    name: 'OpenAI',
+    keyLabel: msg`OpenAI API key`,
+    newKeyLabel: msg`New OpenAI API key`,
+    saveLabel: msg`Save`,
+    prefix: 'sk-',
+    placeholder: 'sk-…',
+    about: (
+      <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
+        <p>
+          <Trans>
+            An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to
+            pages.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on
+            the audiobook’s page. OpenAI bills you for both.
+          </Trans>
+        </p>
+      </div>
+    ),
+    note: (
+      <p className="text-[13.5px] leading-relaxed text-muted">
+        <Trans>Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.</Trans>
+      </p>
+    ),
+  },
+  elevenlabs: {
+    name: 'ElevenLabs',
+    keyLabel: msg`ElevenLabs API key`,
+    newKeyLabel: msg`New ElevenLabs API key`,
+    saveLabel: msg`Save key`,
+    prefix: '',
+    placeholder: msg`Your ElevenLabs API key`,
+    about: (
+      <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
+        <Trans>ElevenLabs voices read books aloud in Read aloud, on your key.</Trans>
+      </p>
+    ),
+    note: (
+      <p className="text-[13.5px] leading-relaxed text-muted">
+        <Trans>
+          Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On
+          ElevenLabs’ free plan, what it speaks is for your own non-commercial use.
+        </Trans>
+      </p>
+    ),
+  },
+  readwise: {
+    name: 'Readwise',
+    keyLabel: msg`Readwise access token`,
+    newKeyLabel: msg`New Readwise access token`,
+    saveLabel: msg`Save token`,
+    prefix: '',
+    placeholder: msg`Your Readwise access token`,
+    about: (
+      <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
+        <Trans>
+          With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones
+          you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian,
+          Notion and others. Removing the token stops it.
+        </Trans>
+      </p>
+    ),
+    note: (
+      <p className="text-[13.5px] leading-relaxed text-muted">
+        <Trans>
+          Copy your token from{' '}
+          <a
+            href="https://readwise.io/access_token"
+            rel="noopener noreferrer"
+            target="_blank"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+            data-testid="api-keys-readwise-token-link"
+          >
+            readwise.io/access_token
+          </a>{' '}
+          while signed in to Readwise.
+        </Trans>
+      </p>
+    ),
+  },
 }
 
 type PageData = Awaited<ReturnType<typeof getApiKeysPage>>
@@ -71,12 +151,7 @@ export const Route = createFileRoute('/account/api-keys')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/api-keys' } })
   },
   loader: () => getApiKeysPage(),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`API keys`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`API keys`)),
   server: { handlers: { POST: ({ request }) => handleApiKeys(request) } },
   component: ApiKeysScreen,
 })
@@ -85,11 +160,12 @@ function ApiKeysScreen() {
   const { t } = useLingui()
   const page = Route.useLoaderData()
   const { status, error, provider } = Route.useSearch()
-  const anthropic = page.keys.find((k) => k.provider === 'anthropic')
-  const openai = page.keys.find((k) => k.provider === 'openai')
-  const elevenlabs = page.keys.find((k) => k.provider === 'elevenlabs')
-  const readwise = page.keys.find((k) => k.provider === 'readwise')
-  const saved = new Set(page.keys.filter((k) => k.saved).map((k) => k.provider))
+  const keysByProvider = new Map(page.keys.map((entry) => [entry.provider, entry]))
+  const anthropic = keysByProvider.get('anthropic')
+  const openai = keysByProvider.get('openai')
+  const elevenlabs = keysByProvider.get('elevenlabs')
+  const readwise = keysByProvider.get('readwise')
+  const saved = new Set(page.keys.filter((entry) => entry.saved).map((entry) => entry.provider))
   const notices = (here: Provider | undefined) =>
     provider === here ? <Notices status={status} error={error} provider={here} /> : null
   const invalid = (here: KeyProvider) => provider === here && isKeyError(error)
@@ -382,74 +458,6 @@ function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']>
   )
 }
 
-const ABOUT: Record<KeyProvider, ReactNode> = {
-  anthropic: null,
-  openai: (
-    <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
-      <p>
-        <Trans>
-          An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to
-          pages.
-        </Trans>
-      </p>
-      <p>
-        <Trans>
-          Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on
-          the audiobook’s page. OpenAI bills you for both.
-        </Trans>
-      </p>
-    </div>
-  ),
-  elevenlabs: (
-    <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
-      <Trans>ElevenLabs voices read books aloud in Read aloud, on your key.</Trans>
-    </p>
-  ),
-  readwise: (
-    <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
-      <Trans>
-        With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones
-        you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian,
-        Notion and others. Removing the token stops it.
-      </Trans>
-    </p>
-  ),
-}
-
-const NOTE: Record<KeyProvider, ReactNode> = {
-  anthropic: null,
-  openai: (
-    <p className="text-[13.5px] leading-relaxed text-muted">
-      <Trans>Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.</Trans>
-    </p>
-  ),
-  elevenlabs: (
-    <p className="text-[13.5px] leading-relaxed text-muted">
-      <Trans>
-        Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On
-        ElevenLabs’ free plan, what it speaks is for your own non-commercial use.
-      </Trans>
-    </p>
-  ),
-  readwise: (
-    <p className="text-[13.5px] leading-relaxed text-muted">
-      <Trans>
-        Copy your token from{' '}
-        <a
-          href="https://readwise.io/access_token"
-          rel="noopener noreferrer"
-          target="_blank"
-          className="font-medium text-accent underline-offset-2 hover:underline"
-          data-testid="api-keys-readwise-token-link"
-        >
-          readwise.io/access_token
-        </a>{' '}
-        while signed in to Readwise.
-      </Trans>
-    </p>
-  ),
-}
-
 function ProviderKey({
   entry,
   invalid,
@@ -461,16 +469,16 @@ function ProviderKey({
   children?: ReactNode
   after?: ReactNode
 }) {
-  const name = PROVIDER_NAMES[entry.provider]
+  const config = KEY_PROVIDERS[entry.provider]
   return (
-    <Section id={entry.provider} title={name}>
+    <Section id={entry.provider} title={config.name}>
       {children && <div className="-mt-6 mb-5">{children}</div>}
       {entry.saved ? (
         <SavedKey provider={entry.provider} saved={entry.saved} invalid={invalid} />
       ) : (
         <>
-          {ABOUT[entry.provider]}
-          <KeyForm provider={entry.provider} label={KEY_LABEL[entry.provider]} invalid={invalid} />
+          {config.about}
+          <KeyForm provider={entry.provider} label={config.keyLabel} invalid={invalid} />
         </>
       )}
       {after}
@@ -487,13 +495,14 @@ function SavedKey({
   saved: NonNullable<KeyEntry['saved']>
   invalid: boolean
 }) {
+  const config = KEY_PROVIDERS[provider]
   return (
     <>
       <div className="flex flex-wrap items-start gap-3">
         <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
         <div className="min-w-0 flex-1 text-[14.5px]">
           <p className="font-mono text-ink" data-testid="saved-key">
-            {KEY_PREFIX[provider]}…{saved.last4}
+            {config.prefix}…{saved.last4}
           </p>
           <p className="text-muted">
             {saved.lastUsedAt ? (
@@ -517,7 +526,7 @@ function SavedKey({
           >
             <Trans>Replace</Trans>
           </summary>
-          <KeyForm provider={provider} label={NEW_KEY_LABEL[provider]} invalid={invalid} />
+          <KeyForm provider={provider} label={config.newKeyLabel} invalid={invalid} />
         </details>
         <DeleteKeyForm provider={provider} />
       </div>
@@ -525,30 +534,21 @@ function SavedKey({
   )
 }
 
-const KEY_PREFIX: Record<KeyProvider, string> = { anthropic: 'sk-ant-', openai: 'sk-', elevenlabs: '', readwise: '' }
-
-function DeleteKeyForm({ provider }: { provider: KeyProvider }) {
+function DeleteKeyForm({ provider, label, className }: { provider: Provider; label?: ReactNode; className?: string }) {
   return (
-    <form method="post" action="/account/api-keys">
+    <form method="post" action="/account/api-keys" className={className}>
       <input type="hidden" name="intent" value="delete" />
       <input type="hidden" name="provider" value={provider} />
       <Button variant="danger" data-testid="api-keys-delete" data-key={provider}>
-        <Trans>Delete</Trans>
+        {label ?? <Trans>Delete</Trans>}
       </Button>
     </form>
   )
 }
 
-const PLACEHOLDER: Record<KeyProvider, MessageDescriptor | string> = {
-  anthropic: 'sk-ant-…',
-  openai: 'sk-…',
-  elevenlabs: msg`Your ElevenLabs API key`,
-  readwise: msg`Your Readwise access token`,
-}
-
 function KeyForm({ provider, label, invalid }: { provider: KeyProvider; label: MessageDescriptor; invalid: boolean }) {
   const { t } = useLingui()
-  const placeholder = PLACEHOLDER[provider]
+  const { placeholder, note, saveLabel } = KEY_PROVIDERS[provider]
   return (
     <form method="post" action="/account/api-keys" className="space-y-4">
       <input type="hidden" name="intent" value="save" />
@@ -568,9 +568,9 @@ function KeyForm({ provider, label, invalid }: { provider: KeyProvider; label: M
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${provider}-key-error` : undefined}
       />
-      {NOTE[provider]}
+      {note}
       <Button data-testid="api-keys-save" data-key={provider}>
-        {t(SAVE_LABEL[provider])}
+        {t(saveLabel)}
       </Button>
     </form>
   )
@@ -585,18 +585,13 @@ const ENDPOINT_EXAMPLES = [
   ['vLLM', 'http://localhost:8000/v1'],
 ] as const
 
-/**
- * The saved endpoint in one line: its model, address, context size and key, and the voices it reads aloud with when it
- * has a speech model. Each case is one message, so a translation can order its parts as its language needs.
- */
-function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
+function SavedEndpointSummary({ endpoint }: { endpoint: EndpointData }) {
   const { i18n } = useLingui()
   const { model, baseUrl, keyLast4, speechModel, contextTokens } = endpoint
   const voices = endpoint.speechVoices.length
   const voiceCount = formatCount(i18n.locale, voices)
-  let line: ReactNode
-  if (keyLast4 && speechModel)
-    line = (
+  if (keyLast4 && speechModel) {
+    return (
       <Trans>
         {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
         <Plural value={contextTokens} one="# token" other="# tokens" /> ·{' '}
@@ -608,16 +603,18 @@ function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
         />
       </Trans>
     )
-  else if (keyLast4)
-    line = (
+  }
+  if (keyLast4) {
+    return (
       <Trans>
         {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
         <Plural value={contextTokens} one="# token" other="# tokens" /> ·{' '}
         <span className="font-mono">key …{keyLast4}</span>
       </Trans>
     )
-  else if (speechModel)
-    line = (
+  }
+  if (speechModel) {
+    return (
       <Trans>
         {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
         <Plural value={contextTokens} one="# token" other="# tokens" /> · no key ·{' '}
@@ -628,18 +625,25 @@ function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
         />
       </Trans>
     )
-  else
-    line = (
-      <Trans>
-        {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
-        <Plural value={contextTokens} one="# token" other="# tokens" /> · no key
-      </Trans>
-    )
+  }
+  return (
+    <Trans>
+      {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
+      <Plural value={contextTokens} one="# token" other="# tokens" /> · no key
+    </Trans>
+  )
+}
+
+/**
+ * The saved endpoint in one line: its model, address, context size and key, and the voices it reads aloud with when it
+ * has a speech model. Each case is one message, so a translation can order its parts as its language needs.
+ */
+function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
   return (
     <div className="mb-5 flex flex-wrap items-start gap-3">
       <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
       <p className="min-w-0 flex-1 text-[14.5px] text-ink [overflow-wrap:anywhere]" data-testid="saved-endpoint">
-        {line}
+        <SavedEndpointSummary endpoint={endpoint} />
       </p>
     </div>
   )
@@ -813,15 +817,7 @@ function EndpointSection({
       {endpoint && <SavedEndpoint endpoint={endpoint} />}
       <EndpointIntro allowsPrivate={allowsPrivate} />
       <EndpointForm endpoint={endpoint} invalid={invalid} />
-      {endpoint && (
-        <form method="post" action="/account/api-keys" className="mt-3">
-          <input type="hidden" name="intent" value="delete" />
-          <input type="hidden" name="provider" value="compatible" />
-          <Button variant="danger" data-testid="api-keys-delete" data-key="compatible">
-            <Trans>Remove</Trans>
-          </Button>
-        </form>
-      )}
+      {endpoint && <DeleteKeyForm provider="compatible" label={<Trans>Remove</Trans>} className="mt-3" />}
     </Section>
   )
 }

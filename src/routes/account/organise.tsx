@@ -4,7 +4,7 @@ import { OrganisePage } from '~/client/features/organise/OrganisePage'
 import { getOrganisePage } from '~/server/account-functions'
 import { handleOrganise } from '~/server/organise/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { ORGANISE_DONE, ORGANISE_ERRORS, type OrganiseDone, type OrganiseError } from '~/shared/organise/contract'
 import { isUuid } from '~/shared/uuid'
 
@@ -34,12 +34,7 @@ export const Route = createFileRoute('/account/organise')({
   loader: ({ deps }) => getOrganisePage({ data: deps }),
   /** Nothing of it is kept once the reader leaves the page. */
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Organise`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Organise`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: OrganiseScreen,
 })

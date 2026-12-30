@@ -2721,6 +2721,7 @@ msgstr "Can’t scan it? Type this key into the app instead:"
 
 #: src/client/features/account/NewAccessToken.tsx
 #: src/client/features/account/OpdsSection.tsx
+#: src/client/features/account/ui.tsx
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
@@ -2735,7 +2736,6 @@ msgstr "Can’t scan it? Type this key into the app instead:"
 #: src/client/features/book-details/ChapterMatches.tsx
 #: src/client/features/connected-apps/ConsentPage.tsx
 #: src/client/features/flashcards/CardEditor.tsx
-#: src/client/features/flashcards/CardList.tsx
 #: src/client/features/github-repos/RepoDownload.tsx
 #: src/client/features/github-repos/ReposPage.tsx
 #: src/client/features/highlights/NoteEditor.tsx
@@ -2754,7 +2754,6 @@ msgstr "Can’t scan it? Type this key into the app instead:"
 #: src/client/features/read-aloud/FolioOffer.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
-#: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/client/features/xray/XrayTab.tsx
 #: src/routes/account/index.tsx
 msgid "Cancel"
@@ -3794,14 +3793,7 @@ msgstr "Credits"
 msgid "Ctrl K"
 msgstr "Ctrl K"
 
-#: src/client/features/account/NewAccessToken.tsx
-#: src/client/features/account/OpdsSection.tsx
-#: src/client/features/account/SsoSection.tsx
-#: src/client/features/account/TwoStepSection.tsx
-#: src/client/features/connected-apps/ConsentPage.tsx
-#: src/client/features/passkeys/PasskeysSection.tsx
-#: src/client/features/webhooks/WebhooksPage.tsx
-#: src/routes/account/index.tsx
+#: src/client/features/account/ui.tsx
 msgid "Current password"
 msgstr "Current password"
 
@@ -3859,11 +3851,11 @@ msgstr "Decrease font size"
 msgid "Default branch"
 msgstr "Default branch"
 
+#: src/client/features/account/ui.tsx
 #: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/ask-prompts/PromptCard.tsx
 #: src/client/features/ask-prompts/PromptsPage.tsx
 #: src/client/features/ask/AskHistory.tsx
-#: src/client/features/flashcards/CardList.tsx
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/HighlightsTab.tsx
@@ -3871,7 +3863,6 @@ msgstr "Default branch"
 #: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/quizzes/QuizResults.tsx
 #: src/client/features/shelves/ShelfActions.tsx
-#: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/client/features/xray/XrayTab.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Delete"
@@ -4341,7 +4332,6 @@ msgid "Download your data"
 msgstr "Download your data"
 
 #: src/client/features/github-repos/repo-messages.ts
-#: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Downloaded · {size}"
 msgstr "Downloaded · {size}"
@@ -4363,7 +4353,6 @@ msgstr "Downloaded for offline reading."
 msgid "Downloading {owner}/{name}"
 msgstr "Downloading {owner}/{name}"
 
-#: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Downloading {title}"
 msgstr "Downloading {title}"
@@ -4385,7 +4374,6 @@ msgid "Downloading… {percent}"
 msgstr "Downloading… {percent}"
 
 #: src/client/features/github-repos/RepoDownload.tsx
-#: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 #: src/client/features/read-aloud/messages.ts
 msgid "Downloading… {percent}%"
@@ -9484,7 +9472,6 @@ msgid "Remove bookmark, {label}"
 msgstr "Remove bookmark, {label}"
 
 #: src/client/features/github-repos/RepoDownload.tsx
-#: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Remove download"
 msgstr "Remove download"
@@ -9534,7 +9521,6 @@ msgid "Removed from your words."
 msgstr "Removed from your words."
 
 #: src/client/features/github-repos/repo-messages.ts
-#: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Removed when you sign out."
 msgstr "Removed when you sign out."
@@ -9834,7 +9820,6 @@ msgstr "Runs"
 msgid "runs the voice’s model, by Microsoft"
 msgstr "runs the voice’s model, by Microsoft"
 
-#: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."
 msgstr "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."

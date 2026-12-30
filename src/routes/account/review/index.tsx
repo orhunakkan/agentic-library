@@ -9,7 +9,7 @@ import { getDailyReview } from '~/server/account-functions'
 import { handleDailyReviewForm } from '~/server/daily-review/actions'
 import { DAILY_REVIEW_PATH } from '~/shared/daily-review/contract'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 const ERRORS = ['invalid', 'missing', 'unavailable'] as const
 
@@ -37,12 +37,7 @@ export const Route = createFileRoute('/account/review/')({
     if (data.state === 'signed_out') throw redirect({ to: '/login', search: { next: DAILY_REVIEW_PATH } })
     return data
   },
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Daily review`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Daily review`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleDailyReviewForm(request) } },
   component: DailyReviewScreen,

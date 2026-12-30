@@ -5,7 +5,7 @@ import { TwoStepStep } from '~/client/features/account/TwoStepSection'
 import { AccountPage } from '~/client/features/account/ui'
 import { handleTwoStep, type TwoStepShown } from '~/server/totp/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 /**
  * Where the two-step forms post. The page shows only what its own POST answered with, the app's secret or the recovery
@@ -31,12 +31,7 @@ export const Route = createFileRoute('/account/two-step')({
   },
   /** Nothing of it is kept once the reader leaves the page. */
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Two-step sign-in`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Two-step sign-in`)),
   component: TwoStepPage,
 })
 

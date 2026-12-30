@@ -5,7 +5,7 @@ import { linkOfSearch, parseNewNoteSearch } from '~/client/features/notes/link-s
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import { getNewNote } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/notes/new')({
   beforeLoad: ({ context }) => {
@@ -18,12 +18,7 @@ export const Route = createFileRoute('/account/notes/new')({
    */
   loaderDeps: ({ search }) => ({ book: parseNewNoteSearch(search).book ?? null }),
   loader: ({ deps }) => getNewNote({ data: { book: deps.book } }),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`New note`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`New note`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: NewNoteScreen,
 })

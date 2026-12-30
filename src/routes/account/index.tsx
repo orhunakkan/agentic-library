@@ -25,14 +25,23 @@ import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
 import { TwoStepSection } from '~/client/features/account/TwoStepSection'
-import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
+import {
+  AccountPage,
+  Button,
+  CurrentPasswordField,
+  DateTime,
+  mutedText,
+  Notice,
+  Section,
+  TextField,
+} from '~/client/features/account/ui'
 import { ROLE_NAMES } from '~/client/features/admin/role-names'
 import { DeviceDownloads } from '~/client/features/offline/DeviceDownloads'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
 import { handleAccount } from '~/server/account-actions'
 import { getAccountPage } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 type Session = Awaited<ReturnType<typeof getAccountPage>>['sessions'][number]
 type EmailState = Awaited<ReturnType<typeof getAccountPage>>['email']
@@ -43,12 +52,7 @@ export const Route = createFileRoute('/account/')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account' } })
   },
   loader: () => getAccountPage(),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Account`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Account`)),
   server: { handlers: { POST: ({ request }) => handleAccount(request) } },
   component: AccountScreen,
 })
@@ -346,7 +350,7 @@ function AddEmailForm({
             id="field-email-current"
             testId="account-email-current-password"
             invalid={shown === 'email-current'}
-            errorId={shown ? 'email-error' : undefined}
+            describedBy={shown ? 'email-error' : undefined}
           />
         )}
         <Button data-testid="account-email-send">
@@ -428,7 +432,7 @@ function DeleteSection({
               id="field-delete-current"
               testId="account-delete-current-password"
               invalid={shown === 'delete-current'}
-              errorId={shown ? 'delete-error' : undefined}
+              describedBy={shown ? 'delete-error' : undefined}
             />
           )}
           <Button variant="danger" data-testid="account-delete">
@@ -501,15 +505,11 @@ function PasswordSection({
       <form method="post" action="/account" className="space-y-5">
         <input type="hidden" name="intent" value="change-password" />
         <input type="hidden" name="username" autoComplete="username" value={username} />
-        <TextField
-          label={t`Current password`}
-          name="current"
-          type="password"
-          data-testid="account-current-password"
-          autoComplete="current-password"
-          required
-          aria-invalid={error === 'current' || undefined}
-          aria-describedby={error === 'current' ? 'password-error' : undefined}
+        <CurrentPasswordField
+          testId="account-current-password"
+          invalid={error === 'current'}
+          describedBy={error === 'current' ? 'password-error' : undefined}
+          maxLength={undefined}
         />
         <NewPasswordFields error={error} />
         <p className="text-[13.5px] text-muted">
@@ -520,35 +520,6 @@ function PasswordSection({
         </Button>
       </form>
     </Section>
-  )
-}
-
-/** The current password field that confirms a sensitive account change, marked when it was wrong. */
-function CurrentPasswordField({
-  id,
-  testId,
-  invalid,
-  errorId,
-}: {
-  id: string
-  testId: string
-  invalid: boolean
-  errorId: string | undefined
-}) {
-  const { t } = useLingui()
-  return (
-    <TextField
-      id={id}
-      data-testid={testId}
-      label={t`Current password`}
-      name="current"
-      type="password"
-      autoComplete="current-password"
-      required
-      maxLength={1024}
-      aria-invalid={invalid || undefined}
-      aria-describedby={errorId}
-    />
   )
 }
 

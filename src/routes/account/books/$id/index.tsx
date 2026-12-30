@@ -14,7 +14,7 @@ import { forgetGoneAudioCopy } from '~/client/features/offline/reconcile'
 import { getPrivateBookPage } from '~/server/account-functions'
 import { handleBookForm } from '~/server/book-details/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/books/$id/')({
   validateSearch: bookSearch,
@@ -34,12 +34,7 @@ export const Route = createFileRoute('/account/books/$id/')({
       return audiobookPageFromCopy(params.id)
     }
   },
-  head: ({ loaderData, match }) => ({
-    meta: [
-      { title: `${loaderData?.page.title ?? pageI18n(match.context)._(msg`My book`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ loaderData, match }) => privateHead(loaderData?.page.title ?? pageI18n(match.context)._(msg`My book`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request, params }) => handleBookForm(request, params.id) } },
   component: BookScreen,

@@ -3,7 +3,7 @@ import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect, type UseNavigateResult, useNavigate, useRouter } from '@tanstack/react-router'
 import { BookOpen, Headphones } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { type ComponentProps, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
@@ -25,7 +25,7 @@ import { handleBooksForm } from '~/server/book-actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatCount } from '~/shared/i18n/intl-format'
 import type { FilledField } from '~/shared/import/details'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { SHARED_TOO_LARGE } from '~/shared/share/stash'
 import { isUuid } from '~/shared/uuid'
 
@@ -100,12 +100,7 @@ export const Route = createFileRoute('/account/books/')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: location.href } })
   },
   loader: () => getMyBooksPage(),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`My books`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`My books`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleBooksForm(request) } },
   component: BooksScreen,
@@ -141,6 +136,46 @@ function useSharedBookPick(
   return { sharedFile, sharedProblem }
 }
 
+/** Coordinates offered book files (Gutenberg or emailed), importer busy state, and post-import navigation. */
+function useBookImportFlow(navigate: UseNavigateResult<'/account/books/'>) {
+  const [offer, setOffer] = useState<OfferedFile | null>(null)
+  const [importing, setImporting] = useState(false)
+
+  /** Whether the reader has gone to another page, where a book that finishes importing doesn't take them back. */
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+    }
+  }, [])
+
+  /** Hands a fetched book file to the importer and scrolls it into view. */
+  function offerToImporter(next: OfferedFile) {
+    setOffer(next)
+    document.getElementById('import')?.scrollIntoView({ block: 'start' })
+  }
+
+  /** A free book fetched from Project Gutenberg goes to the importer, which the reader is taken to. */
+  const offerFreeBook = (file: File, key: string) => offerToImporter({ file, key })
+
+  /** An emailed book file goes to the importer the same way, and leaves the waiting list once it is imported. */
+  const offerMailFile = (file: File, mailId: string) =>
+    offerToImporter({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
+
+  const onImported = async (id: string, cover?: CoverRefusal, source?: File, filled?: FilledField[]) => {
+    if (offer?.mailId && source === offer.file) await discardMailItem(offer.mailId)
+    if (left.current) return
+    await navigate({
+      to: '/account/books/$id',
+      params: { id },
+      search: { status: 'imported', ...(cover ? { cover } : {}), ...(filled ? { filled: filled.join(',') } : {}) },
+    })
+  }
+
+  return { offer, importing, setImporting, offerFreeBook, offerMailFile, onImported }
+}
+
 function BooksScreen() {
   const {
     books,
@@ -163,46 +198,12 @@ function BooksScreen() {
   const router = useRouter()
   const hydrated = useMounted()
   const { sharedFile, sharedProblem } = useSharedBookPick(hydrated, shared, navigate)
-  const [offer, setOffer] = useState<OfferedFile | null>(null)
-  const [importing, setImporting] = useState(false)
+  const { offer, importing, setImporting, offerFreeBook, offerMailFile, onImported } = useBookImportFlow(navigate)
   const listed = [...books.map((b) => b.id), ...articleIds].join(' ')
   useEffect(() => {
     void forgetUnlistedCopies(listed ? listed.split(' ') : [])
   }, [listed])
-
-  /** Hands a fetched book file to the importer and scrolls it into view. */
-  function offerToImporter(next: OfferedFile) {
-    setOffer(next)
-    document.getElementById('import')?.scrollIntoView({ block: 'start' })
-  }
-
-  /** A free book fetched from Project Gutenberg goes to the importer, which the reader is taken to. */
-  const offerFreeBook = (file: File, key: string) => offerToImporter({ file, key })
-
-  /** An emailed book file goes to the importer the same way, and leaves the waiting list once it is imported. */
-  const offerMailFile = (file: File, mailId: string) =>
-    offerToImporter({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
-
   const freeBlocked = freeBookBlocked(importing, bookCount, limits.books, i18n.locale)
-
-  /** Whether the reader has gone to another page, where a book that finishes importing doesn't take them back. */
-  const left = useRef(false)
-  useEffect(() => {
-    left.current = false
-    return () => {
-      left.current = true
-    }
-  }, [])
-
-  const imported = async (id: string, cover?: CoverRefusal, source?: File, filled?: FilledField[]) => {
-    if (offer?.mailId && source === offer.file) await discardMailItem(offer.mailId)
-    if (left.current) return
-    await navigate({
-      to: '/account/books/$id',
-      params: { id },
-      search: { status: 'imported', ...(cover ? { cover } : {}), ...(filled ? { filled: filled.join(',') } : {}) },
-    })
-  }
 
   return (
     <AccountPage
@@ -244,7 +245,7 @@ function BooksScreen() {
         offered={offer ?? sharedFile}
         initialProblem={sharedProblem}
         mailOffer={mailOffer}
-        onImported={imported}
+        onImported={onImported}
         onQueueDone={() => void router.invalidate()}
         onBusy={setImporting}
       />
@@ -291,33 +292,9 @@ function DetailsOffersSection({ offers }: { offers: readonly DetailsOffer[] }) {
 
 function ImportSection({
   hydrated,
-  imageBytesUsed,
-  audiobooks,
-  audioBytesUsed,
-  titleLookup,
-  bookCount,
-  limits,
-  offered,
-  initialProblem,
   mailOffer,
-  onImported,
-  onQueueDone,
-  onBusy,
-}: {
-  hydrated: boolean
-  imageBytesUsed: number
-  audiobooks: boolean
-  audioBytesUsed: number
-  titleLookup: boolean
-  bookCount: number
-  limits: BooksPageData['limits']
-  offered: { file: File; key: string } | undefined
-  initialProblem: 'gone' | 'too-large' | undefined
-  mailOffer: boolean
-  onImported: (id: string, cover?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
-  onQueueDone: () => void
-  onBusy: (busy: boolean) => void
-}) {
+  ...importerProps
+}: { hydrated: boolean; mailOffer: boolean } & ComponentProps<typeof BookImporter>) {
   const { t } = useLingui()
   return (
     <Section id="import" title={t`Import a book`}>
@@ -333,19 +310,7 @@ function ImportSection({
           }
         >
           <div className="mt-2">
-            <BookImporter
-              imageBytesUsed={imageBytesUsed}
-              audiobooks={audiobooks}
-              audioBytesUsed={audioBytesUsed}
-              titleLookup={titleLookup}
-              bookCount={bookCount}
-              limits={limits}
-              offered={offered}
-              initialProblem={initialProblem}
-              onImported={onImported}
-              onQueueDone={onQueueDone}
-              onBusy={onBusy}
-            />
+            <BookImporter {...importerProps} />
           </div>
         </Suspense>
       ) : (

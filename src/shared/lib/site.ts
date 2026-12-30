@@ -43,3 +43,14 @@ export const legalHead = (title: string, path: string, description: string, orig
   ],
   links: canonicalLinks(origin, path),
 })
+
+/** A private or account page's head: its title and noindex, plus a strict referrer policy on token-bearing pages. */
+export function privateHead(title: string, options?: { strictReferrer?: boolean }) {
+  return {
+    meta: [
+      { title: `${title} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+      ...(options?.strictReferrer ? [{ name: 'referrer', content: 'strict-origin' }] : []),
+    ],
+  }
+}

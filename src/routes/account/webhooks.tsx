@@ -5,7 +5,7 @@ import { WEBHOOK_NOTICES, type WebhookNotice } from '~/client/features/webhooks/
 import { getWebhooksPage } from '~/server/account-functions'
 import { handleWebhooks, type WebhookShown } from '~/server/webhooks/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 /**
  * The Webhooks page, and where its forms post. A new secret, and a refused webhook as it was typed, are shown only in
@@ -34,12 +34,7 @@ export const Route = createFileRoute('/account/webhooks')({
   },
   /** Nothing of it is kept once the reader leaves the page. */
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Webhooks`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Webhooks`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: WebhooksScreen,
 })

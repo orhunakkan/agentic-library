@@ -6,17 +6,12 @@ import { AccountPage, Button, Notice, TextField } from '~/client/features/accoun
 import { getSignInAvailable } from '~/server/account-functions'
 import { handleForgotPassword } from '~/server/email/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/forgot-password')({
   validateSearch: forgotSearch,
   loader: () => getSignInAvailable(),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Reset your password`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Reset your password`)),
   server: { handlers: { POST: ({ request }) => handleForgotPassword(request) } },
   component: ForgotPasswordPage,
 })

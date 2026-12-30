@@ -18,7 +18,7 @@ import { AccountPage, Button, Notice, TextField } from '~/client/features/accoun
 import { getSignInAvailable, getSignupPage } from '~/server/account-functions'
 import { handleSignup } from '~/server/signup/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/signup')({
   validateSearch: signupSearch,
@@ -27,13 +27,7 @@ export const Route = createFileRoute('/signup')({
     const [page, available] = await Promise.all([getSignupPage({ data: { token: deps.token } }), getSignInAvailable()])
     return { page, open: available.signup === 'open' }
   },
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Create an account`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-      { name: 'referrer', content: 'strict-origin' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Create an account`), { strictReferrer: true }),
   server: { handlers: { POST: ({ request }) => handleSignup(request) } },
   component: SignupScreen,
 })
@@ -66,23 +60,22 @@ function LinkLine({
   )
 }
 
-function SignupScreen() {
+type SignupPageData = Awaited<ReturnType<typeof getSignupPage>>
+
+function SignupStateBody({
+  page,
+  open,
+  token,
+}: {
+  page: SignupPageData
+  open: boolean
+  token: string | undefined
+}): ReactNode {
   const { t } = useLingui()
-  const { page, open } = Route.useLoaderData()
-  const { token } = Route.useSearch()
-  const username = page.state === 'signed-in' ? page.username : null
-  return (
-    <AccountPage
-      eyebrow={t`Account`}
-      title={t`Create an account`}
-      titleTestId="sign-up-title"
-      lead={
-        page.state === 'request'
-          ? t`An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.`
-          : undefined
-      }
-    >
-      {page.state === 'signed-in' && (
+  switch (page.state) {
+    case 'signed-in': {
+      const { username } = page
+      return (
         <>
           <Body testId="sign-up-signed-in">
             <Trans>
@@ -94,16 +87,19 @@ function SignupScreen() {
             <Trans>Your account</Trans>
           </LinkLine>
         </>
-      )}
-      {page.state === 'off' && (
+      )
+    }
+    case 'off':
+      return (
         <>
           <Body testId="sign-up-off">{t(SIGNUP_CLOSED_MESSAGE)}</Body>
           <LinkLine to="/login" testId="sign-up-sign-in-link">
             <Trans>Sign in</Trans>
           </LinkLine>
         </>
-      )}
-      {page.state === 'invite-only' && (
+      )
+    case 'invite-only':
+      return (
         <>
           <Body testId="sign-up-invite-only">
             <Trans>
@@ -115,19 +111,23 @@ function SignupScreen() {
             <Trans>Sign in</Trans>
           </LinkLine>
         </>
-      )}
-      {page.state === 'request' && <RequestForm />}
-      {page.state === 'closed' && (
+      )
+    case 'request':
+      return <RequestForm />
+    case 'closed':
+      return (
         <Notice kind="error" data-testid="sign-up-closed">
           {t(SIGNUP_CLOSED_MESSAGE)}
         </Notice>
-      )}
-      {page.state === 'unavailable' && (
+      )
+    case 'unavailable':
+      return (
         <Notice kind="error" data-testid="sign-up-unavailable">
           {t(SIGNUP_UNAVAILABLE_MESSAGE)}
         </Notice>
-      )}
-      {page.state === 'invalid' && (
+      )
+    case 'invalid':
+      return (
         <>
           <Notice kind="error" data-testid="sign-up-link-invalid">
             {t(SIGNUP_LINK_INVALID_MESSAGE)}
@@ -142,8 +142,28 @@ function SignupScreen() {
             </Body>
           )}
         </>
-      )}
-      {page.state === 'ready' && <FinishForm token={token ?? ''} kind={page.kind} email={page.email} />}
+      )
+    case 'ready':
+      return <FinishForm token={token ?? ''} kind={page.kind} email={page.email} />
+  }
+}
+
+function SignupScreen() {
+  const { t } = useLingui()
+  const { page, open } = Route.useLoaderData()
+  const { token } = Route.useSearch()
+  return (
+    <AccountPage
+      eyebrow={t`Account`}
+      title={t`Create an account`}
+      titleTestId="sign-up-title"
+      lead={
+        page.state === 'request'
+          ? t`An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.`
+          : undefined
+      }
+    >
+      <SignupStateBody page={page} open={open} token={token} />
     </AccountPage>
   )
 }

@@ -8,7 +8,7 @@ import { AccountPage, Button, Notice, TextField } from '~/client/features/accoun
 import { handleSignInCode } from '~/server/totp/sign-in'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { DEFAULT_AFTER_SIGN_IN } from '~/shared/lib/safe-next'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 /** The second step of signing in with a password, for an account with two-step sign-in on. */
 export const Route = createFileRoute('/login-code')({
@@ -16,12 +16,7 @@ export const Route = createFileRoute('/login-code')({
   beforeLoad: ({ context }) => {
     if (context.viewer) throw redirect({ href: DEFAULT_AFTER_SIGN_IN })
   },
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Enter your code`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Enter your code`)),
   server: { handlers: { POST: ({ request }) => handleSignInCode(request) } },
   component: LoginCodePage,
 })

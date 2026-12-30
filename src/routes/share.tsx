@@ -5,7 +5,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { AccountPage } from '~/client/features/account/ui'
 import { handleSharePost } from '~/server/share'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import { MAX_SHARED_FIELD, type SharedFields, sharedLink } from '~/shared/share/shared-link'
 import { isUuid } from '~/shared/uuid'
 
@@ -43,12 +43,7 @@ export const Route = createFileRoute('/share')({
     if (shared)
       throw redirect({ to: '/account/articles', search: { url: shared, shared: search.share }, replace: true })
   },
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Share`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Share`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleSharePost(request) } },
   component: SharePage,

@@ -9,7 +9,7 @@ import { handleJournalForm } from '~/server/book-journal/actions'
 import { BOOK_NOTE_MAX, ENTRY_MAX, MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatNumber } from '~/shared/i18n/intl-format'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 const STATUSES = ['note-saved', 'added', 'saved', 'deleted'] as const
 const ERRORS = ['invalid', 'quota', 'missing', 'unavailable'] as const
@@ -60,12 +60,7 @@ export const Route = createFileRoute('/account/journal/')({
   },
   loaderDeps: ({ search: { book } }) => ({ book }),
   loader: ({ deps }) => getJournalPage({ data: deps }),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Journal`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Journal`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleJournalForm(request) } },
   component: JournalScreen,

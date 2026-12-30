@@ -5,7 +5,7 @@ import { NoteEditor } from '~/client/features/notes/NoteEditor'
 import { getNoteEditor } from '~/server/account-functions'
 import { handleNoteChange } from '~/server/notes/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/notes/$id/')({
   beforeLoad: ({ context, params }) => {
@@ -19,12 +19,7 @@ export const Route = createFileRoute('/account/notes/$id/')({
   gcTime: 0,
   preloadStaleTime: 0,
   preloadGcTime: 0,
-  head: ({ loaderData, match }) => ({
-    meta: [
-      { title: `${loaderData?.note.title ?? pageI18n(match.context)._(msg`Note`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ loaderData, match }) => privateHead(loaderData?.note.title ?? pageI18n(match.context)._(msg`Note`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request, params }) => handleNoteChange(request, params.id) } },
   component: NoteScreen,

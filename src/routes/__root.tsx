@@ -139,6 +139,65 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   errorComponent: RouteError,
 })
 
+/** Latches to `true` the first time `active` is true, and stays `true` for the rest of the session. */
+function useStickyFlag(active: boolean): boolean {
+  const [latched, setLatched] = useState(active)
+  useEffect(() => {
+    if (active) setLatched(true)
+  }, [active])
+  return latched || active
+}
+
+function AppShellFrame({
+  shell,
+  loadedShell,
+  nav,
+  viewer,
+  children,
+}: {
+  shell: ReturnType<typeof shellFor>
+  loadedShell: ReturnType<typeof getLoadedNonHomeShell>
+  nav: NavData
+  viewer: Awaited<ReturnType<typeof getRootContext>>['viewer']
+  children: ReactNode
+}) {
+  if (shell === 'home') return children
+  if (loadedShell) {
+    return (
+      <loadedShell.AppShell nav={nav} viewer={viewer} shell={shell}>
+        {children}
+      </loadedShell.AppShell>
+    )
+  }
+  return (
+    <Suspense fallback={null}>
+      <LazyAppShell nav={nav} viewer={viewer} shell={shell}>
+        {children}
+      </LazyAppShell>
+    </Suspense>
+  )
+}
+
+function PlayerFrame({
+  mountPlayer,
+  loadedShell,
+  signedIn,
+  children,
+}: {
+  mountPlayer: boolean
+  loadedShell: ReturnType<typeof getLoadedNonHomeShell>
+  signedIn: boolean
+  children: ReactNode
+}) {
+  if (!mountPlayer) return children
+  if (loadedShell) return <loadedShell.PlayerHost signedIn={signedIn}>{children}</loadedShell.PlayerHost>
+  return (
+    <Suspense fallback={null}>
+      <LazyPlayerHost signedIn={signedIn}>{children}</LazyPlayerHost>
+    </Suspense>
+  )
+}
+
 function RootComponent() {
   const nav = Route.useLoaderData()
   const { viewer, offline, shell: fromShell, locale } = Route.useRouteContext()
@@ -155,17 +214,9 @@ function RootComponent() {
    * Keep the player and sync subsystems mounted once activated during a session so playback continues if the reader
    * returns to `/` and signing out still tears down sync cleanly.
    */
-  const [everLeftHome, setEverLeftHome] = useState(shell !== 'home')
-  const [everSynced, setEverSynced] = useState(username !== null || offline)
-  const mountPlayer = everLeftHome || shell !== 'home'
-  const mountSync = everSynced || username !== null || offline
+  const mountPlayer = useStickyFlag(shell !== 'home')
+  const mountSync = useStickyFlag(username !== null || offline)
 
-  useEffect(() => {
-    if (shell !== 'home') setEverLeftHome(true)
-  }, [shell])
-  useEffect(() => {
-    if (username !== null || offline) setEverSynced(true)
-  }, [username, offline])
   useEffect(() => {
     document.documentElement.dataset.hydrated = 'true'
     void registerServiceWorker({
@@ -197,32 +248,6 @@ function RootComponent() {
   }, [username, offline, fromShell, shell])
 
   const loadedShell = getLoadedNonHomeShell()
-  const body = (
-    <CommandPaletteProvider>
-      {shell !== 'reader' && (
-        <a
-          href="#main"
-          data-testid="skip-link"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-accent-fill focus:px-4 focus:py-2.5 focus:text-[15px] focus:font-semibold focus:text-on-accent"
-        >
-          {t`Skip to content`}
-        </a>
-      )}
-      {shell === 'home' ? (
-        <Outlet />
-      ) : loadedShell ? (
-        <loadedShell.AppShell nav={nav} viewer={viewer} shell={shell}>
-          <Outlet />
-        </loadedShell.AppShell>
-      ) : (
-        <Suspense fallback={null}>
-          <LazyAppShell nav={nav} viewer={viewer} shell={shell}>
-            <Outlet />
-          </LazyAppShell>
-        </Suspense>
-      )}
-    </CommandPaletteProvider>
-  )
 
   return (
     <ToastProvider>
@@ -232,17 +257,22 @@ function RootComponent() {
         </Suspense>
       )}
       <AiReportsProvider value={nav.aiReports}>
-        {mountPlayer ? (
-          loadedShell ? (
-            <loadedShell.PlayerHost signedIn={viewer !== null}>{body}</loadedShell.PlayerHost>
-          ) : (
-            <Suspense fallback={null}>
-              <LazyPlayerHost signedIn={viewer !== null}>{body}</LazyPlayerHost>
-            </Suspense>
-          )
-        ) : (
-          body
-        )}
+        <PlayerFrame mountPlayer={mountPlayer} loadedShell={loadedShell} signedIn={viewer !== null}>
+          <CommandPaletteProvider>
+            {shell !== 'reader' && (
+              <a
+                href="#main"
+                data-testid="skip-link"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-accent-fill focus:px-4 focus:py-2.5 focus:text-[15px] focus:font-semibold focus:text-on-accent"
+              >
+                {t`Skip to content`}
+              </a>
+            )}
+            <AppShellFrame shell={shell} loadedShell={loadedShell} nav={nav} viewer={viewer}>
+              <Outlet />
+            </AppShellFrame>
+          </CommandPaletteProvider>
+        </PlayerFrame>
       </AiReportsProvider>
     </ToastProvider>
   )

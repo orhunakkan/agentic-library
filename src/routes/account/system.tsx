@@ -9,7 +9,7 @@ import { cn } from '~/client/lib/cn'
 import { getSystemPage } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatNumber } from '~/shared/i18n/intl-format'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 import {
   type BackupStatus,
   LATE_BACKUP_HOURS,
@@ -28,12 +28,7 @@ export const Route = createFileRoute('/account/system')({
   },
   /** The time is taken here, so the server's page and the browser's agree on what is under 30 days old. */
   loader: async () => ({ ...(await getSystemPage()), now: Date.now() }),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`System`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`System`)),
   component: SystemScreen,
 })
 

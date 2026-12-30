@@ -8,7 +8,7 @@ import {
 import { getSpeechReplacements } from '~/server/account-functions'
 import { handleReplacementForm } from '~/server/speech/replacement-actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/pronunciation')({
   validateSearch: (search: Record<string, unknown>): { status?: PronunciationNotice } => ({
@@ -19,12 +19,7 @@ export const Route = createFileRoute('/account/pronunciation')({
   },
   loader: () => getSpeechReplacements(),
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Pronunciation`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Pronunciation`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleReplacementForm(request) } },
   component: PronunciationScreen,

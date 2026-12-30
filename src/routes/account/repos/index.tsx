@@ -5,7 +5,7 @@ import { offlineFallback } from '~/client/features/offline/network'
 import { reposFromCopies } from '~/client/features/offline/repo-reader'
 import { getRepos } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/repos/')({
   beforeLoad: ({ context }) => {
@@ -22,12 +22,7 @@ export const Route = createFileRoute('/account/repos/')({
     }
   },
   gcTime: 0,
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Repositories`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Repositories`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: ReposScreen,
 })

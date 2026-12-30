@@ -10,7 +10,7 @@ import {
 import { getBookVocabulary, getVocabularyBooks } from '~/server/account-functions'
 import { handleVocabularyForm } from '~/server/vocabulary/actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { SITE_NAME } from '~/shared/lib/site'
+import { privateHead } from '~/shared/lib/site'
 
 interface VocabularySearch {
   book?: string
@@ -40,12 +40,7 @@ export const Route = createFileRoute('/account/vocabulary/')({
   },
   loaderDeps: ({ search }) => ({ book: search.book }),
   loader: ({ deps }) => (deps.book ? getBookVocabulary({ data: { book: deps.book } }) : getVocabularyBooks()),
-  head: ({ match }) => ({
-    meta: [
-      { title: `${pageI18n(match.context)._(msg`Words`)} | ${SITE_NAME}` },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
+  head: ({ match }) => privateHead(pageI18n(match.context)._(msg`Words`)),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleVocabularyForm(request) } },
   component: VocabularyScreen,
