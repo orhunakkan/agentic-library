@@ -47,7 +47,9 @@ export function tapZone(x: number, width: number, progression: TextDirection): D
 
 /** Which way a swipe `dx` pixels across turns: forward against the way the book's lines run, as a page is pushed. */
 export function swipeDirection(dx: number, progression: TextDirection): Direction {
-  return dx < 0 === (progression !== 'rtl') ? 'next' : 'prev'
+  const swipedLeft = dx < 0
+  if (progression === 'rtl') return swipedLeft ? 'prev' : 'next'
+  return swipedLeft ? 'next' : 'prev'
 }
 
 /**

@@ -192,6 +192,11 @@ function ChapterDots({
   )
 }
 
+/** Whether `direction` sits on the left side of the page in a book progressing `progression`. */
+function isLeftSide(direction: Direction, progression: TextDirection): boolean {
+  return progression === 'rtl' ? direction === 'next' : direction === 'prev'
+}
+
 /** The chevron pointing out from the side of the page or bar a control sits on, which the book's direction decides. */
 function Chevron({
   direction,
@@ -202,7 +207,7 @@ function Chevron({
   progression: TextDirection
   className?: string
 }) {
-  const Icon = (direction === 'next') === (progression !== 'rtl') ? ChevronRight : ChevronLeft
+  const Icon = isLeftSide(direction, progression) ? ChevronLeft : ChevronRight
   return <Icon className={className} aria-hidden />
 }
 
@@ -277,7 +282,19 @@ const PREVIOUS_PART = msg({
   comment: 'A button showing the previous screen of a page of vertical text',
 })
 
-function arrowLabel(i18n: I18n, target: NavTarget, direction: Direction, hasMore: boolean, vertical: boolean): string {
+function arrowLabel({
+  i18n,
+  target,
+  direction,
+  hasMore,
+  vertical,
+}: {
+  i18n: I18n
+  target: NavTarget
+  direction: Direction
+  hasMore: boolean
+  vertical: boolean
+}): string {
   if (!hasMore) return navLabel(i18n, target, direction)
   if (vertical) return i18n._(direction === 'prev' ? PREVIOUS_PART : NEXT_PART)
   return i18n._(direction === 'prev' ? PREVIOUS_COLUMNS : NEXT_COLUMNS)
@@ -305,13 +322,13 @@ function SideArrow({
   onClick: () => void
 }) {
   const { i18n } = useLingui()
-  const onLeft = (direction === 'prev') !== (progression === 'rtl')
+  const onLeft = isLeftSide(direction, progression)
   const disabled = (direction === 'prev' ? target.kind === 'start' : target.kind === 'end') && !hasMore
   return (
     <button
       type="button"
       data-testid={direction === 'prev' ? 'reader-previous-arrow' : 'reader-next-arrow'}
-      aria-label={arrowLabel(i18n, target, direction, hasMore, vertical)}
+      aria-label={arrowLabel({ i18n, target, direction, hasMore, vertical })}
       disabled={disabled}
       onClick={onClick}
       className={cn(arrowClass, onLeft ? leftSideClass : 'right-5')}

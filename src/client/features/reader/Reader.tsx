@@ -429,6 +429,24 @@ function resolveOpenNote(
   return footnote && { kind: 'paged', footnote }
 }
 
+/** Coordinates the runnable code-listing dialog state, edits, and sandbox session for a book. */
+function useReaderRunCode({
+  slug,
+  offline,
+  viewer,
+}: {
+  slug: string
+  offline: boolean
+  viewer: Parameters<typeof runAccess>[0]
+}) {
+  const [target, setTarget] = useState<RunTarget | null>(null)
+  const edits = useRunEdits(slug)
+  const session = useRunSession(slug, 'book')
+  const context = useMemo(() => (offline ? null : { open: setTarget }), [offline])
+  const close = useCallback(() => setTarget(null), [])
+  return { active: target !== null, context, target, access: runAccess(viewer), edits, session, close }
+}
+
 export function Reader({
   view,
   signedIn,
@@ -476,6 +494,7 @@ export function Reader({
   /** Highlights and bookmarks offline, from the copy's snapshot, with changes queued to send later. */
   const keptAs = offline && offlineAccount !== null ? { account: offlineAccount } : null
   const marksOffline = keptAs !== null
+  const marksBlockedOffline = offline && !marksOffline
   const highlights = useHighlights(view.book.slug, { signedIn, embedded, offline: keptAs })
   const bookmarks = useBookmarks(view.book.slug, { signedIn, embedded, offline: keptAs })
   const lookup = useLookup({ book: view.book.slug, lang: view.book.language, signedIn })
@@ -483,7 +502,7 @@ export function Reader({
   const audioBookmarks = useAudioBookmarks(view.book.slug)
   const listening = embedded ? null : audioBookmarks
   const [tocTab, setTocTab] = useState<TocTab>('contents')
-  const { picture, close: closePicture } = usePictureLinks(readingArea)
+  const pictures = usePictureLinks(readingArea)
   useChapterLinks(readingArea)
   useNoteLinks(readingArea, (html) => setFootnoteAt({ kind: 'html', html }))
   const viewer = useRouteContext({ from: '__root__' }).viewer
@@ -493,13 +512,14 @@ export function Reader({
     bookmarks,
     signedIn && !offline && !embedded ? (viewer?.username ?? null) : null,
   )
-  const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
-  const runEdits = useRunEdits(view.book.slug)
-  const runSession = useRunSession(view.book.slug, 'book')
-  const runCode = useMemo(() => (offline ? null : { open: setRunTarget }), [offline])
+  const runCode = useReaderRunCode({ slug: view.book.slug, offline, viewer })
 
-  const { mounted, viewFor, roots, onRoot, pageRoot, rootOf } = usePageRoots(view, scrollMode, columnPages)
-  const spread = useSpread(readingArea, prefs, ownFont, {
+  const pageRoots = usePageRoots(view, scrollMode, columnPages)
+  const { viewFor, roots, pageRoot } = pageRoots
+  const spread = useSpread({
+    readingArea,
+    prefs,
+    ownFont,
     path: view.canonicalPath,
     vertical,
     progression,
@@ -593,14 +613,14 @@ export function Reader({
     revealRange: spread.revealRange,
   })
 
-  useHighlightArrival(
-    view.canonicalPath,
-    readerHighlights.pageItems,
-    spread.root === pageRoot && readerNotes.settled ? pageRoot : null,
+  useHighlightArrival({
+    path: view.canonicalPath,
+    pageItems: readerHighlights.pageItems,
+    pageRoot: spread.root === pageRoot && readerNotes.settled ? pageRoot : null,
     reduce,
-    spread.revealRange,
-    readerHighlights.setFlash,
-  )
+    revealRange: spread.revealRange,
+    setFlash: readerHighlights.setFlash,
+  })
 
   const overlays: ReaderOverlays = useMemo(
     () => ({
@@ -610,8 +630,8 @@ export function Reader({
       askSheet: readerAsk.askSheetOpen,
       popover: Boolean(readerHighlights.popover),
       lookup: Boolean(lookup.target),
-      picture: Boolean(picture),
-      runCode: Boolean(runTarget),
+      picture: Boolean(pictures.picture),
+      runCode: runCode.active,
       speedReading: speed.active,
     }),
     [
@@ -621,8 +641,8 @@ export function Reader({
       readerAsk.askSheetOpen,
       readerHighlights.popover,
       lookup.target,
-      picture,
-      runTarget,
+      pictures.picture,
+      runCode.active,
       speed.active,
     ],
   )
@@ -674,7 +694,7 @@ export function Reader({
       setTocOpen(false)
       readerHighlights.closePopover()
       lookup.dispatch({ type: 'close' })
-      closePicture()
+      pictures.close()
     },
   })
   usePageKeyboard({ overlays, scrollMode, progression, step })
@@ -694,7 +714,7 @@ export function Reader({
   const share = useSharePage(view)
 
   const ribbonFor = (page: ReaderView) =>
-    (offline && !marksOffline) || bookmarks.state === 'off' ? null : (
+    marksBlockedOffline || bookmarks.state === 'off' ? null : (
       <BookmarkRibbon
         pressed={bookmarks.onPage(page.canonicalPath).length > 0}
         state={bookmarks.state}
@@ -748,7 +768,7 @@ export function Reader({
           editing={readerHighlights.editing}
           setEditing={readerHighlights.setEditing}
           onNavigate={onNavigate}
-          offline={offline && !marksOffline}
+          offline={marksBlockedOffline}
           savedLater={marksOffline}
         />
       ),
@@ -761,7 +781,7 @@ export function Reader({
           canPlay={narration.canReadAloud}
           view={view}
           onNavigate={onNavigate}
-          offline={offline && !marksOffline}
+          offline={marksBlockedOffline}
           savedLater={marksOffline}
         />
       ),
@@ -814,7 +834,7 @@ export function Reader({
           online={online}
           offline={offline}
           embedded={embedded}
-          marksOffline={marksOffline}
+          marksBlockedOffline={marksBlockedOffline}
           prefs={prefs}
           vertical={vertical}
           progression={progression}
@@ -825,11 +845,7 @@ export function Reader({
           column={column}
           columnIntent={columnIntent}
           setColumnPages={setColumnPages}
-          mounted={mounted}
-          roots={roots}
-          onRoot={onRoot}
-          viewFor={viewFor}
-          rootOf={rootOf}
+          pageRoots={pageRoots}
           intent={intent}
           spread={spread}
           narration={narration}
@@ -849,13 +865,7 @@ export function Reader({
           }}
           actions={actions}
           runCode={runCode}
-          runTarget={runTarget}
-          runAccessLevel={runAccess(viewer)}
-          runEdits={runEdits}
-          runSession={runSession}
-          onCloseRun={() => setRunTarget(null)}
-          picture={picture}
-          onClosePicture={closePicture}
+          pictures={pictures}
         />
 
         <ReaderRightPanels offline={offline} readerAsk={readerAsk} readerNotes={readerNotes} />
@@ -1061,7 +1071,7 @@ function ReaderStage({
   online,
   offline,
   embedded,
-  marksOffline,
+  marksBlockedOffline,
   prefs,
   vertical,
   progression,
@@ -1072,11 +1082,7 @@ function ReaderStage({
   column,
   columnIntent,
   setColumnPages,
-  mounted,
-  roots,
-  onRoot,
-  viewFor,
-  rootOf,
+  pageRoots,
   intent,
   spread,
   narration,
@@ -1093,20 +1099,14 @@ function ReaderStage({
   onShowContents,
   actions,
   runCode,
-  runTarget,
-  runAccessLevel,
-  runEdits,
-  runSession,
-  onCloseRun,
-  picture,
-  onClosePicture,
+  pictures,
 }: {
   view: ReaderView
   signedIn: boolean
   online: boolean
   offline: boolean
   embedded: boolean
-  marksOffline: boolean
+  marksBlockedOffline: boolean
   prefs: ReaderPrefs
   vertical: boolean
   progression: SpreadWay['progression']
@@ -1117,11 +1117,7 @@ function ReaderStage({
   column: React.RefObject<ColumnHandle | null>
   columnIntent: navigation.ColumnIntent
   setColumnPages: (pages: readonly ColumnPage[]) => void
-  mounted: readonly ReaderView[]
-  roots: ReadonlyMap<string, HTMLElement>
-  onRoot: OnRoot
-  viewFor: (path: string) => ReaderView | null
-  rootOf: (node: Node) => PageRoot | null
+  pageRoots: ReturnType<typeof usePageRoots>
   intent: NavigationIntent
   spread: ReturnType<typeof useSpread>
   narration: ReturnType<typeof useReaderNarration>
@@ -1137,14 +1133,8 @@ function ReaderStage({
   onFootnote: (footnote: FootnoteAt) => void
   onShowContents: () => void
   actions: ReaderActionsProps
-  runCode: { open: (target: RunTarget | null) => void } | null
-  runTarget: RunTarget | null
-  runAccessLevel: ReturnType<typeof runAccess>
-  runEdits: ReturnType<typeof useRunEdits>
-  runSession: ReturnType<typeof useRunSession>
-  onCloseRun: () => void
-  picture: ReturnType<typeof usePictureLinks>['picture']
-  onClosePicture: () => void
+  runCode: ReturnType<typeof useReaderRunCode>
+  pictures: ReturnType<typeof usePictureLinks>
 }) {
   return (
     <div className={cn('relative min-w-0 flex-1', !spread.layout && 'pb-[calc(60px+var(--player-h)+40px)]')}>
@@ -1166,12 +1156,12 @@ function ReaderStage({
         embedded={embedded}
         onRecap={readerAsk.recap}
       />
-      <RunCodeContext.Provider value={runCode}>
+      <RunCodeContext.Provider value={runCode.context}>
         {scrollMode ? (
           <ScrollColumn
             view={view}
             areaRef={readingArea}
-            onRoot={onRoot}
+            onRoot={pageRoots.onRoot}
             onFootnote={(path, id) => onFootnote({ kind: 'paged', path, id })}
             corner={ribbonFor}
             onPages={setColumnPages}
@@ -1186,7 +1176,7 @@ function ReaderStage({
             onSwipe={(direction) => !readerNotes.writing && step(direction, 'page')}
             onTap={tapPage}
             areaRef={readingArea}
-            onRoot={onRoot}
+            onRoot={pageRoots.onRoot}
             corner={ribbonFor(view)}
             spread={spread.layout}
             vertical={vertical}
@@ -1196,8 +1186,8 @@ function ReaderStage({
       {signedIn && !offline && !embedded && (
         <InkStrips
           links={readerNotes.notes.links}
-          roots={roots}
-          views={mounted}
+          roots={pageRoots.roots}
+          views={pageRoots.mounted}
           pageColor={readerNotes.notes.pageColor}
           bookTitle={view.book.title}
           writer={readerNotes.writer}
@@ -1208,10 +1198,10 @@ function ReaderStage({
           onStayed={() => intent.send({ type: 'turnFailed' })}
         />
       )}
-      {(!offline || marksOffline) && (
+      {!marksBlockedOffline && (
         <SelectionToolbar
           area={readingArea}
-          rootOf={rootOf}
+          rootOf={pageRoots.rootOf}
           highlighting={!embedded}
           onAsk={offline ? undefined : readerAsk.askAbout}
           onExplain={offline ? undefined : readerAsk.explain}
@@ -1226,7 +1216,7 @@ function ReaderStage({
               ? undefined
               : (selected) => {
                   document.getSelection()?.removeAllRanges()
-                  lookup.open(selected, positionOf((selected.path ? viewFor(selected.path) : null) ?? view))
+                  lookup.open(selected, positionOf((selected.path ? pageRoots.viewFor(selected.path) : null) ?? view))
                 }
           }
           onWrite={readerNotes.enabled ? readerNotes.writeBelowSelection : undefined}
@@ -1253,13 +1243,13 @@ function ReaderStage({
         step={(direction) => step(direction, 'page')}
         more={spread.more}
       />
-      <PictureViewer picture={picture} onClose={onClosePicture} />
+      <PictureViewer picture={pictures.picture} onClose={pictures.close} />
       <RunDialog
-        target={runTarget}
-        access={runAccessLevel}
-        edits={runEdits}
-        session={runSession}
-        onClose={onCloseRun}
+        target={runCode.target}
+        access={runCode.access}
+        edits={runCode.edits}
+        session={runCode.session}
+        onClose={runCode.close}
       />
     </div>
   )
@@ -2219,19 +2209,26 @@ const FLASH_PULSES = [0, 400, 700, 1100, 1400]
  * Brings the highlight a `#highlight-<id>` hash names on this page into view and flashes it, once per page and
  * highlight. `pageRoot` is null until the page is laid out, in one column or as spreads, with its notes in the text.
  */
-function useHighlightArrival(
-  path: string,
-  pageItems: readonly HighlightItem[],
-  pageRoot: HTMLElement | null,
-  reduce: boolean,
-  revealRange: RevealRange,
-  setFlash: (key: string | null) => void,
-) {
-  const hash = useRouterState({ select: (s) => s.location.hash })
+function useHighlightArrival({
+  path,
+  pageItems,
+  pageRoot,
+  reduce,
+  revealRange,
+  setFlash,
+}: {
+  path: string
+  pageItems: readonly HighlightItem[]
+  pageRoot: HTMLElement | null
+  reduce: boolean
+  revealRange: RevealRange
+  setFlash: (key: string | null) => void
+}) {
+  const hash = useRouterState({ select: (state) => state.location.hash })
   const arrived = useRef<string | null>(null)
   useEffect(() => {
     const id = /^#?highlight-([0-9a-f-]{36})$/.exec(hash)?.[1]
-    const item = id ? pageItems.find((h) => h.id === id) : undefined
+    const item = id ? pageItems.find((highlight) => highlight.id === id) : undefined
     if (!item?.place || !pageRoot || arrived.current === `${path}#${item.id}`) return
     const range = rangeFor(readPage(pageRoot), item.place.start, item.place.end)
     if (!range) return
@@ -2242,7 +2239,7 @@ function useHighlightArrival(
     )
     timers.push(window.setTimeout(() => setFlash(null), FLASH_MS))
     return () => {
-      for (const t of timers) window.clearTimeout(t)
+      for (const timer of timers) window.clearTimeout(timer)
       setFlash(null)
     }
   }, [hash, pageItems, pageRoot, path, reduce, revealRange, setFlash])
@@ -2996,27 +2993,28 @@ function mountSpreads({
  * starts them, it notes the first text wholly below the free band's top first. A scroll of the flow it didn't make (Tab into
  * a link in a hidden column, find in page) is snapped to a whole spread.
  */
-function useSpread(
-  readingArea: React.RefObject<HTMLDivElement | null>,
-  prefs: ReaderPrefs,
-  ownFont: OwnFontView,
-  {
-    path,
-    vertical,
-    progression,
-    pageRoot,
-    turn,
-    reduce,
-  }: {
-    /** The address of the page, whose root is `pageRoot`. */
-    path: string
-    vertical: boolean
-    progression: SpreadWay['progression']
-    pageRoot: HTMLElement | null
-    turn: Turn
-    reduce: boolean
-  },
-) {
+function useSpread({
+  readingArea,
+  prefs,
+  ownFont,
+  path,
+  vertical,
+  progression,
+  pageRoot,
+  turn,
+  reduce,
+}: {
+  readingArea: React.RefObject<HTMLDivElement | null>
+  prefs: ReaderPrefs
+  ownFont: OwnFontView
+  /** The address of the page, whose root is `pageRoot`. */
+  path: string
+  vertical: boolean
+  progression: SpreadWay['progression']
+  pageRoot: HTMLElement | null
+  turn: Turn
+  reduce: boolean
+}) {
   const wanted = vertical || (prefs.spread && prefs.layout === 'pages')
   /** The page root last laid out, in one column or as spreads, once its layout is settled. */
   const [laidRoot, setLaidRoot] = useState<HTMLElement | null>(null)
