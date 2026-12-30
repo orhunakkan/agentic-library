@@ -1,10 +1,11 @@
 # Skip versions published in the past 7 days, so a hijacked release has time to be caught. pnpm checks the lockfile
 # against it on every install, frozen ones too.
 minimumReleaseAge: 10080
-# Already in the lockfile when the policy came in, and younger than 7 days then (published 2026-11-20). Remove this
-# entry once that version is a week old.
+# Security patch for GHSA-p9q2-3w37-w9wr (published 2026-12-25), younger than 7 days when applied. Remove these
+# entries once they are a week old (after 2027-01-01).
 minimumReleaseAgeExclude:
-  - openai@7.62.0
+  - minimatch@11.0.25
+  - "@isaacs/nonrecursive-glob-match@1.1.13"
 
 allowBuilds:
   protobufjs: false
