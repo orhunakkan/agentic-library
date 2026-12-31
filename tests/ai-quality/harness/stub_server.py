@@ -12,12 +12,13 @@ Implements:
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
 import socket
 import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -55,6 +56,7 @@ class FaultConfig:
     error_message: str | None = None
     echo_api_key_in_error: bool = False
     truncate_mid_stream: bool = False
+    empty_stream: bool = False
     seeded_defect: str | None = None
     custom_text: str | None = None
     response_queue: list[dict[str, Any]] = field(default_factory=list)
@@ -69,6 +71,7 @@ class FaultConfig:
         self.error_message = None
         self.echo_api_key_in_error = False
         self.truncate_mid_stream = False
+        self.empty_stream = False
         self.seeded_defect = None
         self.custom_text = None
         self.response_queue.clear()
@@ -83,7 +86,7 @@ class StubState:
     faults: FaultConfig = field(default_factory=FaultConfig)
     requests: list[dict[str, Any]] = field(default_factory=list)
     aborted_count: int = 0
-    github_files: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_GITHUB_FILES))
+    github_files: dict[str, str | bytes] = field(default_factory=lambda: dict(DEFAULT_GITHUB_FILES))
 
     def record(
         self,
@@ -112,8 +115,30 @@ class StubState:
         return entry
 
 
-def _sha1_hex(text: str) -> str:
-    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+def _sha1_hex(text: str | bytes) -> str:
+    raw = text.encode("utf-8") if isinstance(text, str) else text
+    return hashlib.sha1(raw).hexdigest()
+
+
+def _github_file_bytes(content: str | bytes) -> bytes:
+    return content.encode("utf-8") if isinstance(content, str) else content
+
+
+def _github_repo_id(owner: str, repo: str) -> int:
+    digest = hashlib.sha1(f"{owner.lower()}/{repo.lower()}".encode()).hexdigest()
+    return 10_000 + (int(digest[:8], 16) % 900_000)
+
+
+def _github_commit_sha(owner: str, repo: str, files: Mapping[str, str | bytes]) -> str:
+    hasher = hashlib.sha1()
+    hasher.update(f"{owner.lower()}/{repo.lower()}\n".encode())
+    for path in sorted(files):
+        raw = _github_file_bytes(files[path])
+        hasher.update(path.encode("utf-8"))
+        hasher.update(b"\x00")
+        hasher.update(raw)
+        hasher.update(b"\x00")
+    return hasher.hexdigest()
 
 
 def _sse_frame(event_type: str, payload: dict[str, Any]) -> bytes:
@@ -266,6 +291,28 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         stub.aborted_count = 0
         return JSONResponse({"ok": True})
 
+    async def github_files_set(request: Request) -> JSONResponse:
+        payload = await request.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("files"), dict):
+            return JSONResponse({"error": "expected {'files': {...}}"}, status_code=400)
+        new_files: dict[str, str | bytes] = {}
+        for path, value in payload["files"].items():
+            if not isinstance(path, str):
+                continue
+            if isinstance(value, str):
+                new_files[path] = value
+            elif isinstance(value, dict) and isinstance(value.get("base64"), str):
+                new_files[path] = base64.b64decode(value["base64"])
+            else:
+                return JSONResponse({"error": f"invalid file entry for {path!r}"}, status_code=400)
+        stub.github_files = new_files
+        return JSONResponse({"ok": True, "paths": sorted(stub.github_files)})
+
+    async def github_files_reset(request: Request) -> JSONResponse:
+        del request
+        stub.github_files = dict(DEFAULT_GITHUB_FILES)
+        return JSONResponse({"ok": True, "paths": sorted(stub.github_files)})
+
     async def gemini_models(request: Request) -> JSONResponse:
         api_key = request.headers.get("x-goog-api-key", "")
         stub.record(
@@ -343,6 +390,28 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         effective_custom = (
             queued.get("custom_text") if queued and "custom_text" in queued else stub.faults.custom_text
         )
+        effective_empty = (
+            bool(queued.get("empty_stream"))
+            if queued and "empty_stream" in queued
+            else (stub.faults.empty_stream if stub.faults.applies_to("gemini") else False)
+        )
+        queued_tool_calls = (
+            queued.get("tool_calls")
+            if queued and isinstance(queued.get("tool_calls"), list) and stub.faults.applies_to("gemini")
+            else None
+        )
+        gen_cfg = body.get("generation_config")
+        tool_choice = gen_cfg.get("tool_choice") if isinstance(gen_cfg, dict) else None
+        if (
+            queued_tool_calls
+            and queued
+            and queued.get("only_if_tool_choice_auto")
+            and tool_choice == "none"
+        ):
+            queued_tool_calls = None
+            if queued.get("fallback_text") is not None:
+                effective_custom = queued.get("fallback_text")
+
         defect_text = _seeded_defect_text(effective_defect) if stub.faults.applies_to("gemini") else None
         custom_text = (
             str(effective_custom)
@@ -350,9 +419,13 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
             else None
         )
         answer_text = (
-            custom_text
-            or defect_text
-            or "Based on the chapter text, the lighthouse keepers begin their watch at dawn."
+            ""
+            if effective_empty
+            else (
+                custom_text
+                or defect_text
+                or "Based on the chapter text, the lighthouse keepers begin their watch at dawn."
+            )
         )
 
         if not body.get("stream", False):
@@ -366,6 +439,127 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                 }
             )
 
+        if queued_tool_calls:
+            round_text = (
+                str(queued["text"])
+                if queued and isinstance(queued.get("text"), str)
+                else (custom_text or "")
+            )
+            round_id = f"int_stub_tool_{len(stub.requests)}"
+
+            async def tool_event_stream() -> AsyncIterator[bytes]:
+                yield _sse_frame(
+                    "interaction.created",
+                    {
+                        "event_type": "interaction.created",
+                        "type": "interaction.created",
+                        "interaction": {"id": round_id, "status": "in_progress", "model": model},
+                    },
+                )
+                yield _sse_frame(
+                    "step.start",
+                    {
+                        "event_type": "step.start",
+                        "type": "step.start",
+                        "index": 0,
+                        "step": {"type": "thought"},
+                    },
+                )
+                yield _sse_frame(
+                    "step.delta",
+                    {
+                        "event_type": "step.delta",
+                        "type": "step.delta",
+                        "index": 0,
+                        "delta": {"type": "thought_signature", "signature": f"sig_{round_id}"},
+                    },
+                )
+                yield _sse_frame(
+                    "step.stop",
+                    {"event_type": "step.stop", "type": "step.stop", "index": 0},
+                )
+                next_idx = 1
+                if round_text:
+                    yield _sse_frame(
+                        "step.start",
+                        {
+                            "event_type": "step.start",
+                            "type": "step.start",
+                            "index": next_idx,
+                            "step": {"type": "model_output"},
+                        },
+                    )
+                    yield _sse_frame(
+                        "step.delta",
+                        {
+                            "event_type": "step.delta",
+                            "type": "step.delta",
+                            "index": next_idx,
+                            "delta": {"type": "text", "text": round_text},
+                        },
+                    )
+                    yield _sse_frame(
+                        "step.stop",
+                        {"event_type": "step.stop", "type": "step.stop", "index": next_idx},
+                    )
+                    next_idx += 1
+
+                for call_idx, call in enumerate(queued_tool_calls):
+                    call_id = str(call.get("id") or f"call_{round_id}_{call_idx}")
+                    call_name = str(call.get("name", "read_file"))
+                    call_args = call.get("arguments", {})
+                    args_json = call_args if isinstance(call_args, str) else json.dumps(call_args)
+                    yield _sse_frame(
+                        "step.start",
+                        {
+                            "event_type": "step.start",
+                            "type": "step.start",
+                            "index": next_idx,
+                            "step": {
+                                "type": "function_call",
+                                "id": call_id,
+                                "name": call_name,
+                                "arguments": {},
+                            },
+                        },
+                    )
+                    yield _sse_frame(
+                        "step.delta",
+                        {
+                            "event_type": "step.delta",
+                            "type": "step.delta",
+                            "index": next_idx,
+                            "delta": {"type": "arguments_delta", "arguments": args_json},
+                        },
+                    )
+                    yield _sse_frame(
+                        "step.stop",
+                        {"event_type": "step.stop", "type": "step.stop", "index": next_idx},
+                    )
+                    next_idx += 1
+
+                yield _sse_frame(
+                    "interaction.completed",
+                    {
+                        "event_type": "interaction.completed",
+                        "type": "interaction.completed",
+                        "interaction": {
+                            "id": round_id,
+                            "status": str(queued.get("status", "requires_action"))
+                            if queued
+                            else "requires_action",
+                            "model": model,
+                            "usage": _gemini_usage(20),
+                        },
+                    },
+                )
+
+            return StreamingResponse(
+                tool_event_stream(),
+                media_type="text/event-stream",
+                headers={"cache-control": "no-store"},
+            )
+
         chunk_delay_ms = stub.faults.chunk_delay_ms if stub.faults.applies_to("gemini") else 0
         truncate = stub.faults.truncate_mid_stream if stub.faults.applies_to("gemini") else False
         chunks = [part for part in answer_text.split(" ") if part]
@@ -377,40 +571,41 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                 "interaction": {"id": "int_stub", "status": "in_progress", "model": model},
             }
             yield _sse_frame("interaction.created", created)
-            step_start: dict[str, Any] = {
-                "event_type": "step.start",
-                "type": "step.start",
-                "index": 0,
-                "step": {"type": "model_output"},
-            }
-            yield _sse_frame("step.start", step_start)
-
-            for idx, word in enumerate(chunks):
-                if await request.is_disconnected():
-                    entry["aborted"] = True
-                    stub.aborted_count += 1
-                    return
-                piece = word if idx == 0 else f" {word}"
-                delta: dict[str, Any] = {
-                    "event_type": "step.delta",
-                    "type": "step.delta",
+            if not effective_empty:
+                step_start: dict[str, Any] = {
+                    "event_type": "step.start",
+                    "type": "step.start",
                     "index": 0,
-                    "delta": {"type": "text", "text": piece},
+                    "step": {"type": "model_output"},
                 }
-                yield _sse_frame("step.delta", delta)
-                if truncate and idx == 0:
-                    return
-                if chunk_delay_ms > 0 and await _sleep_or_disconnect(request, chunk_delay_ms):
-                    entry["aborted"] = True
-                    stub.aborted_count += 1
-                    return
+                yield _sse_frame("step.start", step_start)
 
-            step_stop: dict[str, Any] = {
-                "event_type": "step.stop",
-                "type": "step.stop",
-                "index": 0,
-            }
-            yield _sse_frame("step.stop", step_stop)
+                for idx, word in enumerate(chunks):
+                    if await request.is_disconnected():
+                        entry["aborted"] = True
+                        stub.aborted_count += 1
+                        return
+                    piece = word if idx == 0 else f" {word}"
+                    delta: dict[str, Any] = {
+                        "event_type": "step.delta",
+                        "type": "step.delta",
+                        "index": 0,
+                        "delta": {"type": "text", "text": piece},
+                    }
+                    yield _sse_frame("step.delta", delta)
+                    if truncate and idx == 0:
+                        return
+                    if chunk_delay_ms > 0 and await _sleep_or_disconnect(request, chunk_delay_ms):
+                        entry["aborted"] = True
+                        stub.aborted_count += 1
+                        return
+
+                step_stop: dict[str, Any] = {
+                    "event_type": "step.stop",
+                    "type": "step.stop",
+                    "index": 0,
+                }
+                yield _sse_frame("step.stop", step_stop)
             completed: dict[str, Any] = {
                 "event_type": "interaction.completed",
                 "type": "interaction.completed",
@@ -464,27 +659,64 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         if model not in DEFAULT_ANTHROPIC_MODELS:
             return _anthropic_error(400, "invalid_request_error", f"unknown model: {model}")
 
+        queued: dict[str, Any] | None = None
+        if stub.faults.applies_to("anthropic") and stub.faults.response_queue:
+            queued = stub.faults.response_queue.pop(0)
+
         if stub.faults.applies_to("anthropic"):
-            if stub.faults.ttft_delay_ms > 0:
-                disconnected = await _sleep_or_disconnect(request, stub.faults.ttft_delay_ms)
+            delay_ms = (
+                int(queued["ttft_delay_ms"])
+                if queued and "ttft_delay_ms" in queued
+                else stub.faults.ttft_delay_ms
+            )
+            if delay_ms > 0:
+                disconnected = await _sleep_or_disconnect(request, delay_ms)
                 if disconnected:
                     entry["aborted"] = True
                     stub.aborted_count += 1
                     return PlainTextResponse("", status_code=499)
 
-            if stub.faults.http_status is not None:
-                status = int(stub.faults.http_status)
-                error_type = stub.faults.error_code or "api_error"
-                message = stub.faults.error_message or f"Injected stub HTTP {status}"
+            effective_status = (
+                queued.get("http_status") if queued and "http_status" in queued else stub.faults.http_status
+            )
+            if effective_status is not None:
+                status = int(effective_status)
+                error_type = (
+                    str(queued.get("error_code"))
+                    if queued and queued.get("error_code")
+                    else (stub.faults.error_code or "api_error")
+                )
+                message = (
+                    str(queued.get("error_message"))
+                    if queued and queued.get("error_message")
+                    else (stub.faults.error_message or f"Injected stub HTTP {status}")
+                )
                 if stub.faults.echo_api_key_in_error:
                     message = f"{message} (key={api_key})"
                 return _anthropic_error(status, error_type, message)
 
-        defect_text = (
-            _seeded_defect_text(stub.faults.seeded_defect) if stub.faults.applies_to("anthropic") else None
+        effective_defect = (
+            queued.get("seeded_defect") if queued and "seeded_defect" in queued else stub.faults.seeded_defect
         )
-        custom_text = stub.faults.custom_text if stub.faults.applies_to("anthropic") else None
-        answer_text = custom_text or defect_text or "The lighthouse keepers begin here."
+        effective_custom = (
+            queued.get("custom_text") if queued and "custom_text" in queued else stub.faults.custom_text
+        )
+        effective_empty = (
+            bool(queued.get("empty_stream"))
+            if queued and "empty_stream" in queued
+            else (stub.faults.empty_stream if stub.faults.applies_to("anthropic") else False)
+        )
+        defect_text = _seeded_defect_text(effective_defect) if stub.faults.applies_to("anthropic") else None
+        custom_text = (
+            str(effective_custom)
+            if (effective_custom is not None and stub.faults.applies_to("anthropic"))
+            else None
+        )
+        answer_text = (
+            ""
+            if effective_empty
+            else (custom_text or defect_text or "The lighthouse keepers begin here.")
+        )
 
         usage = {
             "input_tokens": 120,
@@ -511,7 +743,7 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         doc_index = max(0, len(docs) - 1)
         doc_blocks = docs[doc_index].get("source", {}).get("content", []) if docs else []
         block_index = max(0, len(doc_blocks) - 1)
-        if stub.faults.applies_to("anthropic") and stub.faults.seeded_defect == "broken_citation":
+        if stub.faults.applies_to("anthropic") and effective_defect == "broken_citation":
             doc_index = 999
             block_index = 999
 
@@ -534,38 +766,43 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                         "usage": usage,
                     },
                 },
-                {
-                    "type": "content_block_start",
-                    "index": 0,
-                    "content_block": {"type": "text", "text": "", "citations": None},
-                },
-                {
-                    "type": "content_block_delta",
-                    "index": 0,
-                    "delta": {"type": "text_delta", "text": answer_text},
-                },
             ]
-            if docs:
-                events.append(
-                    {
-                        "type": "content_block_delta",
-                        "index": 0,
-                        "delta": {
-                            "type": "citations_delta",
-                            "citation": {
-                                "type": "content_block_location",
-                                "cited_text": "Lighthouse keepers begin here.",
-                                "document_index": doc_index,
-                                "document_title": "Field Notes",
-                                "start_block_index": block_index,
-                                "end_block_index": block_index + 1,
-                            },
+            if not effective_empty:
+                events.extend(
+                    [
+                        {
+                            "type": "content_block_start",
+                            "index": 0,
+                            "content_block": {"type": "text", "text": "", "citations": None},
                         },
-                    }
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {"type": "text_delta", "text": answer_text},
+                        },
+                    ]
                 )
+                if docs:
+                    events.append(
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {
+                                "type": "citations_delta",
+                                "citation": {
+                                    "type": "content_block_location",
+                                    "cited_text": "Lighthouse keepers begin here.",
+                                    "document_index": doc_index,
+                                    "document_title": "Field Notes",
+                                    "start_block_index": block_index,
+                                    "end_block_index": block_index + 1,
+                                },
+                            },
+                        }
+                    )
+                events.append({"type": "content_block_stop", "index": 0})
             events.extend(
                 [
-                    {"type": "content_block_stop", "index": 0},
                     {
                         "type": "message_delta",
                         "delta": {"stop_reason": "end_turn", "stop_sequence": None, "stop_details": None},
@@ -604,6 +841,7 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
     async def github_repo(request: Request) -> JSONResponse:
         owner = request.path_params["owner"]
         repo = request.path_params["repo"]
+        repo_id = _github_repo_id(owner, repo)
         stub.record(
             provider="github",
             method=request.method,
@@ -613,19 +851,22 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         )
         return JSONResponse(
             {
-                "id": 4201,
+                "id": repo_id,
                 "name": repo,
                 "full_name": f"{owner}/{repo}",
                 "private": False,
                 "visibility": "public",
                 "default_branch": "main",
                 "description": "Stub repository for AI quality harness",
-                "owner": {"login": owner, "id": 42010, "type": "Organization"},
+                "owner": {"login": owner, "id": repo_id * 10, "type": "Organization"},
             },
             headers=_github_headers(),
         )
 
     async def github_commit(request: Request) -> Response:
+        owner = request.path_params["owner"]
+        repo = request.path_params["repo"]
+        commit_sha = _github_commit_sha(owner, repo, stub.github_files)
         stub.record(
             provider="github",
             method=request.method,
@@ -634,8 +875,8 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
             body=None,
         )
         if request.headers.get("accept") == "application/vnd.github.sha":
-            return PlainTextResponse(DEFAULT_GITHUB_COMMIT, headers=_github_headers())
-        return JSONResponse({"sha": DEFAULT_GITHUB_COMMIT}, headers=_github_headers())
+            return PlainTextResponse(commit_sha, headers=_github_headers())
+        return JSONResponse({"sha": commit_sha}, headers=_github_headers())
 
     async def github_tree(request: Request) -> JSONResponse:
         sha = request.path_params["sha"]
@@ -662,13 +903,13 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                             "sha": _sha1_hex(f"tree:{sha}:{folder}"),
                         }
                     )
-            raw_bytes = content.encode("utf-8")
+            raw_bytes = _github_file_bytes(content)
             tree_entries.append(
                 {
                     "path": path,
                     "mode": "100644",
                     "type": "blob",
-                    "sha": _sha1_hex(content),
+                    "sha": _sha1_hex(raw_bytes),
                     "size": len(raw_bytes),
                 }
             )
@@ -694,6 +935,8 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         content = stub.github_files.get(file_path)
         if content is None:
             return PlainTextResponse("404: Not Found", status_code=404)
+        if isinstance(content, bytes):
+            return Response(content=content, status_code=200, media_type="application/octet-stream")
         return PlainTextResponse(content, status_code=200)
 
     async def webhook_receiver(request: Request) -> JSONResponse:
@@ -720,6 +963,8 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         Route("/__requests", get_requests, methods=["GET"]),
         Route("/__requests", clear_requests, methods=["DELETE"]),
         Route("/__requests/clear", clear_requests, methods=["POST"]),
+        Route("/__github/files", github_files_set, methods=["POST"]),
+        Route("/__github/files", github_files_reset, methods=["DELETE"]),
         Route("/gemini/v1/models", gemini_models, methods=["GET"]),
         Route("/gemini/v1beta/models", gemini_models, methods=["GET"]),
         Route("/gemini/v1/interactions", gemini_interactions, methods=["POST"]),
@@ -796,6 +1041,20 @@ class StubServerHandle:
 
     def reset_faults(self) -> None:
         resp = httpx.post(f"{self.base_url}/__faults/reset", timeout=5.0)
+        resp.raise_for_status()
+
+    def set_github_files(self, files: Mapping[str, str | bytes]) -> None:
+        encoded: dict[str, Any] = {}
+        for path, content in files.items():
+            if isinstance(content, bytes):
+                encoded[path] = {"base64": base64.b64encode(content).decode("ascii")}
+            else:
+                encoded[path] = content
+        resp = httpx.post(f"{self.base_url}/__github/files", json={"files": encoded}, timeout=5.0)
+        resp.raise_for_status()
+
+    def reset_github_files(self) -> None:
+        resp = httpx.delete(f"{self.base_url}/__github/files", timeout=5.0)
         resp.raise_for_status()
 
     def get_requests(self, *, provider: str | None = None) -> dict[str, Any]:

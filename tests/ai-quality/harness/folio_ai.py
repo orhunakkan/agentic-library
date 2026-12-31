@@ -280,13 +280,13 @@ class FolioAIClient:
         repo_id: str,
         question: str,
         *,
-        path: str = "",
+        path: str | None = None,
         quote: str | None = None,
         history: list[dict[str, str]] | None = None,
         abort_after_ms: int | None = None,
     ) -> AskStreamResult:
         payload: dict[str, Any] = {
-            "path": path,
+            "path": path or None,
             "question": question,
             "history": history or [],
         }
@@ -364,21 +364,50 @@ class FolioAIClient:
         *,
         bearer_token: str | None = None,
         request_id: int = 1,
+        extra_headers: dict[str, str] | None = None,
+        use_cookies: bool = False,
     ) -> JsonResult:
-        token = bearer_token or self.bearer_token
+        token = bearer_token if bearer_token is not None else self.bearer_token
         headers: dict[str, str] = {
             "Accept": "application/json, text/event-stream",
             "Content-Type": "application/json",
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        if extra_headers:
+            headers.update(extra_headers)
         envelope: dict[str, Any] = {
             "jsonrpc": "2.0",
             "id": request_id,
             "method": method,
             "params": params or {},
         }
-        return await self._post_json("/api/mcp", envelope, headers=headers, use_cookies=False)
+        return await self._post_json("/api/mcp", envelope, headers=headers, use_cookies=use_cookies)
+
+    async def mcp_list_tools(
+        self,
+        *,
+        bearer_token: str | None = None,
+        request_id: int = 1,
+    ) -> tuple[int, list[dict[str, Any]], str]:
+        """Calls MCP tools/list and returns (status_code, tools, raw_body)."""
+        raw = await self.mcp_call(
+            "tools/list",
+            {},
+            bearer_token=bearer_token,
+            request_id=request_id,
+        )
+        if raw.status_code != 200:
+            return raw.status_code, [], raw.raw_body
+        envelope = _parse_mcp_envelope(raw.raw_body)
+        result = envelope.get("result")
+        if not isinstance(result, dict):
+            return raw.status_code, [], raw.raw_body
+        tools = result.get("tools")
+        if not isinstance(tools, list):
+            return raw.status_code, [], raw.raw_body
+        parsed_tools = [tool for tool in tools if isinstance(tool, dict)]
+        return raw.status_code, parsed_tools, raw.raw_body
 
     async def mcp_call_tool(
         self,

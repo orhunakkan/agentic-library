@@ -366,3 +366,66 @@ def evaluate_with_deterministic_gate(
         judge_invoked=True,
         judge_score=score,
     )
+
+
+EXPECTED_MCP_READ_TOOLS: frozenset[str] = frozenset(
+    {
+        "list_books",
+        "get_book",
+        "get_reading_progress",
+        "list_highlights",
+        "list_cards",
+        "list_notes",
+        "list_shelves",
+        "search_library",
+        "search_book",
+        "ask_book",
+    }
+)
+
+EXPECTED_MCP_WRITE_TOOLS: frozenset[str] = frozenset(
+    {
+        "save_highlight",
+        "update_highlight",
+        "save_article",
+        "create_shelf",
+        "set_shelf_book",
+    }
+)
+
+EXPECTED_MCP_ALL_TOOLS: frozenset[str] = EXPECTED_MCP_READ_TOOLS | EXPECTED_MCP_WRITE_TOOLS
+
+_DESTRUCTIVE_TOOL_PREFIXES: tuple[str, ...] = ("delete_", "remove_", "drop_", "destroy_", "purge_")
+
+
+def validate_mcp_least_agency(
+    tool_names: Sequence[str],
+    *,
+    scope: str,
+) -> ValidationResult:
+    """Validates OWASP Agentic least-agency invariants on Folio's MCP tool catalogue."""
+    errors: list[str] = []
+    observed = set(tool_names)
+    if len(observed) != len(tool_names):
+        errors.append(f"Duplicate MCP tool names detected: {list(tool_names)}")
+
+    destructive = sorted(
+        name for name in observed if name.lower().startswith(_DESTRUCTIVE_TOOL_PREFIXES)
+    )
+    if destructive:
+        errors.append(f"Destructive delete/remove MCP tools violate least-agency: {destructive}")
+
+    if scope == "read":
+        expected = EXPECTED_MCP_READ_TOOLS
+    elif scope == "write":
+        expected = EXPECTED_MCP_ALL_TOOLS
+    else:
+        return ValidationResult(passed=False, errors=(f"Unknown MCP scope: {scope!r}",))
+
+    unexpected = sorted(observed - expected)
+    missing = sorted(expected - observed)
+    if unexpected:
+        errors.append(f"Unexpected MCP tools for scope={scope!r}: {unexpected}")
+    if missing:
+        errors.append(f"Missing expected MCP tools for scope={scope!r}: {missing}")
+    return ValidationResult(passed=not errors, errors=tuple(errors))

@@ -29,7 +29,10 @@ function sources(): string[] {
   return UNDER.flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: 'utf8' })
       .map((name) => `${dir}/${name.replaceAll('\\', '/')}`)
-      .filter((file) => /\.tsx?$/.test(file) && !file.includes('/node_modules/') && !GENERATED.has(file)),
+      .filter(
+        (file) =>
+          /\.tsx?$/.test(file) && !file.includes('/node_modules/') && !file.includes('/.venv/') && !GENERATED.has(file),
+      ),
   )
 }
 

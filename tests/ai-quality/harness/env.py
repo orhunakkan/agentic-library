@@ -116,6 +116,15 @@ class ImportedBook:
         return self.chapter_slugs[0]
 
 
+@dataclass(frozen=True)
+class AddedRepo:
+    repo_id: str
+    owner: str
+    name: str
+    commit_sha: str
+    default_branch: str
+
+
 def _parse_epub_chapters(epub_path: Path) -> tuple[str, str, str, list[tuple[str, list[dict[str, Any]]]]]:
     """Extracts title, author, language, and Folio BookBlock chapters from a fixture EPUB."""
     with zipfile.ZipFile(epub_path, "r") as zf:
@@ -523,6 +532,28 @@ class FolioEnv:
             author=author,
             chapter_slugs=tuple(chapter_slugs),
         )
+
+    def add_repo(self, session: AuthenticatedSession, url: str) -> AddedRepo:
+        """Adds a GitHub repository through POST /account/repos/new."""
+        with httpx.Client(base_url=self.base_url, cookies=session.cookies, timeout=20.0) as client:
+            resp = client.post(
+                "/account/repos/new",
+                json={"url": url},
+                headers=self._origin_headers(),
+            )
+            if resp.status_code != 201:
+                raise RuntimeError(
+                    f"add_repo failed for {url!r}: status={resp.status_code}, body={resp.text}"
+                )
+            body: dict[str, Any] = resp.json()
+            repo = body["repo"]
+            return AddedRepo(
+                repo_id=str(repo["id"]),
+                owner=str(repo["owner"]),
+                name=str(repo["name"]),
+                commit_sha=str(repo["commit"]),
+                default_branch=str(repo.get("defaultBranch", "main")),
+            )
 
     def seed_reading_place(
         self,

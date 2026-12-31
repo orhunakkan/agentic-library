@@ -248,13 +248,27 @@ jobs:
           path: ~/.cache/uv
           key: uv-${{ hashFiles('tests/ai-quality/uv.lock') }}
           restore-keys: uv-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ hashFiles('tests/ai-quality/uv.lock') }}
+          restore-keys: ms-playwright-
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm run-code:fetch
       - run: pnpm build
       - run: uv sync --project tests/ai-quality --frozen
+      - run: uv run --directory tests/ai-quality playwright install --with-deps chromium
       - run: uv run --directory tests/ai-quality ruff check .
       - run: uv run --directory tests/ai-quality mypy harness rag_sandbox
       - run: DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/agentic_test uv run --directory tests/ai-quality pytest -m deterministic
+      - name: Upload AI quality Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-quality-playwright-traces
+          path: tests/ai-quality/reports/playwright-traces
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Append AI quality sign-off summary
         if: ${{ !cancelled() }}
         run: |
