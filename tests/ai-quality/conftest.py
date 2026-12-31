@@ -14,6 +14,7 @@ from harness.env import FolioEnv
 from harness.metrics import BudgetGuard
 from harness.signoff import AI_QUALITY_ROOT
 from harness.stub_server import StubServerHandle
+from harness.tracing import DEFAULT_TRACES_PATH, GenAITracer
 
 pytest_plugins = ["harness.signoff"]
 
@@ -56,6 +57,20 @@ def live_mode(request: pytest.FixtureRequest) -> bool:
 @pytest.fixture(scope="session")
 def budget_guard(live_mode: bool) -> BudgetGuard:
     return BudgetGuard.from_env(live_mode=live_mode)
+
+
+@pytest.fixture(scope="session")
+def genai_tracer(live_mode: bool) -> Iterator[GenAITracer]:
+    tracer = GenAITracer(
+        traces_path=DEFAULT_TRACES_PATH,
+        mode="live" if live_mode else "deterministic",
+        reset_file=True,
+    )
+    try:
+        yield tracer
+    finally:
+        tracer.flush()
+        tracer.shutdown()
 
 
 @pytest.fixture(scope="session")

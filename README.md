@@ -1353,6 +1353,9 @@ Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to set up
 taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as
 [SECURITY.md](SECURITY.md) describes, not in an issue.
 
+For Folio's AI quality engineering, adversarial red-teaming, and OpenTelemetry observability suite, see
+[tests/ai-quality/README.md](tests/ai-quality/README.md).
+
 ## Licence
 
 Folio is released under the [MIT licence](LICENSE).

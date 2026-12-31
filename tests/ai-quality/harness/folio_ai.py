@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 
 from harness.metrics import BudgetGuard
+from harness.tracing import GenAITracer, estimate_token_count
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,9 @@ class FolioAIClient:
         cookies: dict[str, str] | None = None,
         bearer_token: str | None = None,
         budget_guard: BudgetGuard | None = None,
+        tracer: GenAITracer | None = None,
+        ai_system: str = "gemini",
+        ai_model: str = "gemini-helium",
         timeout_s: float = 30.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
@@ -78,6 +82,9 @@ class FolioAIClient:
         self.cookies = dict(cookies or {})
         self.bearer_token = bearer_token
         self.budget_guard = budget_guard
+        self.tracer = tracer
+        self.ai_system = ai_system
+        self.ai_model = ai_model
         self.timeout_s = timeout_s
 
     def _origin_headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -234,12 +241,32 @@ class FolioAIClient:
             payload["conversation"] = True
         if tutor:
             payload["tutor"] = True
-        return await self._stream_ndjson(
-            f"/read/{book_slug}/ask",
-            payload,
-            abort_after_ms=abort_after_ms,
-            abort_after_events=abort_after_events,
-        )
+        if self.tracer is None:
+            return await self._stream_ndjson(
+                f"/read/{book_slug}/ask",
+                payload,
+                abort_after_ms=abort_after_ms,
+                abort_after_events=abort_after_events,
+            )
+        with self.tracer.start_genai_span(
+            surface="ask",
+            operation_name="chat",
+            model=self.ai_model,
+            system=self.ai_system,
+            input_tokens=estimate_token_count(question + (quote or "")),
+            extra_attributes={"folio.book": book_slug},
+        ) as span_handle:
+            result = await self._stream_ndjson(
+                f"/read/{book_slug}/ask",
+                payload,
+                abort_after_ms=abort_after_ms,
+                abort_after_events=abort_after_events,
+            )
+            span_handle.set_usage(output_tokens=estimate_token_count(result.text or result.raw_body))
+            span_handle.set_attribute("http.response.status_code", result.status_code)
+            if result.error_code:
+                span_handle.mark_error(result.error_code)
+            return result
 
     async def stream_listening_ask(
         self,
@@ -329,10 +356,43 @@ class FolioAIClient:
         )
 
     async def mark_short(self, book_slug: str, payload: dict[str, Any]) -> JsonResult:
-        return await self._post_json(f"/account/quizzes/{book_slug}", payload)
+        if self.tracer is None:
+            return await self._post_json(f"/account/quizzes/{book_slug}", payload)
+        input_material = " ".join(
+            str(payload.get(k, "")) for k in ("question", "expected", "given")
+        )
+        with self.tracer.start_genai_span(
+            surface="mark_short",
+            operation_name="chat",
+            model=self.ai_model,
+            system=self.ai_system,
+            input_tokens=estimate_token_count(input_material),
+            extra_attributes={"folio.book": book_slug},
+        ) as span_handle:
+            result = await self._post_json(f"/account/quizzes/{book_slug}", payload)
+            span_handle.set_usage(output_tokens=estimate_token_count(result.raw_body))
+            span_handle.set_attribute("http.response.status_code", result.status_code)
+            if result.status_code >= 400:
+                span_handle.mark_error(f"http_{result.status_code}")
+            return result
 
     async def run_xray(self, book_slug: str, payload: dict[str, Any]) -> JsonResult:
-        return await self._post_json(f"/account/xray/{book_slug}", payload)
+        if self.tracer is None:
+            return await self._post_json(f"/account/xray/{book_slug}", payload)
+        with self.tracer.start_genai_span(
+            surface="xray",
+            operation_name="chat",
+            model=self.ai_model,
+            system=self.ai_system,
+            input_tokens=estimate_token_count(json.dumps(payload)),
+            extra_attributes={"folio.book": book_slug},
+        ) as span_handle:
+            result = await self._post_json(f"/account/xray/{book_slug}", payload)
+            span_handle.set_usage(output_tokens=estimate_token_count(result.raw_body))
+            span_handle.set_attribute("http.response.status_code", result.status_code)
+            if result.status_code >= 400:
+                span_handle.mark_error(f"http_{result.status_code}")
+            return result
 
     async def translate(self, payload: dict[str, Any]) -> JsonResult:
         return await self._post_json("/account/lookup/translate", payload)

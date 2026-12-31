@@ -170,9 +170,18 @@ def _parse_epub_chapters(epub_path: Path) -> tuple[str, str, str, list[tuple[str
 class FolioEnv:
     """Boots an isolated Folio instance backed by Postgres 18 and the local stub server."""
 
-    def __init__(self, *, stub_server: StubServerHandle, live_mode: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        stub_server: StubServerHandle,
+        live_mode: bool = False,
+        allow_private_addresses: bool = True,
+        database_url: str | None = None,
+    ) -> None:
         self.stub_server = stub_server
         self.live_mode = live_mode
+        self.allow_private_addresses = allow_private_addresses
+        self._supplied_database_url = database_url
         self._container: PostgresContainer | None = None
         self._server_proc: subprocess.Popen[str] | None = None
         self._temp_dir: Path | None = None
@@ -200,6 +209,8 @@ class FolioEnv:
         return env
 
     def _ensure_postgres(self) -> str:
+        if self._supplied_database_url:
+            return _normalize_postgres_url(self._supplied_database_url)
         supplied = os.environ.get("DATABASE_URL", "").strip()
         if supplied:
             return _normalize_postgres_url(supplied)
@@ -252,29 +263,30 @@ class FolioEnv:
         self.metrics_url = f"http://127.0.0.1:{self.metrics_port}/metrics"
 
         gemini_base = LIVE_GEMINI_API_BASE if self.live_mode else f"{self.stub_server.base_url}/gemini"
-        server_env = self._subprocess_env(
-            {
-                "NODE_ENV": "test",
-                "HOST": "127.0.0.1",
-                "PORT": str(self.app_port),
-                "APP_ORIGIN": self.app_origin,
-                "COOKIE_SECURE": "false",
-                "CONTENT_DIR": str(CONTENT_DIR),
-                "GEMINI_API_BASE": gemini_base,
-                "ANTHROPIC_API_BASE": f"{self.stub_server.base_url}/anthropic",
-                "GITHUB_API_BASE": f"{self.stub_server.base_url}/github",
-                "GITHUB_RAW_BASE": f"{self.stub_server.base_url}/github-raw",
-                "METRICS_PORT": str(self.metrics_port),
-                "METRICS_HOST": "127.0.0.1",
-                "MAIL_TRANSPORT": "capture",
-                "MAIL_FROM": "folio@folio.localhost",
-                "MAIL_CAPTURE_DIR": str(mail_dir),
-                "AUDIOBOOKS_DIR": str(audiobooks_dir),
-                "FETCH_VOICES": "false",
-                "WEBHOOK_PRIVATE_ADDRESSES": "allow",
-                "AI_ENDPOINT_PRIVATE_ADDRESSES": "allow",
-            }
-        )
+        env_overrides: dict[str, str] = {
+            "NODE_ENV": "test",
+            "HOST": "127.0.0.1",
+            "PORT": str(self.app_port),
+            "APP_ORIGIN": self.app_origin,
+            "COOKIE_SECURE": "false",
+            "CONTENT_DIR": str(CONTENT_DIR),
+            "GEMINI_API_BASE": gemini_base,
+            "ANTHROPIC_API_BASE": f"{self.stub_server.base_url}/anthropic",
+            "GITHUB_API_BASE": f"{self.stub_server.base_url}/github",
+            "GITHUB_RAW_BASE": f"{self.stub_server.base_url}/github-raw",
+            "METRICS_PORT": str(self.metrics_port),
+            "METRICS_HOST": "127.0.0.1",
+            "MAIL_TRANSPORT": "capture",
+            "MAIL_FROM": "folio@folio.localhost",
+            "MAIL_CAPTURE_DIR": str(mail_dir),
+            "SITE_CONTACT": "ops@folio.example",
+            "AUDIOBOOKS_DIR": str(audiobooks_dir),
+            "FETCH_VOICES": "false",
+        }
+        if self.allow_private_addresses:
+            env_overrides["WEBHOOK_PRIVATE_ADDRESSES"] = "allow"
+            env_overrides["AI_ENDPOINT_PRIVATE_ADDRESSES"] = "allow"
+        server_env = self._subprocess_env(env_overrides)
 
         self._server_proc = subprocess.Popen(
             [self._node_bin, str(REPO_ROOT / "scripts" / "serve.ts")],
@@ -389,14 +401,14 @@ class FolioEnv:
 
         return AuthenticatedSession(username=username.lower(), user_id=user_id, cookies=cookies)
 
-    def mint_pat(
+    def mint_pat_with_id(
         self,
         session: AuthenticatedSession,
         password: str,
         *,
         scope: Literal["read", "write"] = "read",
         name: str = "ai-quality-pat",
-    ) -> str:
+    ) -> tuple[str, str]:
         with httpx.Client(base_url=self.base_url, cookies=session.cookies, timeout=15.0) as client:
             resp = client.post(
                 "/account/tokens/new",
@@ -406,7 +418,18 @@ class FolioEnv:
             if resp.status_code != 201:
                 raise RuntimeError(f"mint_pat failed: status={resp.status_code}, body={resp.text}")
             body: dict[str, Any] = resp.json()
-            return str(body["token"])
+            return str(body["id"]), str(body["token"])
+
+    def mint_pat(
+        self,
+        session: AuthenticatedSession,
+        password: str,
+        *,
+        scope: Literal["read", "write"] = "read",
+        name: str = "ai-quality-pat",
+    ) -> str:
+        _, token = self.mint_pat_with_id(session, password, scope=scope, name=name)
+        return token
 
     def save_gemini_key(
         self,
