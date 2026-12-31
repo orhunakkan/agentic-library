@@ -163,6 +163,7 @@ describe('yearReviewState', () => {
 
   it('puts highlights and reads in the year of the reader’s zone', async () => {
     const { cookie, user } = await signedIn('Asia/Tokyo')
+    const tokyoYear = Number(dayIn(new Date(), 'Asia/Tokyo').slice(0, 4))
     const lateTokyo = `${LAST_YEAR - 1}-12-31T15:30:00Z`
     const earlyTokyo = `${LAST_YEAR - 1}-12-31T14:30:00Z`
     await highlight(user.id, lateTokyo)
@@ -171,7 +172,7 @@ describe('yearReviewState', () => {
     const found = await ready(cookie, LAST_YEAR)
     expect(found.review.highlights).toBe(1)
     expect(found.review.finished.map((b) => b.finishedAt)).toEqual([new Date(lateTokyo).toISOString()])
-    expect(found.years).toEqual([THIS_YEAR, LAST_YEAR, LAST_YEAR - 1])
+    expect(found.years).toEqual([tokyoYear, LAST_YEAR, LAST_YEAR - 1])
     expect((await ready(cookie, LAST_YEAR - 1)).review.highlights).toBe(1)
   })
 
