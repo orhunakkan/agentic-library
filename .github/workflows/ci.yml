@@ -231,10 +231,23 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Repo Actions policy allows only GitHub-owned actions and pnpm/action-setup@*, so install a SHA-256-verified uv
+      # release binary directly and cache ~/.cache/uv with actions/cache.
+      - name: Install uv 0.13.13 (SHA-256 verified)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/uv-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz -o "$archive"
+          echo "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9  $archive" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$archive" --strip-components=1 -C "$HOME/.local/bin" uv-x86_64-unknown-linux-gnu/uv
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          enable-cache: true
-          cache-dependency-glob: tests/ai-quality/uv.lock
+          path: ~/.cache/uv
+          key: uv-${{ hashFiles('tests/ai-quality/uv.lock') }}
+          restore-keys: uv-
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm run-code:fetch
       - run: pnpm build
