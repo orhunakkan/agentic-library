@@ -1,11 +1,14 @@
 # Skip versions published in the past 7 days, so a hijacked release has time to be caught. pnpm checks the lockfile
 # against it on every install, frozen ones too.
 minimumReleaseAge: 10080
-# Security patch for GHSA-p9q2-3w37-w9wr (published 2026-12-25), younger than 7 days when applied. Remove these
-# entries once they are a week old (after 2027-01-01).
+# Security patches younger than 7 days when applied:
+# - GHSA-p9q2-3w37-w9wr (published 2026-12-25): remove after 2027-01-01.
+# - GHSA-w4g8-mp59-hhc3 (published 2026-12-25): remove after 2027-01-02.
 minimumReleaseAgeExclude:
   - minimatch@11.0.25
+  - minimatch@11.0.26
   - "@isaacs/nonrecursive-glob-match@1.1.13"
+  - glob@15.0.14
 
 allowBuilds:
   protobufjs: false
@@ -28,11 +31,12 @@ auditConfig:
 # Remove each once its package asks for domutils 4.1.0 or later.
 #
 # @sentry/bundler-plugins 11 (pulled in by @sentry/node, though Folio never loads the bundler plugins) still asks for
-# glob ^14.0.6, and glob <=15.0.4 has GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553 and GHSA-ph72-6qx5-m2gq. Its only
-# caller in @sentry/bundler-plugins calls glob(patterns, { absolute: true, nodir: true, ...options }), which 15 keeps.
-# Remove this once @sentry/bundler-plugins asks for glob 15.0.5 or later.
+# glob ^14.0.6, and glob <15.0.14 has GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553, GHSA-ph72-6qx5-m2gq and
+# GHSA-w4g8-mp59-hhc3. Its only caller in @sentry/bundler-plugins calls
+# glob(patterns, { absolute: true, nodir: true, ...options }), which 15 keeps.
+# Remove this once @sentry/bundler-plugins asks for glob 15.0.14 or later.
 overrides:
   css-what: ^8.1.0
   css-select@5>domutils: ^4.1.2
   htmlparser2@10>domutils: ^4.1.2
-  "@sentry/bundler-plugins@11>glob": ^15.0.5
+  "@sentry/bundler-plugins@11>glob": ^15.0.14
