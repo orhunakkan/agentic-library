@@ -17,3 +17,9 @@ android/local.properties
 android/gradle/gradle-daemon-jvm.properties
 *.jks
 *.keystore
+tests/ai-quality/.venv/
+tests/ai-quality/.env
+tests/ai-quality/reports/
+tests/ai-quality/.pytest_cache/
+tests/ai-quality/.promptfoo/
+tests/ai-quality/**/__pycache__/

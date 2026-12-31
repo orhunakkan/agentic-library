@@ -1,0 +1,64 @@
+[project]
+name = "folio-ai-quality"
+version = "0.1.0"
+description = "AI Quality Engineering (AIQE) evaluation, red-teaming, and observability suite for Folio"
+requires-python = ">=3.12"
+dependencies = [
+    "google-genai>=1.0.0",
+    "httpx>=0.28.0",
+    "mypy>=1.15.0",
+    "psycopg[binary]>=3.2.0",
+    "pydantic>=2.10.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pyyaml>=6.0.2",
+    "ruff>=0.11.0",
+    "starlette>=0.46.0",
+    "testcontainers[postgres]>=4.9.0",
+    "types-pyyaml>=6.0.12.20240917",
+    "uvicorn>=0.34.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["suites"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "--strict-markers"
+markers = [
+    "deterministic: $0 deterministic tests running against hermetic local stubs",
+    "live: opt-in live Gemini API tests (requires --live and GEMINI_API_KEY)",
+    "streaming: NDJSON streaming, TTFT/p95 latency, quotas, and abort tests",
+    "rag: retrieval, grounding, and spoiler/tenant ACL tests",
+    "pgvector: pgvector hybrid-RAG sandbox tests",
+    "judge: structured outputs and calibrated LLM-as-a-judge tests",
+    "agent: agentic tool-loop and simulated user tests",
+    "mcp: MCP server least-agency and authorization tests",
+    "reliability: pass^k repeated-trial reliability tests",
+    "seeded_defect: seeded-defect meta-evaluation tests",
+    "security: adversarial red-teaming and OWASP security tests",
+    "observability: OpenTelemetry GenAI and telemetry tests",
+    "browser: Playwright browser AI verification tests",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+exclude = [".venv", "reports", ".pytest_cache", ".promptfoo", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+exclude = ["^\\.venv/", "^reports/"]
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*"]
+ignore_missing_imports = true
