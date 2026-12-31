@@ -566,7 +566,27 @@ class FolioEnv:
         model: str = "gemini-helium",
     ) -> str:
         """Seeds a handwritten note with read handwriting text for MCP search_library tests."""
-        page_json = '{"version": 1, "strokes": []}'
+        note_id, _ = self.seed_inked_note(user_id, title=title, text=text, model=model, inked=False)
+        return note_id
+
+    def seed_inked_note(
+        self,
+        user_id: int,
+        *,
+        title: str,
+        text: str | None = None,
+        model: str = "gemini-helium",
+        inked: bool = True,
+    ) -> tuple[str, str]:
+        """Seeds a note page (optionally inked and with read text), returning (note_id, page_id)."""
+        if inked:
+            page_json = (
+                '{"version": 1, "strokes": ['
+                '{"tool": "pen", "color": "ink", "width": "medium", "points": [120, 140, 50, 240, 140, 50]}'
+                "]}"
+            )
+        else:
+            page_json = '{"version": 1, "strokes": []}'
         with self.db_connect() as conn, conn.cursor() as cur:
             cur.execute(
                 "insert into notes (user_id, title) values (%s, %s) returning id::text",
@@ -590,14 +610,15 @@ class FolioEnv:
                 raise RuntimeError("Failed to insert note_page")
             page_id, page_md5 = str(page_row[0]), str(page_row[1])
 
-            cur.execute(
-                """
-                insert into note_page_texts (page_id, text, page_md5, model)
-                values (%s::uuid, %s, %s, %s)
-                """,
-                (page_id, text, page_md5, model),
-            )
-        return note_id
+            if text is not None:
+                cur.execute(
+                    """
+                    insert into note_page_texts (page_id, text, page_md5, model)
+                    values (%s::uuid, %s, %s, %s)
+                    """,
+                    (page_id, text, page_md5, model),
+                )
+        return note_id, page_id
 
     def seed_audiobook(
         self,

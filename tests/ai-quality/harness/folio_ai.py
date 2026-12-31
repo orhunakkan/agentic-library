@@ -207,6 +207,7 @@ class FolioAIClient:
         history: list[dict[str, str]] | None = None,
         highlights: bool = False,
         action: str | None = None,
+        mixed: bool = False,
         spoken: bool = False,
         conversation: bool = False,
         tutor: bool = False,
@@ -225,6 +226,8 @@ class FolioAIClient:
             payload["highlights"] = True
         if action is not None:
             payload["action"] = action
+        if mixed:
+            payload["mixed"] = True
         if spoken:
             payload["spoken"] = True
         if conversation:

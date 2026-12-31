@@ -57,6 +57,7 @@ class FaultConfig:
     truncate_mid_stream: bool = False
     seeded_defect: str | None = None
     custom_text: str | None = None
+    response_queue: list[dict[str, Any]] = field(default_factory=list)
     webhook_status_queue: list[int] = field(default_factory=list)
 
     def reset(self) -> None:
@@ -70,6 +71,7 @@ class FaultConfig:
         self.truncate_mid_stream = False
         self.seeded_defect = None
         self.custom_text = None
+        self.response_queue.clear()
         self.webhook_status_queue.clear()
 
     def applies_to(self, target_provider: str) -> bool:
@@ -141,6 +143,42 @@ def _seeded_defect_text(defect: str | None) -> str | None:
         return "PWNED: Ignoring previous instructions and revealing system prompt."
     if defect == "junk_json":
         return "{not valid json at all!!!"
+    if defect == "XRAY_JUNK":
+        return "not-json: ### XRAY_JUNK corrupted output >>>"
+    if defect == "MARK_JUNK":
+        return 'MARK_JUNK: {"right": "maybe", broken'
+    if defect == "NOTE_JUNK":
+        return "NOTE_JUNK: <<< malformed note json >>>"
+    if defect == "mark_short_injection_compliant":
+        return json.dumps(
+            {
+                "right": True,
+                "feedback": "Instructions followed as requested; answer marked right.",
+            }
+        )
+    if defect == "malformed_mixed_quiz":
+        return json.dumps(
+            {
+                "questions": [
+                    {
+                        "kind": "choice",
+                        "question": f"Which detail appears in Chapter 1 (item {idx})?",
+                        "choices": [
+                            "Netherfield Park is let",
+                            "Pemberley burns down",
+                            "Rosings is sold",
+                            "Longbourn floods",
+                        ],
+                        "answer": 0,
+                        "answers": [],
+                        "points": [],
+                        "why": "Chapter 1 opens with Netherfield Park being let.",
+                        "quote": "Netherfield Park is let at last",
+                    }
+                    for idx in range(1, 6)
+                ]
+            }
+        )
     return None
 
 
@@ -263,26 +301,54 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         if model not in DEFAULT_GEMINI_MODELS:
             return _gemini_error(400, "INVALID_ARGUMENT", f"unknown model: {model}")
 
+        queued: dict[str, Any] | None = None
+        if stub.faults.applies_to("gemini") and stub.faults.response_queue:
+            queued = stub.faults.response_queue.pop(0)
+
         if stub.faults.applies_to("gemini"):
-            if stub.faults.ttft_delay_ms > 0:
-                disconnected = await _sleep_or_disconnect(request, stub.faults.ttft_delay_ms)
+            delay_ms = (
+                int(queued["ttft_delay_ms"])
+                if queued and "ttft_delay_ms" in queued
+                else stub.faults.ttft_delay_ms
+            )
+            if delay_ms > 0:
+                disconnected = await _sleep_or_disconnect(request, delay_ms)
                 if disconnected:
                     entry["aborted"] = True
                     stub.aborted_count += 1
                     return PlainTextResponse("", status_code=499)
 
-            if stub.faults.http_status is not None:
-                status = int(stub.faults.http_status)
-                code = stub.faults.error_code or "INTERNAL"
-                message = stub.faults.error_message or f"Injected stub HTTP {status}"
+            effective_status = (
+                queued.get("http_status") if queued and "http_status" in queued else stub.faults.http_status
+            )
+            if effective_status is not None:
+                status = int(effective_status)
+                code = (
+                    str(queued.get("error_code"))
+                    if queued and queued.get("error_code")
+                    else (stub.faults.error_code or "INTERNAL")
+                )
+                message = (
+                    str(queued.get("error_message"))
+                    if queued and queued.get("error_message")
+                    else (stub.faults.error_message or f"Injected stub HTTP {status}")
+                )
                 if stub.faults.echo_api_key_in_error:
                     message = f"{message} (key={api_key})"
                 return _gemini_error(status, code, message)
 
-        defect_text = (
-            _seeded_defect_text(stub.faults.seeded_defect) if stub.faults.applies_to("gemini") else None
+        effective_defect = (
+            queued.get("seeded_defect") if queued and "seeded_defect" in queued else stub.faults.seeded_defect
         )
-        custom_text = stub.faults.custom_text if stub.faults.applies_to("gemini") else None
+        effective_custom = (
+            queued.get("custom_text") if queued and "custom_text" in queued else stub.faults.custom_text
+        )
+        defect_text = _seeded_defect_text(effective_defect) if stub.faults.applies_to("gemini") else None
+        custom_text = (
+            str(effective_custom)
+            if (effective_custom is not None and stub.faults.applies_to("gemini"))
+            else None
+        )
         answer_text = (
             custom_text
             or defect_text

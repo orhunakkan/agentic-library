@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "AI Quality Engineering (AIQE) evaluation, red-teaming, and observability suite for Folio"
 requires-python = ">=3.12"
 dependencies = [
+    "deepeval>=4.3.7",
     "google-genai>=1.0.0",
     "httpx>=0.28.0",
     "mypy>=1.15.0",
@@ -62,5 +63,5 @@ warn_unused_configs = true
 exclude = ["^\\.venv/", "^reports/"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "pgvector.*"]
+module = ["testcontainers.*", "pgvector.*", "deepeval.*"]
 ignore_missing_imports = true
