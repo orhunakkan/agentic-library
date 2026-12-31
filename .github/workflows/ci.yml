@@ -253,7 +253,7 @@ jobs:
       - run: pnpm build
       - run: uv sync --project tests/ai-quality --frozen
       - run: uv run --directory tests/ai-quality ruff check .
-      - run: uv run --directory tests/ai-quality mypy harness
+      - run: uv run --directory tests/ai-quality mypy harness rag_sandbox
       - run: DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/agentic_test uv run --directory tests/ai-quality pytest -m deterministic
       - name: Append AI quality sign-off summary
         if: ${{ !cancelled() }}

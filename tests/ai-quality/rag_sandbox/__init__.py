@@ -1,0 +1,61 @@
+"""Self-contained pgvector hybrid-RAG sandbox for AI Quality Engineering evaluation."""
+
+from rag_sandbox.embeddings import (
+    DEFAULT_EMBEDDING_MODEL,
+    EMBEDDING_DIM,
+    DeterministicHashEmbedder,
+    EmbeddingProvider,
+    GeminiEmbedder,
+    create_embedder,
+)
+from rag_sandbox.ingest import (
+    ChunkRecord,
+    SourceDocument,
+    chunk_text,
+    drop_sandbox_schema,
+    ensure_sandbox_schema,
+    ingest_documents,
+    load_field_notes_documents,
+    load_pride_and_prejudice_documents,
+    reset_sandbox_schema,
+)
+from rag_sandbox.retriever import (
+    AclComplianceReport,
+    DiagnosticReport,
+    Principal,
+    RetrievalMode,
+    RetrievedChunk,
+    SandboxRetriever,
+    diagnose_rag_failure,
+    evaluate_acl_compliance,
+    precision_at_k,
+    recall_at_k,
+)
+
+__all__ = [
+    "DEFAULT_EMBEDDING_MODEL",
+    "EMBEDDING_DIM",
+    "AclComplianceReport",
+    "ChunkRecord",
+    "DeterministicHashEmbedder",
+    "DiagnosticReport",
+    "EmbeddingProvider",
+    "GeminiEmbedder",
+    "Principal",
+    "RetrievalMode",
+    "RetrievedChunk",
+    "SandboxRetriever",
+    "SourceDocument",
+    "chunk_text",
+    "create_embedder",
+    "diagnose_rag_failure",
+    "drop_sandbox_schema",
+    "ensure_sandbox_schema",
+    "evaluate_acl_compliance",
+    "ingest_documents",
+    "load_field_notes_documents",
+    "load_pride_and_prejudice_documents",
+    "precision_at_k",
+    "recall_at_k",
+    "reset_sandbox_schema",
+]

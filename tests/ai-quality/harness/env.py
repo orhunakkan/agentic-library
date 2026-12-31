@@ -148,6 +148,10 @@ def _parse_epub_chapters(epub_path: Path) -> tuple[str, str, str, list[tuple[str
                     blocks.append({"type": "heading", "level": int(tag[1]), "runs": [{"text": text}]})
                 elif tag == "p":
                     blocks.append({"type": "paragraph", "runs": [{"text": text}]})
+                elif tag == "pre":
+                    raw_code = "".join(elem.itertext()).strip()
+                    if raw_code:
+                        blocks.append({"type": "code", "text": raw_code})
             if not blocks:
                 blocks.append({"type": "paragraph", "runs": [{"text": ch_title}]})
             chapters.append((ch_title, blocks))
@@ -456,6 +460,23 @@ class FolioEnv:
         epub_path: Path = DEFAULT_FIXTURE_EPUB,
     ) -> ImportedBook:
         title, author, language, chapters = _parse_epub_chapters(epub_path)
+        return self.import_custom_book(
+            session,
+            title=title,
+            author=author,
+            language=language,
+            chapters=chapters,
+        )
+
+    def import_custom_book(
+        self,
+        session: AuthenticatedSession,
+        *,
+        title: str,
+        author: str,
+        chapters: list[tuple[str, list[dict[str, Any]]]],
+        language: str = "en",
+    ) -> ImportedBook:
         with httpx.Client(base_url=self.base_url, cookies=session.cookies, timeout=20.0) as client:
             start_resp = client.post(
                 "/account/books/new",
@@ -502,6 +523,250 @@ class FolioEnv:
             author=author,
             chapter_slugs=tuple(chapter_slugs),
         )
+
+    def seed_reading_place(
+        self,
+        user_id: int,
+        book_slug: str,
+        *,
+        chapter: str,
+        page: int = 1,
+        device: str = "ai-quality-harness",
+    ) -> None:
+        """Records a reader's saved reading place so MCP ask_book can read up to that page."""
+        with self.db_connect() as conn, conn.cursor() as cur:
+            if book_slug.startswith("u-"):
+                user_book_id = book_slug.removeprefix("u-")
+                cur.execute(
+                    """
+                    insert into reading_places (user_id, user_book_id, chapter, page, at, device)
+                    values (%s, %s::uuid, %s, %s, now(), %s)
+                    on conflict (user_id, user_book_id) where user_book_id is not null
+                    do update set chapter = excluded.chapter, page = excluded.page, at = excluded.at
+                    """,
+                    (user_id, user_book_id, chapter, page, device),
+                )
+            else:
+                cur.execute(
+                    """
+                    insert into reading_places (user_id, book_slug, chapter, page, at, device)
+                    values (%s, %s, %s, %s, now(), %s)
+                    on conflict (user_id, book_slug) where book_slug is not null
+                    do update set chapter = excluded.chapter, page = excluded.page, at = excluded.at
+                    """,
+                    (user_id, book_slug, chapter, page, device),
+                )
+
+    def seed_note(
+        self,
+        user_id: int,
+        *,
+        title: str,
+        text: str,
+        model: str = "gemini-helium",
+    ) -> str:
+        """Seeds a handwritten note with read handwriting text for MCP search_library tests."""
+        page_json = '{"version": 1, "strokes": []}'
+        with self.db_connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "insert into notes (user_id, title) values (%s, %s) returning id::text",
+                (user_id, title),
+            )
+            note_row = cur.fetchone()
+            if note_row is None:
+                raise RuntimeError("Failed to insert note")
+            note_id = str(note_row[0])
+
+            cur.execute(
+                """
+                insert into note_pages (note_id, position, page)
+                values (%s::uuid, 0, %s::jsonb)
+                returning id::text, md5(page::text)
+                """,
+                (note_id, page_json),
+            )
+            page_row = cur.fetchone()
+            if page_row is None:
+                raise RuntimeError("Failed to insert note_page")
+            page_id, page_md5 = str(page_row[0]), str(page_row[1])
+
+            cur.execute(
+                """
+                insert into note_page_texts (page_id, text, page_md5, model)
+                values (%s::uuid, %s, %s, %s)
+                """,
+                (page_id, text, page_md5, model),
+            )
+        return note_id
+
+    def seed_audiobook(
+        self,
+        user_id: int,
+        *,
+        title: str,
+        chapter_titles: list[str],
+        chapter_durations_ms: list[int],
+        author: str = "Ada Tester",
+        language: str = "en",
+    ) -> str:
+        """Seeds a ready audiobook with audio file and chapters matching Folio's audio schema."""
+        if len(chapter_titles) != len(chapter_durations_ms) or not chapter_titles:
+            raise ValueError("chapter_titles and chapter_durations_ms must be non-empty and equal length")
+        total_ms = sum(chapter_durations_ms)
+        with self.db_connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                insert into user_books (
+                    user_id, title, author, language, status, chapter_count, ready_at,
+                    format, audio_ms, audio_bytes
+                )
+                values (%s, %s, %s, %s, 'ready', %s, now(), 'audio', %s, 1000)
+                returning id::text
+                """,
+                (user_id, title, author, language, len(chapter_titles), total_ms),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise RuntimeError("Failed to seed audiobook")
+            audiobook_id = str(row[0])
+
+            cur.execute(
+                """
+                insert into user_book_audio_files (book_id, n, media_type, bytes, received, duration_ms)
+                values (%s::uuid, 1, 'audio/mp4', 1000, 1000, %s)
+                """,
+                (audiobook_id, max(1000, total_ms)),
+            )
+            start_ms = 0
+            for pos, (ch_title, dur_ms) in enumerate(
+                zip(chapter_titles, chapter_durations_ms, strict=True), start=1
+            ):
+                cur.execute(
+                    """
+                    insert into user_book_audio_chapters (
+                        book_id, position, title, file_n, start_ms, duration_ms
+                    )
+                    values (%s::uuid, %s, %s, 1, %s, %s)
+                    """,
+                    (audiobook_id, pos, ch_title, start_ms, dur_ms),
+                )
+                start_ms += dur_ms
+        return audiobook_id
+
+    def pair_audiobook_with_ebook(
+        self,
+        audiobook_id: str,
+        ebook_id: str,
+        *,
+        chapter_map: list[int | None],
+    ) -> None:
+        """Pairs a ready audiobook with a ready ebook and writes its chapter map."""
+        with self.db_connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "update user_books set ebook_id = %s::uuid where id = %s::uuid",
+                (ebook_id, audiobook_id),
+            )
+            for pos, ebook_chapter in enumerate(chapter_map, start=1):
+                cur.execute(
+                    """
+                    update user_book_audio_chapters
+                    set ebook_chapter = %s
+                    where book_id = %s::uuid and position = %s
+                    """,
+                    (ebook_chapter, audiobook_id, pos),
+                )
+
+    def seed_overlay_clips(
+        self,
+        audiobook_id: str,
+        clips: list[dict[str, Any]],
+    ) -> None:
+        """Seeds sentence-aligned overlay clips on a paired audiobook for sentence-basis listening Ask."""
+        with self.db_connect() as conn, conn.cursor() as cur:
+            for seq, clip in enumerate(clips):
+                cur.execute(
+                    """
+                    insert into user_book_overlay_clips (
+                        book_id, seq, file_n, start_ms, end_ms, text,
+                        ebook_chapter, page, start_offset, end_offset, aligned
+                    )
+                    values (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        audiobook_id,
+                        seq,
+                        int(clip.get("file_n", 1)),
+                        int(clip["start_ms"]),
+                        int(clip["end_ms"]),
+                        str(clip["text"]),
+                        int(clip["ebook_chapter"]),
+                        int(clip["page"]),
+                        int(clip["start_offset"]),
+                        int(clip["end_offset"]),
+                        bool(clip.get("aligned", True)),
+                    ),
+                )
+
+    def seed_transcript_pieces(
+        self,
+        audiobook_id: str,
+        pieces: list[str | None],
+        *,
+        state: Literal["done", "waiting", "stopped"] = "done",
+        piece_ms: int = 300_000,
+    ) -> None:
+        """Seeds 5-minute transcript pieces (500ms per word) matching Folio's audio_transcripts schema."""
+        with self.db_connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                insert into audio_transcripts (book_id, source, model, state)
+                values (%s::uuid, 'server', 'base', %s)
+                """,
+                (audiobook_id, state),
+            )
+            for seq, text in enumerate(pieces):
+                words = [w for w in (text or "").split(" ") if w]
+                starts = [seq * piece_ms + idx * 500 for idx in range(len(words))]
+                ends = [ms + 400 for ms in starts]
+                cur.execute(
+                    """
+                    insert into audio_transcript_pieces (
+                        book_id, seq, file_n, start_ms, end_ms, done_at,
+                        words, starts_ms, ends_ms
+                    )
+                    values (
+                        %s::uuid, %s, 1, %s, %s,
+                        case when %s then now() else null end,
+                        %s::text[], %s::int[], %s::int[]
+                    )
+                    """,
+                    (
+                        audiobook_id,
+                        seq,
+                        seq * piece_ms,
+                        (seq + 1) * piece_ms,
+                        text is not None,
+                        words,
+                        starts,
+                        ends,
+                    ),
+                )
+
+    def get_indexed_page_body(self, book_id: str, chapter_slug: str, page: int) -> str | None:
+        """Returns the indexed plain-text body of a private book's page from Postgres."""
+        with self.db_connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                select p.body
+                from user_book_pages p
+                join user_book_chapters c
+                  on c.book_id = p.book_id and c.position = p.position
+                where p.book_id = %s::uuid and c.slug = %s and p.page = %s
+                """,
+                (book_id, chapter_slug, page),
+            )
+            row = cur.fetchone()
+            return str(row[0]) if row is not None else None
 
     def scrape_metrics(self) -> str:
         resp = httpx.get(self.metrics_url, timeout=5.0)

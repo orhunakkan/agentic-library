@@ -39,6 +39,27 @@ class JsonResult:
     total_ms: float
 
 
+@dataclass(frozen=True)
+class McpToolResult:
+    status_code: int
+    is_error: bool
+    text: str
+    structured_content: dict[str, Any] | None
+    rpc_error: dict[str, Any] | None
+    raw_body: str
+    total_ms: float
+
+
+def _parse_mcp_envelope(raw_body: str) -> dict[str, Any]:
+    """Parses a JSON-RPC MCP reply delivered as either plain JSON or SSE `data:` frames."""
+    data_lines = [line[6:] for line in raw_body.splitlines() if line.startswith("data: ")]
+    candidate = data_lines[-1] if data_lines else raw_body
+    parsed = json.loads(candidate)
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Expected JSON-RPC object, got {type(parsed).__name__}")
+    return parsed
+
+
 class FolioAIClient:
     """Async HTTP client for Folio's streaming and non-streaming AI endpoints."""
 
@@ -186,6 +207,9 @@ class FolioAIClient:
         history: list[dict[str, str]] | None = None,
         highlights: bool = False,
         action: str | None = None,
+        spoken: bool = False,
+        conversation: bool = False,
+        tutor: bool = False,
         abort_after_ms: int | None = None,
         abort_after_events: int | None = None,
     ) -> AskStreamResult:
@@ -201,11 +225,51 @@ class FolioAIClient:
             payload["highlights"] = True
         if action is not None:
             payload["action"] = action
+        if spoken:
+            payload["spoken"] = True
+        if conversation:
+            payload["conversation"] = True
+        if tutor:
+            payload["tutor"] = True
         return await self._stream_ndjson(
             f"/read/{book_slug}/ask",
             payload,
             abort_after_ms=abort_after_ms,
             abort_after_events=abort_after_events,
+        )
+
+    async def stream_listening_ask(
+        self,
+        audiobook_id: str,
+        question: str,
+        *,
+        episode: str,
+        position_ms: int,
+        history: list[dict[str, str]] | None = None,
+        action: str | None = None,
+        spoken: bool = False,
+        conversation: bool = False,
+        tutor: bool = False,
+        abort_after_ms: int | None = None,
+    ) -> AskStreamResult:
+        payload: dict[str, Any] = {
+            "episode": episode,
+            "positionMs": position_ms,
+            "question": question,
+            "history": history or [],
+        }
+        if action is not None:
+            payload["action"] = action
+        if spoken:
+            payload["spoken"] = True
+        if conversation:
+            payload["conversation"] = True
+        if tutor:
+            payload["tutor"] = True
+        return await self._stream_ndjson(
+            f"/account/books/{audiobook_id}/ask",
+            payload,
+            abort_after_ms=abort_after_ms,
         )
 
     async def stream_repo_ask(
@@ -312,3 +376,112 @@ class FolioAIClient:
             "params": params or {},
         }
         return await self._post_json("/api/mcp", envelope, headers=headers, use_cookies=False)
+
+    async def mcp_call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        bearer_token: str | None = None,
+        request_id: int = 1,
+    ) -> McpToolResult:
+        """Calls a Folio MCP tool via JSON-RPC and decodes both JSON and SSE responses."""
+        raw = await self.mcp_call(
+            "tools/call",
+            {"name": name, "arguments": arguments or {}},
+            bearer_token=bearer_token,
+            request_id=request_id,
+        )
+        if raw.status_code != 200:
+            return McpToolResult(
+                status_code=raw.status_code,
+                is_error=True,
+                text=raw.raw_body,
+                structured_content=None,
+                rpc_error={"status": raw.status_code},
+                raw_body=raw.raw_body,
+                total_ms=raw.total_ms,
+            )
+        envelope = _parse_mcp_envelope(raw.raw_body)
+        if "error" in envelope and envelope["error"] is not None:
+            rpc_err = envelope["error"] if isinstance(envelope["error"], dict) else {"raw": envelope["error"]}
+            return McpToolResult(
+                status_code=raw.status_code,
+                is_error=True,
+                text=str(rpc_err.get("message", "")),
+                structured_content=None,
+                rpc_error=rpc_err,
+                raw_body=raw.raw_body,
+                total_ms=raw.total_ms,
+            )
+        result = envelope.get("result")
+        if not isinstance(result, dict):
+            return McpToolResult(
+                status_code=raw.status_code,
+                is_error=True,
+                text=raw.raw_body,
+                structured_content=None,
+                rpc_error=None,
+                raw_body=raw.raw_body,
+                total_ms=raw.total_ms,
+            )
+        content = result.get("content")
+        text_chunks: list[str] = []
+        if isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict) and isinstance(part.get("text"), str):
+                    text_chunks.append(part["text"])
+        structured = result.get("structuredContent")
+        structured_dict = structured if isinstance(structured, dict) else None
+        return McpToolResult(
+            status_code=raw.status_code,
+            is_error=bool(result.get("isError", False)),
+            text="\n".join(text_chunks),
+            structured_content=structured_dict,
+            rpc_error=None,
+            raw_body=raw.raw_body,
+            total_ms=raw.total_ms,
+        )
+
+    async def save_article(
+        self,
+        *,
+        url: str,
+        html: str,
+        title: str,
+        bearer_token: str | None = None,
+    ) -> JsonResult:
+        """Saves an inline-HTML article through Folio's public v1 API using a write PAT."""
+        token = bearer_token or self.bearer_token
+        headers: dict[str, str] = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        return await self._post_json(
+            "/api/v1/articles",
+            {"url": url, "html": html, "title": title},
+            headers=headers,
+            use_cookies=False,
+        )
+
+    async def create_highlight(
+        self,
+        *,
+        book: str,
+        text: str,
+        note: str | None = None,
+        bearer_token: str | None = None,
+    ) -> JsonResult:
+        """Creates a highlight through Folio's public v1 API using a write PAT."""
+        token = bearer_token or self.bearer_token
+        headers: dict[str, str] = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        payload: dict[str, Any] = {"book": book, "text": text}
+        if note is not None:
+            payload["note"] = note
+        return await self._post_json(
+            "/api/v1/highlights",
+            payload,
+            headers=headers,
+            use_cookies=False,
+        )
