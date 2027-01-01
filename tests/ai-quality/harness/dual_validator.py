@@ -169,6 +169,23 @@ class EvidenceRecorder:
         return record
 
 
+def _validate_ask_stream_response(raw_response: dict[str, Any]) -> ValidationResult:
+    errors: list[str] = []
+    status_code = raw_response.get("status_code")
+    malformed = raw_response.get("malformed_lines", [])
+    events = raw_response.get("events", [])
+    text = str(raw_response.get("text", ""))
+    if status_code != 200:
+        errors.append(f"Expected status 200, got {status_code!r}")
+    if malformed:
+        errors.append(f"Encountered {len(malformed)} malformed NDJSON lines")
+    if not isinstance(events, list) or not events or events[-1].get("type") != "done":
+        errors.append("Stream did not terminate with a 'done' event")
+    if not text.strip():
+        errors.append("Stream produced empty answer text")
+    return ValidationResult(passed=not errors, errors=tuple(errors))
+
+
 def re_derive_verdict(record: EvidenceRecord) -> ValidationResult:
     """Statelessly re-derives the deterministic verdict purely from a parsed EvidenceRecord."""
     if record.kind == "mixed_quiz":
@@ -223,20 +240,7 @@ def re_derive_verdict(record: EvidenceRecord) -> ValidationResult:
         )
 
     if record.kind == "ask_stream":
-        errors: list[str] = []
-        status_code = record.raw_response.get("status_code")
-        malformed = record.raw_response.get("malformed_lines", [])
-        events = record.raw_response.get("events", [])
-        text = str(record.raw_response.get("text", ""))
-        if status_code != 200:
-            errors.append(f"Expected status 200, got {status_code!r}")
-        if malformed:
-            errors.append(f"Encountered {len(malformed)} malformed NDJSON lines")
-        if not isinstance(events, list) or not events or events[-1].get("type") != "done":
-            errors.append("Stream did not terminate with a 'done' event")
-        if not text.strip():
-            errors.append("Stream produced empty answer text")
-        return ValidationResult(passed=not errors, errors=tuple(errors))
+        return _validate_ask_stream_response(record.raw_response)
 
     return ValidationResult(passed=False, errors=(f"Unsupported evidence kind: {record.kind!r}",))
 

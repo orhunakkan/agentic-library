@@ -6,7 +6,6 @@ import asyncio
 import json
 import math
 import time
-import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,10 +26,6 @@ from harness.stub_server import ANTHROPIC_VALID_PREFIX, GEMINI_VALID_PREFIX, Stu
 pytestmark = [pytest.mark.deterministic, pytest.mark.streaming]
 
 
-def _unique_username(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:8]}"
-
-
 def _provision_reader(
     folio_env: FolioEnv,
     *,
@@ -39,8 +34,7 @@ def _provision_reader(
     anthropic_key: str | None = None,
     model: str = "gemini-helium",
 ) -> tuple[AuthenticatedSession, ImportedBook, FolioAIClient]:
-    user = folio_env.seed_user(_unique_username(prefix))
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user(prefix)
     if gemini_key is not None:
         folio_env.save_gemini_key(session, gemini_key, model=model)
     if anthropic_key is not None:
@@ -50,11 +44,7 @@ def _provision_reader(
             model=model if model.startswith("claude-") else "claude-haiku-5-5",
         )
     book = folio_env.import_fixture_book(session)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
+    client = folio_env.client_for(session)
     return session, book, client
 
 

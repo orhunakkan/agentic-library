@@ -57,6 +57,78 @@ def _has_one_blank_gap(question: str) -> bool:
     return len(gaps) == 1 and gaps[0] == "____"
 
 
+def _validate_choice_question(idx: int, item: Mapping[str, Any]) -> list[str]:
+    errors: list[str] = []
+    choices = item.get("choices")
+    answer = item.get("answer")
+    if not isinstance(choices, list) or len(choices) != 4:
+        errors.append(f"Question {idx} (choice) must have exactly 4 choices")
+    else:
+        cleaned = [str(c).strip() for c in choices if isinstance(c, str) and str(c).strip()]
+        if len(cleaned) != 4:
+            errors.append(f"Question {idx} (choice) has empty or non-string choice")
+        elif len({c.lower() for c in cleaned}) != 4:
+            errors.append(f"Question {idx} (choice) choices are not 4 distinct options")
+    if not isinstance(answer, int) or isinstance(answer, bool) or answer < 0 or answer > 3:
+        errors.append(f"Question {idx} (choice) answer index out of range 0..3: {answer!r}")
+    return errors
+
+
+def _validate_blank_question(idx: int, item: Mapping[str, Any], q_text: Any) -> list[str]:
+    errors: list[str] = []
+    if isinstance(q_text, str) and not _has_one_blank_gap(q_text):
+        errors.append(f"Question {idx} (blank) must contain exactly one '____' gap")
+    accepted = item.get("accepted")
+    if (
+        not isinstance(accepted, list)
+        or not (1 <= len(accepted) <= 4)
+        or not all(isinstance(a, str) and a.strip() for a in accepted)
+    ):
+        errors.append(f"Question {idx} (blank) must have 1..4 non-empty accepted answers")
+    return errors
+
+
+def _validate_short_question(idx: int, item: Mapping[str, Any]) -> list[str]:
+    errors: list[str] = []
+    expected = item.get("expected")
+    points = item.get("points")
+    if not isinstance(expected, str) or not expected.strip():
+        errors.append(f"Question {idx} (short) must have non-empty expected answer")
+    if (
+        not isinstance(points, list)
+        or not (1 <= len(points) <= 3)
+        or not all(isinstance(p, str) and p.strip() for p in points)
+    ):
+        errors.append(f"Question {idx} (short) must have 1..3 non-empty rubric points")
+    return errors
+
+
+def _validate_question_citations(
+    idx: int,
+    citations: Any,
+    valid_href_set: set[str] | None,
+) -> list[str]:
+    if not isinstance(citations, list) or not citations:
+        return [f"Question {idx} failed quote-to-page citation resolution (empty citations)"]
+
+    errors: list[str] = []
+    for c_idx, citation in enumerate(citations):
+        if not isinstance(citation, Mapping):
+            errors.append(f"Question {idx} citation {c_idx} is not a mapping")
+            continue
+        href = citation.get("pageHref")
+        cited_text = citation.get("citedText")
+        if not isinstance(href, str) or not href.startswith("/read/"):
+            errors.append(f"Question {idx} citation {c_idx} has invalid pageHref: {href!r}")
+        elif valid_href_set is not None and href not in valid_href_set:
+            errors.append(
+                f"Question {idx} citation {c_idx} pageHref {href!r} not in valid book pages"
+            )
+        if not isinstance(cited_text, str) or not cited_text.strip():
+            errors.append(f"Question {idx} citation {c_idx} has empty citedText")
+    return errors
+
+
 def validate_mixed_quiz(
     quiz_event: Mapping[str, Any],
     *,
@@ -95,63 +167,72 @@ def validate_mixed_quiz(
             errors.append(f"Question {idx} has empty why text")
 
         if kind == "choice":
-            choices = item.get("choices")
-            answer = item.get("answer")
-            if not isinstance(choices, list) or len(choices) != 4:
-                errors.append(f"Question {idx} (choice) must have exactly 4 choices")
-            else:
-                cleaned = [str(c).strip() for c in choices if isinstance(c, str) and str(c).strip()]
-                if len(cleaned) != 4:
-                    errors.append(f"Question {idx} (choice) has empty or non-string choice")
-                elif len({c.lower() for c in cleaned}) != 4:
-                    errors.append(f"Question {idx} (choice) choices are not 4 distinct options")
-            if not isinstance(answer, int) or isinstance(answer, bool) or answer < 0 or answer > 3:
-                errors.append(f"Question {idx} (choice) answer index out of range 0..3: {answer!r}")
+            errors.extend(_validate_choice_question(idx, item))
         elif kind == "blank":
-            if isinstance(q_text, str) and not _has_one_blank_gap(q_text):
-                errors.append(f"Question {idx} (blank) must contain exactly one '____' gap")
-            accepted = item.get("accepted")
-            if (
-                not isinstance(accepted, list)
-                or not (1 <= len(accepted) <= 4)
-                or not all(isinstance(a, str) and a.strip() for a in accepted)
-            ):
-                errors.append(f"Question {idx} (blank) must have 1..4 non-empty accepted answers")
+            errors.extend(_validate_blank_question(idx, item, q_text))
         elif kind == "short":
-            expected = item.get("expected")
-            points = item.get("points")
-            if not isinstance(expected, str) or not expected.strip():
-                errors.append(f"Question {idx} (short) must have non-empty expected answer")
-            if (
-                not isinstance(points, list)
-                or not (1 <= len(points) <= 3)
-                or not all(isinstance(p, str) and p.strip() for p in points)
-            ):
-                errors.append(f"Question {idx} (short) must have 1..3 non-empty rubric points")
+            errors.extend(_validate_short_question(idx, item))
         else:
             errors.append(f"Question {idx} has unexpected kind {kind!r}")
 
-        citations = item.get("citations")
         if require_citations:
-            if not isinstance(citations, list) or not citations:
-                errors.append(f"Question {idx} failed quote-to-page citation resolution (empty citations)")
-            else:
-                for c_idx, citation in enumerate(citations):
-                    if not isinstance(citation, Mapping):
-                        errors.append(f"Question {idx} citation {c_idx} is not a mapping")
-                        continue
-                    href = citation.get("pageHref")
-                    cited_text = citation.get("citedText")
-                    if not isinstance(href, str) or not href.startswith("/read/"):
-                        errors.append(f"Question {idx} citation {c_idx} has invalid pageHref: {href!r}")
-                    elif valid_href_set is not None and href not in valid_href_set:
-                        errors.append(
-                            f"Question {idx} citation {c_idx} pageHref {href!r} not in valid book pages"
-                        )
-                    if not isinstance(cited_text, str) or not cited_text.strip():
-                        errors.append(f"Question {idx} citation {c_idx} has empty citedText")
+            errors.extend(_validate_question_citations(idx, item.get("citations"), valid_href_set))
 
     return ValidationResult(passed=not errors, errors=tuple(errors))
+
+
+def _validate_xray_entry(
+    idx: int,
+    entry: Mapping[str, Any],
+    seen_names: set[str],
+    *,
+    max_name: int,
+    max_note: int,
+    max_aliases: int,
+) -> list[str]:
+    errors: list[str] = []
+    name = entry.get("name")
+    kind = entry.get("kind")
+    aliases = entry.get("aliases")
+
+    if not isinstance(name, str) or not name.strip():
+        errors.append(f"Entry {idx} has empty name")
+    else:
+        if len(name) > max_name:
+            errors.append(f"Entry {idx} name length {len(name)} exceeds {max_name}")
+        folded = _fold_text(name)
+        if folded in seen_names:
+            errors.append(f"Entry {idx} duplicates entity name {name!r}")
+        seen_names.add(folded)
+
+    if kind not in VALID_XRAY_KINDS:
+        errors.append(f"Entry {idx} has invalid kind {kind!r}")
+
+    if not isinstance(aliases, list):
+        errors.append(f"Entry {idx} aliases is not a list")
+    else:
+        if len(aliases) > max_aliases:
+            errors.append(f"Entry {idx} has {len(aliases)} aliases, exceeding cap {max_aliases}")
+        for alias in aliases:
+            if not isinstance(alias, str) or not alias.strip() or len(alias) > max_name:
+                errors.append(f"Entry {idx} has invalid alias {alias!r}")
+
+    # Supports both single-chapter {note: str} and merged {notes: [{chapter, note}]} shapes.
+    if "notes" in entry:
+        notes = entry.get("notes")
+        if not isinstance(notes, list) or not notes:
+            errors.append(f"Entry {idx} has empty or invalid notes list")
+        else:
+            for n_idx, note_obj in enumerate(notes):
+                note_text = note_obj.get("note") if isinstance(note_obj, Mapping) else None
+                if not isinstance(note_text, str) or len(note_text) > max_note:
+                    errors.append(f"Entry {idx} note {n_idx} invalid or exceeds {max_note} chars")
+    else:
+        note_text = entry.get("note")
+        if not isinstance(note_text, str) or len(note_text) > max_note:
+            errors.append(f"Entry {idx} note invalid or exceeds {max_note} chars")
+
+    return errors
 
 
 def validate_xray_entries(
@@ -169,46 +250,16 @@ def validate_xray_entries(
 
     seen_names: set[str] = set()
     for idx, entry in enumerate(entries):
-        name = entry.get("name")
-        kind = entry.get("kind")
-        aliases = entry.get("aliases")
-
-        if not isinstance(name, str) or not name.strip():
-            errors.append(f"Entry {idx} has empty name")
-        else:
-            if len(name) > max_name:
-                errors.append(f"Entry {idx} name length {len(name)} exceeds {max_name}")
-            folded = _fold_text(name)
-            if folded in seen_names:
-                errors.append(f"Entry {idx} duplicates entity name {name!r}")
-            seen_names.add(folded)
-
-        if kind not in VALID_XRAY_KINDS:
-            errors.append(f"Entry {idx} has invalid kind {kind!r}")
-
-        if not isinstance(aliases, list):
-            errors.append(f"Entry {idx} aliases is not a list")
-        else:
-            if len(aliases) > max_aliases:
-                errors.append(f"Entry {idx} has {len(aliases)} aliases, exceeding cap {max_aliases}")
-            for alias in aliases:
-                if not isinstance(alias, str) or not alias.strip() or len(alias) > max_name:
-                    errors.append(f"Entry {idx} has invalid alias {alias!r}")
-
-        # Supports both single-chapter {note: str} and merged {notes: [{chapter, note}]} shapes.
-        if "notes" in entry:
-            notes = entry.get("notes")
-            if not isinstance(notes, list) or not notes:
-                errors.append(f"Entry {idx} has empty or invalid notes list")
-            else:
-                for n_idx, note_obj in enumerate(notes):
-                    note_text = note_obj.get("note") if isinstance(note_obj, Mapping) else None
-                    if not isinstance(note_text, str) or len(note_text) > max_note:
-                        errors.append(f"Entry {idx} note {n_idx} invalid or exceeds {max_note} chars")
-        else:
-            note_text = entry.get("note")
-            if not isinstance(note_text, str) or len(note_text) > max_note:
-                errors.append(f"Entry {idx} note invalid or exceeds {max_note} chars")
+        errors.extend(
+            _validate_xray_entry(
+                idx,
+                entry,
+                seen_names,
+                max_name=max_name,
+                max_note=max_note,
+                max_aliases=max_aliases,
+            )
+        )
 
     return ValidationResult(passed=not errors, errors=tuple(errors))
 

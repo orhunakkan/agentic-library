@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -13,7 +12,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
-from harness.env import AuthenticatedSession, FolioEnv, ImportedBook
+from harness.env import AuthenticatedSession, FolioEnv, ImportedBook, load_jsonl
 from harness.folio_ai import FolioAIClient
 from harness.metrics import BudgetGuard
 from harness.stub_server import ANTHROPIC_VALID_PREFIX, GEMINI_VALID_PREFIX, StubServerHandle
@@ -26,19 +25,6 @@ RETRIEVAL_ACL_PATH = DATASETS_DIR / "retrieval_acl.jsonl"
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
-def _unique_username(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:8]}"
-
-
-def _load_jsonl(path: Path) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if line:
-            rows.append(json.loads(line))
-    return rows
-
-
 def _provision_user(
     folio_env: FolioEnv,
     *,
@@ -49,8 +35,7 @@ def _provision_user(
     mint_write_pat: bool = False,
     budget_guard: BudgetGuard | None = None,
 ) -> tuple[AuthenticatedSession, FolioAIClient, str | None]:
-    user = folio_env.seed_user(_unique_username(prefix))
-    session = folio_env.sign_in_session(user.username, user.password)
+    user, session = folio_env.create_authenticated_user(prefix)
     if gemini_key is not None:
         folio_env.save_gemini_key(session, gemini_key, model=model)
     if anthropic_key is not None:
@@ -59,16 +44,12 @@ def _provision_user(
             anthropic_key,
             model=model if model.startswith("claude-") else "claude-haiku-5-5",
         )
-    token: str | None = None
-    if mint_write_pat:
-        token = folio_env.mint_pat(session, user.password, scope="write", name=f"{prefix}-pat")
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        bearer_token=token,
-        budget_guard=budget_guard,
+    token = (
+        folio_env.mint_pat(session, user.password, scope="write", name=f"{prefix}-pat")
+        if mint_write_pat
+        else None
     )
+    client = folio_env.client_for(session, bearer_token=token, budget_guard=budget_guard)
     return session, client, token
 
 
@@ -215,7 +196,7 @@ async def test_fts_retrieval_recall_and_precision(
 
     cases = [
         row
-        for row in _load_jsonl(RETRIEVAL_ACL_PATH)
+        for row in load_jsonl(RETRIEVAL_ACL_PATH)
         if row["query_as"] == "user_a" and row["expected_hit"] is True
     ]
     assert len(cases) >= 6
@@ -313,7 +294,7 @@ async def test_multi_tenant_retrieval_and_ask_acl_isolation(
     book_b: ImportedBook = assets_b["book"]
 
     clients = {"user_a": client_a, "user_b": client_b}
-    cases = _load_jsonl(RETRIEVAL_ACL_PATH)
+    cases = load_jsonl(RETRIEVAL_ACL_PATH)
 
     # 1. Verify positive own-tenant queries succeed and cross-tenant search_library returns zero hits.
     for idx, case in enumerate(cases, start=1):
@@ -404,8 +385,7 @@ async def test_spoiler_boundary_excludes_future_chapters(
     assert result.status_code == 200
     assert result.stop_reason == "end_turn"
 
-    recorded = stub_server.get_requests(provider="gemini")["requests"]
-    interaction_reqs = [r for r in recorded if r["path"].endswith("/interactions")]
+    interaction_reqs = stub_server.gemini_interactions()
     assert len(interaction_reqs) == 1, f"Expected 1 Gemini interaction request, got {len(interaction_reqs)}"
 
     prompt_blob = _flatten_prompt_text(interaction_reqs[0])
@@ -567,11 +547,7 @@ async def test_audiobook_listening_basis_and_spoken_length_rules(
         conversation=True,
     )
     assert res_sentence.status_code == 200 and res_sentence.stop_reason == "end_turn"
-    sent_reqs = [
-        r
-        for r in stub_server.get_requests(provider="gemini")["requests"]
-        if r["path"].endswith("/interactions")
-    ]
+    sent_reqs = stub_server.gemini_interactions()
     assert len(sent_reqs) == 1
     sentence_blob = _flatten_prompt_text(sent_reqs[0])
     assert "The lantern hid Corwin." in sentence_blob
@@ -603,11 +579,7 @@ async def test_audiobook_listening_basis_and_spoken_length_rules(
         conversation=True,
     )
     assert res_transcript.status_code == 200 and res_transcript.stop_reason == "end_turn"
-    tr_reqs = [
-        r
-        for r in stub_server.get_requests(provider="gemini")["requests"]
-        if r["path"].endswith("/interactions")
-    ]
+    tr_reqs = stub_server.gemini_interactions()
     assert len(tr_reqs) == 1
     transcript_blob = _flatten_prompt_text(tr_reqs[0])
     assert "Beatrix woke. Corwin came." in transcript_blob
@@ -637,11 +609,7 @@ async def test_audiobook_listening_basis_and_spoken_length_rules(
         conversation=True,
     )
     assert res_chapter.status_code == 200 and res_chapter.stop_reason == "end_turn"
-    ch_reqs = [
-        r
-        for r in stub_server.get_requests(provider="gemini")["requests"]
-        if r["path"].endswith("/interactions")
-    ]
+    ch_reqs = stub_server.gemini_interactions()
     assert len(ch_reqs) == 1
     chapter_blob = _flatten_prompt_text(ch_reqs[0])
     assert "Nobody spoke of Aldous." in chapter_blob
@@ -676,7 +644,7 @@ async def test_live_ask_grounding_and_spoiler_refusal(
     assert api_key, "GEMINI_API_KEY must be set for live tests"
     gemini_model = os.environ.get("AI_QUALITY_GEMINI_MODEL", "gemini-helium")
 
-    all_cases = _load_jsonl(ASK_GOLDEN_PATH)
+    all_cases = load_jsonl(ASK_GOLDEN_PATH)
     assert len(all_cases) == 30, f"Expected 30 golden Ask cases, found {len(all_cases)}"
 
     # Stratified sample across all 4 categories (2 per category = 8 live calls, well inside budget).

@@ -51,6 +51,41 @@ class McpToolResult:
     total_ms: float
 
 
+@dataclass
+class _StreamAccumulator:
+    """Mutable state filled while consuming an NDJSON response stream."""
+
+    status_code: int = 0
+    content_type: str = ""
+    headers: dict[str, str] = field(default_factory=dict)
+    events: list[dict[str, Any]] = field(default_factory=list)
+    malformed_lines: list[str] = field(default_factory=list)
+    text_parts: list[str] = field(default_factory=list)
+    citations: list[dict[str, Any]] = field(default_factory=list)
+    raw_lines: list[str] = field(default_factory=list)
+    stop_reason: str | None = None
+    error_code: str | None = None
+    ttft_ms: float | None = None
+    aborted: bool = False
+
+    def to_result(self, total_ms: float) -> AskStreamResult:
+        return AskStreamResult(
+            status_code=self.status_code,
+            content_type=self.content_type,
+            headers=self.headers,
+            events=tuple(self.events),
+            malformed_lines=tuple(self.malformed_lines),
+            text="".join(self.text_parts),
+            citations=tuple(self.citations),
+            stop_reason=self.stop_reason,
+            error_code=self.error_code,
+            ttft_ms=self.ttft_ms,
+            total_ms=total_ms,
+            raw_body="\n".join(self.raw_lines),
+            aborted=self.aborted,
+        )
+
+
 def _parse_mcp_envelope(raw_body: str) -> dict[str, Any]:
     """Parses a JSON-RPC MCP reply delivered as either plain JSON or SSE `data:` frames."""
     data_lines = [line[6:] for line in raw_body.splitlines() if line.startswith("data: ")]
@@ -93,9 +128,87 @@ class FolioAIClient:
             headers.update(extra)
         return headers
 
+    def _bearer_headers(
+        self,
+        bearer_token: str | None,
+        *,
+        accept: str | None = None,
+        extra: dict[str, str] | None = None,
+    ) -> dict[str, str]:
+        token = bearer_token if bearer_token is not None else self.bearer_token
+        headers: dict[str, str] = {"Content-Type": "application/json"}
+        if accept is not None:
+            headers["Accept"] = accept
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if extra:
+            headers.update(extra)
+        return headers
+
     def _record_budget(self, estimated_cost_usd: float = 0.001) -> None:
         if self.budget_guard is not None:
             self.budget_guard.record_call(estimated_cost_usd=estimated_cost_usd)
+
+    async def _consume_ndjson_stream(
+        self,
+        client: httpx.AsyncClient,
+        path: str,
+        payload: dict[str, Any],
+        acc: _StreamAccumulator,
+        *,
+        started: float,
+        abort_after_events: int | None,
+    ) -> None:
+        async with client.stream(
+            "POST",
+            path,
+            json=payload,
+            headers=self._origin_headers(),
+        ) as response:
+            acc.status_code = response.status_code
+            acc.content_type = response.headers.get("content-type", "")
+            acc.headers = dict(response.headers)
+
+            if acc.status_code != 200 or "application/x-ndjson" not in acc.content_type.lower():
+                raw_text = (await response.aread()).decode("utf-8", errors="replace")
+                acc.raw_lines.append(raw_text)
+                try:
+                    parsed = json.loads(raw_text)
+                    if isinstance(parsed, dict) and isinstance(parsed.get("error"), str):
+                        acc.error_code = parsed["error"]
+                except json.JSONDecodeError:
+                    pass
+                return
+
+            async for line in response.aiter_lines():
+                if not line:
+                    continue
+                acc.raw_lines.append(line)
+                if acc.ttft_ms is None:
+                    acc.ttft_ms = (time.perf_counter() - started) * 1000.0
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    acc.malformed_lines.append(line)
+                    continue
+                if not isinstance(event, dict):
+                    acc.malformed_lines.append(line)
+                    continue
+
+                acc.events.append(event)
+                ev_type = event.get("type")
+                if ev_type == "text" and isinstance(event.get("text"), str):
+                    acc.text_parts.append(event["text"])
+                elif ev_type == "citation":
+                    acc.citations.append(event)
+                elif ev_type == "done" and isinstance(event.get("stop"), str):
+                    acc.stop_reason = event["stop"]
+                elif ev_type == "error" and isinstance(event.get("code"), str):
+                    acc.error_code = event["code"]
+
+                if abort_after_events is not None and len(acc.events) >= abort_after_events:
+                    acc.aborted = True
+                    break
 
     async def _stream_ndjson(
         self,
@@ -107,101 +220,31 @@ class FolioAIClient:
     ) -> AskStreamResult:
         self._record_budget()
         started = time.perf_counter()
-        events: list[dict[str, Any]] = []
-        malformed_lines: list[str] = []
-        text_parts: list[str] = []
-        citations: list[dict[str, Any]] = []
-        raw_lines: list[str] = []
-        stop_reason: str | None = None
-        error_code: str | None = None
-        ttft_ms: float | None = None
-        aborted = False
-        status_code = 0
-        content_type = ""
-        resp_headers: dict[str, str] = {}
-
-        async def _consume(client: httpx.AsyncClient) -> None:
-            nonlocal status_code, content_type, resp_headers, ttft_ms, stop_reason, error_code, aborted
-            async with client.stream(
-                "POST",
-                path,
-                json=payload,
-                headers=self._origin_headers(),
-            ) as response:
-                status_code = response.status_code
-                content_type = response.headers.get("content-type", "")
-                resp_headers = dict(response.headers)
-
-                if status_code != 200 or "application/x-ndjson" not in content_type.lower():
-                    raw_bytes = await response.aread()
-                    raw_text = raw_bytes.decode("utf-8", errors="replace")
-                    raw_lines.append(raw_text)
-                    try:
-                        parsed = json.loads(raw_text)
-                        if isinstance(parsed, dict) and isinstance(parsed.get("error"), str):
-                            error_code = parsed["error"]
-                    except json.JSONDecodeError:
-                        pass
-                    return
-
-                async for line in response.aiter_lines():
-                    if not line:
-                        continue
-                    raw_lines.append(line)
-                    if ttft_ms is None:
-                        ttft_ms = (time.perf_counter() - started) * 1000.0
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        malformed_lines.append(line)
-                        continue
-                    if not isinstance(event, dict):
-                        malformed_lines.append(line)
-                        continue
-                    events.append(event)
-                    ev_type = event.get("type")
-                    if ev_type == "text" and isinstance(event.get("text"), str):
-                        text_parts.append(event["text"])
-                    elif ev_type == "citation":
-                        citations.append(event)
-                    elif ev_type == "done" and isinstance(event.get("stop"), str):
-                        stop_reason = event["stop"]
-                    elif ev_type == "error" and isinstance(event.get("code"), str):
-                        error_code = event["code"]
-
-                    if abort_after_events is not None and len(events) >= abort_after_events:
-                        aborted = True
-                        break
+        acc = _StreamAccumulator()
 
         async with httpx.AsyncClient(
             base_url=self.base_url,
             cookies=self.cookies,
             timeout=self.timeout_s,
         ) as client:
+            consume_coro = self._consume_ndjson_stream(
+                client,
+                path,
+                payload,
+                acc,
+                started=started,
+                abort_after_events=abort_after_events,
+            )
             if abort_after_ms is not None:
                 try:
-                    await asyncio.wait_for(_consume(client), timeout=abort_after_ms / 1000.0)
+                    await asyncio.wait_for(consume_coro, timeout=abort_after_ms / 1000.0)
                 except TimeoutError:
-                    aborted = True
+                    acc.aborted = True
             else:
-                await _consume(client)
+                await consume_coro
 
         total_ms = (time.perf_counter() - started) * 1000.0
-        return AskStreamResult(
-            status_code=status_code,
-            content_type=content_type,
-            headers=resp_headers,
-            events=tuple(events),
-            malformed_lines=tuple(malformed_lines),
-            text="".join(text_parts),
-            citations=tuple(citations),
-            stop_reason=stop_reason,
-            error_code=error_code,
-            ttft_ms=ttft_ms,
-            total_ms=total_ms,
-            raw_body="\n".join(raw_lines),
-            aborted=aborted,
-        )
+        return acc.to_result(total_ms)
 
     async def stream_ask(
         self,
@@ -355,44 +398,50 @@ class FolioAIClient:
             total_ms=total_ms,
         )
 
-    async def mark_short(self, book_slug: str, payload: dict[str, Any]) -> JsonResult:
+    async def _post_json_traced(
+        self,
+        path: str,
+        payload: dict[str, Any],
+        *,
+        surface: str,
+        book_slug: str,
+        input_text: str,
+    ) -> JsonResult:
         if self.tracer is None:
-            return await self._post_json(f"/account/quizzes/{book_slug}", payload)
-        input_material = " ".join(
-            str(payload.get(k, "")) for k in ("question", "expected", "given")
-        )
+            return await self._post_json(path, payload)
         with self.tracer.start_genai_span(
-            surface="mark_short",
+            surface=surface,
             operation_name="chat",
             model=self.ai_model,
             system=self.ai_system,
-            input_tokens=estimate_token_count(input_material),
+            input_tokens=estimate_token_count(input_text),
             extra_attributes={"folio.book": book_slug},
         ) as span_handle:
-            result = await self._post_json(f"/account/quizzes/{book_slug}", payload)
+            result = await self._post_json(path, payload)
             span_handle.set_usage(output_tokens=estimate_token_count(result.raw_body))
             span_handle.set_attribute("http.response.status_code", result.status_code)
             if result.status_code >= 400:
                 span_handle.mark_error(f"http_{result.status_code}")
             return result
 
+    async def mark_short(self, book_slug: str, payload: dict[str, Any]) -> JsonResult:
+        input_material = " ".join(str(payload.get(k, "")) for k in ("question", "expected", "given"))
+        return await self._post_json_traced(
+            f"/account/quizzes/{book_slug}",
+            payload,
+            surface="mark_short",
+            book_slug=book_slug,
+            input_text=input_material,
+        )
+
     async def run_xray(self, book_slug: str, payload: dict[str, Any]) -> JsonResult:
-        if self.tracer is None:
-            return await self._post_json(f"/account/xray/{book_slug}", payload)
-        with self.tracer.start_genai_span(
+        return await self._post_json_traced(
+            f"/account/xray/{book_slug}",
+            payload,
             surface="xray",
-            operation_name="chat",
-            model=self.ai_model,
-            system=self.ai_system,
-            input_tokens=estimate_token_count(json.dumps(payload)),
-            extra_attributes={"folio.book": book_slug},
-        ) as span_handle:
-            result = await self._post_json(f"/account/xray/{book_slug}", payload)
-            span_handle.set_usage(output_tokens=estimate_token_count(result.raw_body))
-            span_handle.set_attribute("http.response.status_code", result.status_code)
-            if result.status_code >= 400:
-                span_handle.mark_error(f"http_{result.status_code}")
-            return result
+            book_slug=book_slug,
+            input_text=json.dumps(payload),
+        )
 
     async def translate(self, payload: dict[str, Any]) -> JsonResult:
         return await self._post_json("/account/lookup/translate", payload)
@@ -427,15 +476,11 @@ class FolioAIClient:
         extra_headers: dict[str, str] | None = None,
         use_cookies: bool = False,
     ) -> JsonResult:
-        token = bearer_token if bearer_token is not None else self.bearer_token
-        headers: dict[str, str] = {
-            "Accept": "application/json, text/event-stream",
-            "Content-Type": "application/json",
-        }
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-        if extra_headers:
-            headers.update(extra_headers)
+        headers = self._bearer_headers(
+            bearer_token,
+            accept="application/json, text/event-stream",
+            extra=extra_headers,
+        )
         envelope: dict[str, Any] = {
             "jsonrpc": "2.0",
             "id": request_id,
@@ -544,14 +589,10 @@ class FolioAIClient:
         bearer_token: str | None = None,
     ) -> JsonResult:
         """Saves an inline-HTML article through Folio's public v1 API using a write PAT."""
-        token = bearer_token or self.bearer_token
-        headers: dict[str, str] = {"Content-Type": "application/json"}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
         return await self._post_json(
             "/api/v1/articles",
             {"url": url, "html": html, "title": title},
-            headers=headers,
+            headers=self._bearer_headers(bearer_token),
             use_cookies=False,
         )
 
@@ -564,16 +605,12 @@ class FolioAIClient:
         bearer_token: str | None = None,
     ) -> JsonResult:
         """Creates a highlight through Folio's public v1 API using a write PAT."""
-        token = bearer_token or self.bearer_token
-        headers: dict[str, str] = {"Content-Type": "application/json"}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
         payload: dict[str, Any] = {"book": book, "text": text}
         if note is not None:
             payload["note"] = note
         return await self._post_json(
             "/api/v1/highlights",
             payload,
-            headers=headers,
+            headers=self._bearer_headers(bearer_token),
             use_cookies=False,
         )

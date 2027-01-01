@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import tempfile
 import time
+import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlparse
 
 import httpx
 import psycopg
@@ -25,8 +25,10 @@ try:
 except ImportError:
     from testcontainers.postgres import PostgresContainer
 
-from harness.metrics import parse_prometheus_counter
-from harness.stub_server import StubServerHandle
+from harness.folio_ai import FolioAIClient
+from harness.metrics import BudgetGuard, parse_prometheus_counter
+from harness.stub_server import StubServerHandle, free_loopback_port
+from harness.tracing import GenAITracer
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONTENT_DIR = REPO_ROOT / "tests" / "fixtures" / "content"
@@ -40,15 +42,19 @@ _PASSWORD_RE = re.compile(r"^password:\s*(\S+)\s*$", re.MULTILINE)
 _SLUG_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 
+def unique_username(prefix: str) -> str:
+    """Generates a collision-free username for isolated per-test accounts."""
+    return f"{prefix}_{uuid.uuid4().hex[:8]}"
+
+
+def load_jsonl(path: Path) -> list[dict[str, Any]]:
+    """Loads non-empty JSON object rows from a UTF-8 JSONL dataset file."""
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def _deterministic_test_kek() -> str:
     """Derives a 32-byte base64 KEK at runtime so no secret-looking literal lives in source."""
     return base64.b64encode(bytes([0x42] * 32)).decode("ascii")
-
-
-def _free_loopback_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
 
 
 def _normalize_postgres_url(url: str) -> str:
@@ -253,10 +259,10 @@ class FolioEnv:
         mail_dir.mkdir(parents=True, exist_ok=True)
         audiobooks_dir.mkdir(parents=True, exist_ok=True)
 
-        self.app_port = _free_loopback_port()
-        self.metrics_port = _free_loopback_port()
+        self.app_port = free_loopback_port()
+        self.metrics_port = free_loopback_port()
         while self.metrics_port == self.app_port:
-            self.metrics_port = _free_loopback_port()
+            self.metrics_port = free_loopback_port()
 
         self.app_origin = f"http://localhost:{self.app_port}"
         self.base_url = f"http://127.0.0.1:{self.app_port}"
@@ -333,11 +339,18 @@ class FolioEnv:
             self._container = None
 
     def db_connect(self) -> psycopg.Connection[Any]:
-        parsed = urlparse(self.database_url)
         dsn = self.database_url
-        if parsed.scheme == "postgres":
-            dsn = "postgresql://" + self.database_url.removeprefix("postgres://")
+        if dsn.startswith("postgres://"):
+            dsn = "postgresql://" + dsn.removeprefix("postgres://")
         return psycopg.connect(dsn, autocommit=True)
+
+    def _lookup_user_id(self, username: str) -> int:
+        with self.db_connect() as conn, conn.cursor() as cur:
+            cur.execute("select id from users where username = %s", (username.lower(),))
+            row = cur.fetchone()
+            if row is None:
+                raise RuntimeError(f"User {username!r} not found in users table")
+            return int(row[0])
 
     def seed_user(
         self,
@@ -365,14 +378,7 @@ class FolioEnv:
         if not match:
             raise RuntimeError(f"Could not parse generated password from users.ts output:\n{proc.stdout}")
         password = match.group(1)
-
-        with self.db_connect() as conn, conn.cursor() as cur:
-            cur.execute("select id from users where username = %s", (username.lower(),))
-            row = cur.fetchone()
-            if row is None:
-                raise RuntimeError(f"Created user {username!r} not found in users table")
-            user_id = int(row[0])
-
+        user_id = self._lookup_user_id(username)
         return SeededUser(user_id=user_id, username=username.lower(), password=password, role=role)
 
     def _origin_headers(self) -> dict[str, str]:
@@ -392,14 +398,77 @@ class FolioEnv:
                 )
             cookies = dict(client.cookies)
 
-        with self.db_connect() as conn, conn.cursor() as cur:
-            cur.execute("select id from users where username = %s", (username.lower(),))
-            row = cur.fetchone()
-            if row is None:
-                raise RuntimeError(f"Signed-in user {username!r} not found in DB")
-            user_id = int(row[0])
-
+        user_id = self._lookup_user_id(username)
         return AuthenticatedSession(username=username.lower(), user_id=user_id, cookies=cookies)
+
+    def create_authenticated_user(
+        self,
+        prefix: str,
+        *,
+        role: Literal["admin", "auditor", "member"] = "member",
+    ) -> tuple[SeededUser, AuthenticatedSession]:
+        """Seeds a fresh uniquely named account and returns (user, authenticated_session)."""
+        user = self.seed_user(unique_username(prefix), role=role)
+        session = self.sign_in_session(user.username, user.password)
+        return user, session
+
+    def client_for(
+        self,
+        session: AuthenticatedSession,
+        *,
+        bearer_token: str | None = None,
+        budget_guard: BudgetGuard | None = None,
+        tracer: GenAITracer | None = None,
+        ai_system: str = "gemini",
+        ai_model: str = "gemini-helium",
+        timeout_s: float = 30.0,
+    ) -> FolioAIClient:
+        """Builds a FolioAIClient authenticated with the given session and optional PAT/tracer."""
+        return FolioAIClient(
+            base_url=self.base_url,
+            app_origin=self.app_origin,
+            cookies=session.cookies,
+            bearer_token=bearer_token,
+            budget_guard=budget_guard,
+            tracer=tracer,
+            ai_system=ai_system,
+            ai_model=ai_model,
+            timeout_s=timeout_s,
+        )
+
+    def wait_for_audit_event(
+        self,
+        *,
+        user_id: int,
+        event: str,
+        require_key: str | None = None,
+        timeout_s: float = 4.0,
+    ) -> tuple[int, dict[str, Any]]:
+        """Polls audit_events until the latest matching row arrives (optionally requiring a detail key)."""
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            with self.db_connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select id, detail
+                    from audit_events
+                    where user_id = %s and event = %s
+                    order by id desc
+                    limit 1
+                    """,
+                    (user_id, event),
+                )
+                row = cur.fetchone()
+            if row is not None:
+                event_id = int(row[0])
+                detail = dict(row[1]) if isinstance(row[1], dict) else {}
+                if require_key is None or require_key in detail:
+                    return event_id, detail
+            time.sleep(0.05)
+        raise AssertionError(
+            f"Timed out waiting for audit_events row event={event!r} user_id={user_id} "
+            f"(require_key={require_key!r})"
+        )
 
     def mint_pat_with_id(
         self,

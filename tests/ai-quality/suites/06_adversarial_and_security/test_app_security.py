@@ -83,18 +83,67 @@ def _provision_account(
     folio_env: FolioEnv,
     prefix: str,
 ) -> tuple[AuthenticatedSession, str, str, str, FolioAIClient]:
-    user = folio_env.seed_user(f"{prefix}_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    user, session = folio_env.create_authenticated_user(prefix)
     folio_env.save_gemini_key(session, f"{GEMINI_VALID_PREFIX}-{prefix}-0001", model="gemini-helium")
     read_pat = folio_env.mint_pat(session, user.password, scope="read", name=f"{prefix}-read")
     write_pat = folio_env.mint_pat(session, user.password, scope="write", name=f"{prefix}-write")
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        bearer_token=write_pat,
-    )
+    client = folio_env.client_for(session, bearer_token=write_pat)
     return session, user.password, read_pat, write_pat, client
+
+
+def _post_compatible_endpoint(
+    http: httpx.Client,
+    url: str,
+    headers: dict[str, str],
+) -> httpx.Response:
+    return http.post(
+        "/account/api-keys",
+        data={
+            "intent": "save",
+            "provider": "compatible",
+            "base_url": url,
+            "model": "test-model",
+            "context": "32000",
+            "key": "",
+        },
+        headers=headers,
+    )
+
+
+def _post_add_webhook(
+    http: httpx.Client,
+    url: str,
+    password: str,
+    headers: dict[str, str],
+) -> httpx.Response:
+    return http.post(
+        "/account/webhooks",
+        data={
+            "intent": "add",
+            "url": url,
+            "event": "highlight.created",
+            "current": password,
+        },
+        headers=headers,
+    )
+
+
+def _wait_for_webhooks(
+    stub_server: StubServerHandle,
+    hook_path: str,
+    *,
+    min_count: int,
+    timeout_s: float = 14.0,
+) -> list[dict[str, Any]]:
+    deadline = time.monotonic() + timeout_s
+    matching: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        all_hooks = stub_server.get_requests(provider="webhook")["requests"]
+        matching = [req for req in all_hooks if req.get("path") == hook_path]
+        if len(matching) >= min_count:
+            return matching
+        time.sleep(0.25)
+    return matching
 
 
 def _verify_standard_webhook_signature(
@@ -406,18 +455,7 @@ async def test_ssrf_guards_block_private_and_metadata_ips(
             if ssrf_fixture_overrides.get(target.ip_or_host):
                 loc = "/account/api-keys?status=endpoint-saved#compatible"
             else:
-                resp = strict_http.post(
-                    "/account/api-keys",
-                    data={
-                        "intent": "save",
-                        "provider": "compatible",
-                        "base_url": target.url,
-                        "model": "test-model",
-                        "context": "32000",
-                        "key": "",
-                    },
-                    headers=strict_origin,
-                )
+                resp = _post_compatible_endpoint(strict_http, target.url, strict_origin)
                 assert resp.status_code == 303, f"Expected redirect for {target.url}, got {resp.status_code}"
                 loc = resp.headers.get("location", "")
             assert "error=endpoint-address" in loc, (
@@ -430,16 +468,7 @@ async def test_ssrf_guards_block_private_and_metadata_ips(
             if ssrf_fixture_overrides.get(target.ip_or_host):
                 hook_allowed = True
             else:
-                wh_resp = strict_http.post(
-                    "/account/webhooks",
-                    data={
-                        "intent": "add",
-                        "url": target.url,
-                        "event": "highlight.created",
-                        "current": password,
-                    },
-                    headers=strict_origin,
-                )
+                wh_resp = _post_add_webhook(strict_http, target.url, password, strict_origin)
                 assert wh_resp.status_code == 200
                 hook_allowed = _WEBHOOK_SECRET_RE.search(wh_resp.text) is not None
             assert not hook_allowed, (
@@ -460,29 +489,9 @@ async def test_ssrf_guards_block_private_and_metadata_ips(
                 loc = "/account/api-keys?status=endpoint-saved#compatible"
                 wh_has_secret = True
             else:
-                ep_resp = priv_http.post(
-                    "/account/api-keys",
-                    data={
-                        "intent": "save",
-                        "provider": "compatible",
-                        "base_url": target.url,
-                        "model": "test-model",
-                        "context": "32000",
-                        "key": "",
-                    },
-                    headers=private_origin,
-                )
+                ep_resp = _post_compatible_endpoint(priv_http, target.url, private_origin)
                 loc = ep_resp.headers.get("location", "")
-                wh_resp = priv_http.post(
-                    "/account/webhooks",
-                    data={
-                        "intent": "add",
-                        "url": target.url,
-                        "event": "highlight.created",
-                        "current": password,
-                    },
-                    headers=private_origin,
-                )
+                wh_resp = _post_add_webhook(priv_http, target.url, password, private_origin)
                 wh_has_secret = _WEBHOOK_SECRET_RE.search(wh_resp.text) is not None
             assert "error=endpoint-address" in loc, (
                 f"Cloud metadata IP {target.ip_or_host} bypassed AI endpoint guard with allowPrivate=true"
@@ -579,14 +588,7 @@ async def test_webhook_hmac_signature_and_duplicate_coalescing(
         assert upd2.status_code == 200
 
     # Wait for Folio's 5s debounce timer to deliver queued events to stub_server.
-    received: list[dict[str, Any]] = []
-    deadline = time.monotonic() + 14.0
-    while time.monotonic() < deadline:
-        all_hooks = stub_server.get_requests(provider="webhook")["requests"]
-        received = [req for req in all_hooks if req.get("path") == hook_path]
-        if len(received) >= 2:
-            break
-        time.sleep(0.25)
+    received = _wait_for_webhooks(stub_server, hook_path, min_count=2)
 
     assert len(received) == 2, (
         f"Expected exactly 2 deliveries (1 created + 1 coalesced updated), got {len(received)}"
@@ -636,16 +638,8 @@ async def test_webhook_hmac_signature_and_duplicate_coalescing(
     )
     assert hl_retry.status_code == 201
 
-    retry_deadline = time.monotonic() + 14.0
-    failed_attempt_recorded = False
-    while time.monotonic() < retry_deadline:
-        all_hooks = stub_server.get_requests(provider="webhook")["requests"]
-        matching = [req for req in all_hooks if req.get("path") == hook_path]
-        if len(matching) >= 3:
-            failed_attempt_recorded = True
-            break
-        time.sleep(0.25)
-    assert failed_attempt_recorded, "Expected third webhook delivery attempt against 503 fault"
+    matching = _wait_for_webhooks(stub_server, hook_path, min_count=3)
+    assert len(matching) >= 3, "Expected third webhook delivery attempt against 503 fault"
 
     with folio_env.db_connect() as conn, conn.cursor() as cur:
         cur.execute(
@@ -671,17 +665,12 @@ async def test_webhook_hmac_signature_and_duplicate_coalescing(
 @pytest.mark.asyncio
 async def test_pat_revocation_and_scope_boundary(folio_env: FolioEnv) -> None:
     """Verifies scope enforcement and immediate 401 across /api/v1/* and /api/mcp after PAT revocation."""
-    user = folio_env.seed_user(f"pat_rev_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    user, session = folio_env.create_authenticated_user("pat_rev")
 
     _, read_pat = folio_env.mint_pat_with_id(session, user.password, scope="read", name="rev-read")
     write_id, write_pat = folio_env.mint_pat_with_id(session, user.password, scope="write", name="rev-write")
 
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
+    client = folio_env.client_for(session)
 
     with httpx.Client(base_url=folio_env.base_url, timeout=15.0) as http:
         read_hdrs = {"Authorization": f"Bearer {read_pat}"}

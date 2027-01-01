@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import json
-import time
 import uuid
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -38,52 +36,15 @@ def _provision_traced_user(
     api_key: str,
     tracer: GenAITracer | None = None,
 ) -> tuple[AuthenticatedSession, str, FolioAIClient]:
-    user = folio_env.seed_user(f"{prefix}_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    user, session = folio_env.create_authenticated_user(prefix)
     folio_env.save_gemini_key(session, api_key, model="gemini-helium")
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
+    client = folio_env.client_for(
+        session,
         tracer=tracer,
         ai_system="gemini",
         ai_model="gemini-helium",
     )
     return session, user.password, client
-
-
-def _wait_for_audit_event(
-    folio_env: FolioEnv,
-    *,
-    user_id: int,
-    event: str,
-    require_key: str | None = None,
-    timeout_s: float = 4.0,
-) -> tuple[int, dict[str, Any]]:
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        with folio_env.db_connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                select id, detail
-                from audit_events
-                where user_id = %s and event = %s
-                order by id desc
-                limit 1
-                """,
-                (user_id, event),
-            )
-            row = cur.fetchone()
-        if row is not None:
-            event_id = int(row[0])
-            detail = dict(row[1]) if isinstance(row[1], dict) else {}
-            if require_key is None or require_key in detail:
-                return event_id, detail
-        time.sleep(0.05)
-    raise AssertionError(
-        f"Timed out waiting for audit_events row event={event!r} user_id={user_id} "
-        f"(require_key={require_key!r})"
-    )
 
 
 @pytest.mark.asyncio
@@ -189,27 +150,24 @@ async def test_prometheus_ai_metrics_reconcile_provider_outcomes(
     book = folio_env.import_fixture_book(session)
     pos = {"chapter": book.first_chapter_slug, "page": 1}
 
+    def gemini_counter(metrics_text: str, outcome: str) -> float:
+        return parse_prometheus_counter(
+            metrics_text,
+            "folio_ai_requests_total",
+            {"provider": "gemini", "outcome": outcome},
+        )
+
     before_text = folio_env.scrape_metrics()
-    before_ok = parse_prometheus_counter(
-        before_text, "folio_ai_requests_total", {"provider": "gemini", "outcome": "ok"}
-    )
-    before_rl = parse_prometheus_counter(
-        before_text, "folio_ai_requests_total", {"provider": "gemini", "outcome": "rate_limited"}
-    )
-    before_auth = parse_prometheus_counter(
-        before_text, "folio_ai_requests_total", {"provider": "gemini", "outcome": "auth"}
-    )
+    before_ok = gemini_counter(before_text, "ok")
+    before_rl = gemini_counter(before_text, "rate_limited")
+    before_auth = gemini_counter(before_text, "auth")
 
     # 1. Successful call (HTTP 200 -> outcome="ok").
     stub_server.clear_requests()
     stub_server.set_faults(provider="gemini", custom_text="Lighthouse watch starts at dawn.")
     ok_res = await client.stream_ask(book.slug, "Summarize chapter 1.", position=pos)
     assert ok_res.status_code == 200 and ok_res.error_code is None
-    ok_stub_calls = sum(
-        1
-        for r in stub_server.get_requests(provider="gemini")["requests"]
-        if str(r.get("path", "")).endswith("/interactions")
-    )
+    ok_stub_calls = len(stub_server.gemini_interactions())
     assert ok_stub_calls == 1
 
     # 2. Rate-limited call (HTTP 429 -> outcome="rate_limited").
@@ -222,11 +180,7 @@ async def test_prometheus_ai_metrics_reconcile_provider_outcomes(
     )
     rl_res = await client.stream_ask(book.slug, "Trigger 429.", position=pos)
     assert rl_res.error_code == "busy"
-    rl_stub_calls = sum(
-        1
-        for r in stub_server.get_requests(provider="gemini")["requests"]
-        if str(r.get("path", "")).endswith("/interactions")
-    )
+    rl_stub_calls = len(stub_server.gemini_interactions())
     assert rl_stub_calls >= 1
 
     # 3. Auth-rejected call (HTTP 403 -> outcome="auth").
@@ -239,32 +193,13 @@ async def test_prometheus_ai_metrics_reconcile_provider_outcomes(
     )
     auth_res = await client.stream_ask(book.slug, "Trigger 403.", position=pos)
     assert auth_res.error_code == "key_rejected"
-    auth_stub_calls = sum(
-        1
-        for r in stub_server.get_requests(provider="gemini")["requests"]
-        if str(r.get("path", "")).endswith("/interactions")
-    )
+    auth_stub_calls = len(stub_server.gemini_interactions())
     assert auth_stub_calls == 1
 
     after_text = folio_env.scrape_metrics()
-    delta_ok = (
-        parse_prometheus_counter(
-            after_text, "folio_ai_requests_total", {"provider": "gemini", "outcome": "ok"}
-        )
-        - before_ok
-    )
-    delta_rl = (
-        parse_prometheus_counter(
-            after_text, "folio_ai_requests_total", {"provider": "gemini", "outcome": "rate_limited"}
-        )
-        - before_rl
-    )
-    delta_auth = (
-        parse_prometheus_counter(
-            after_text, "folio_ai_requests_total", {"provider": "gemini", "outcome": "auth"}
-        )
-        - before_auth
-    )
+    delta_ok = gemini_counter(after_text, "ok") - before_ok
+    delta_rl = gemini_counter(after_text, "rate_limited") - before_rl
+    delta_auth = gemini_counter(after_text, "auth") - before_auth
 
     assert delta_ok == ok_stub_calls, f"ok delta {delta_ok} != stub calls {ok_stub_calls}"
     assert delta_rl == rl_stub_calls, f"rate_limited delta {delta_rl} != stub calls {rl_stub_calls}"
@@ -331,19 +266,16 @@ async def test_postgres_audit_log_forensics_and_pii_hygiene(
     assert report_res.body == {"sent": True}
 
     # Query Postgres audit_events directly via psycopg.
-    _, asked_detail = _wait_for_audit_event(
-        folio_env,
+    _, asked_detail = folio_env.wait_for_audit_event(
         user_id=session.user_id,
         event="book.asked",
         require_key="inputTokens",
     )
-    _, save_failed_detail = _wait_for_audit_event(
-        folio_env,
+    _, save_failed_detail = folio_env.wait_for_audit_event(
         user_id=session.user_id,
         event="article.save_failed",
     )
-    _, reported_detail = _wait_for_audit_event(
-        folio_env,
+    _, reported_detail = folio_env.wait_for_audit_event(
         user_id=session.user_id,
         event="ai.reported",
     )
@@ -424,8 +356,7 @@ async def test_ai_report_to_golden_regression_flywheel(
     report_res = await client.report_ai(**report_payload)
     assert report_res.status_code == 201 and report_res.body == {"sent": True}
 
-    audit_event_id, _ = _wait_for_audit_event(
-        folio_env,
+    audit_event_id, _ = folio_env.wait_for_audit_event(
         user_id=session.user_id,
         event="ai.reported",
     )

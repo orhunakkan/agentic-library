@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 
 from harness.env import AuthenticatedSession, FolioEnv
@@ -22,14 +20,8 @@ def _provision_user(
     folio_env: FolioEnv,
     prefix: str,
 ) -> tuple[AuthenticatedSession, str, FolioAIClient]:
-    user = folio_env.seed_user(f"{prefix}_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
-    return session, user.password, client
+    user, session = folio_env.create_authenticated_user(prefix)
+    return session, user.password, folio_env.client_for(session)
 
 
 @pytest.mark.asyncio
@@ -278,11 +270,7 @@ async def test_mcp_ask_book_enforces_no_place_and_spoiler_cap(
     assert "lighthouse keepers" in str(after_place.structured_content.get("text", "")).lower()
 
     # Inspect the exact Gemini request payload sent by Folio to verify hard spoiler boundary at Chapter 1.
-    gemini_reqs = [
-        req
-        for req in stub_server.get_requests(provider="gemini")["requests"]
-        if str(req.get("path", "")).endswith("/interactions")
-    ]
+    gemini_reqs = stub_server.gemini_interactions()
     assert len(gemini_reqs) == 1
     sent_payload_text = str(gemini_reqs[0]["body"])
     assert "Lighthouse keepers begin here" in sent_payload_text

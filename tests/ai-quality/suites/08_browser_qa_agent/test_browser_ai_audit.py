@@ -95,6 +95,14 @@ def _open_ask_panel(page: Page) -> Locator:
     return ask_panel
 
 
+def _assert_no_visible_alert(ask_panel: Locator, *, cause: BaseException | None = None) -> None:
+    alert = ask_panel.get_by_role("alert")
+    if alert.count() > 0 and alert.first.is_visible():
+        raise AssertionError(
+            f"Ask panel rendered an error alert instead of a grounded answer: {alert.first.inner_text()!r}"
+        ) from cause
+
+
 def verify_ask_answer_spec(
     ask_panel: Locator,
     *,
@@ -103,21 +111,14 @@ def verify_ask_answer_spec(
     timeout_ms: int = 10_000,
 ) -> None:
     """Spec-driven browser contract: requires visible answer text, zero alerts, optional citation."""
-    alert = ask_panel.get_by_role("alert")
-    if alert.count() > 0 and alert.first.is_visible():
-        raise AssertionError(
-            f"Ask panel rendered an error alert instead of a grounded answer: {alert.first.inner_text()!r}"
-        )
+    _assert_no_visible_alert(ask_panel)
 
     expected_locator = ask_panel.get_by_text(expected_substring)
     try:
         expect(expected_locator.first).to_be_visible(timeout=timeout_ms)
     except AssertionError as exc:
+        _assert_no_visible_alert(ask_panel, cause=exc)
         panel_text = ask_panel.inner_text().strip()
-        if alert.count() > 0 and alert.first.is_visible():
-            raise AssertionError(
-                f"Ask panel rendered an error alert instead of expected answer: {alert.first.inner_text()!r}"
-            ) from exc
         raise AssertionError(
             f"Expected streamed Ask answer containing {expected_substring!r} was not rendered; "
             f"panel text={panel_text!r}"

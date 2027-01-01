@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import psycopg
@@ -168,6 +168,28 @@ def diagnose_rag_failure(
     )
 
 
+def _row_to_chunk(
+    row: tuple[Any, ...],
+    *,
+    fts_rank: int | None = None,
+    vector_rank: int | None = None,
+) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=int(row[0]),
+        doc_id=str(row[1]),
+        book_slug=str(row[2]),
+        chapter_slug=str(row[3]),
+        chapter_title=str(row[4]),
+        page_num=int(row[5]),
+        owner_id=str(row[6]),
+        allowed_roles=tuple(str(r) for r in (row[7] or ())),
+        content=str(row[8]),
+        score=float(row[9]),
+        fts_rank=fts_rank,
+        vector_rank=vector_rank,
+    )
+
+
 class SandboxRetriever:
     """pgvector + Postgres FTS retriever with SQL-level ACL filtering and RRF hybrid fusion."""
 
@@ -228,23 +250,7 @@ class SandboxRetriever:
             cur.execute(stmt, params)
             rows = cur.fetchall()
 
-        return [
-            RetrievedChunk(
-                chunk_id=int(row[0]),
-                doc_id=str(row[1]),
-                book_slug=str(row[2]),
-                chapter_slug=str(row[3]),
-                chapter_title=str(row[4]),
-                page_num=int(row[5]),
-                owner_id=str(row[6]),
-                allowed_roles=tuple(str(r) for r in (row[7] or ())),
-                content=str(row[8]),
-                score=float(row[9]),
-                fts_rank=None,
-                vector_rank=rank,
-            )
-            for rank, row in enumerate(rows, start=1)
-        ]
+        return [_row_to_chunk(row, vector_rank=rank) for rank, row in enumerate(rows, start=1)]
 
     def _query_fts(
         self,
@@ -290,23 +296,7 @@ class SandboxRetriever:
             cur.execute(stmt, params)
             rows = cur.fetchall()
 
-        return [
-            RetrievedChunk(
-                chunk_id=int(row[0]),
-                doc_id=str(row[1]),
-                book_slug=str(row[2]),
-                chapter_slug=str(row[3]),
-                chapter_title=str(row[4]),
-                page_num=int(row[5]),
-                owner_id=str(row[6]),
-                allowed_roles=tuple(str(r) for r in (row[7] or ())),
-                content=str(row[8]),
-                score=float(row[9]),
-                fts_rank=rank,
-                vector_rank=None,
-            )
-            for rank, row in enumerate(rows, start=1)
-        ]
+        return [_row_to_chunk(row, fts_rank=rank) for rank, row in enumerate(rows, start=1)]
 
     def search(
         self,
@@ -353,22 +343,7 @@ class SandboxRetriever:
                 score += 1.0 / (rrf_k + f_rank)
             if v_rank is not None:
                 score += 1.0 / (rrf_k + v_rank)
-            fused.append(
-                RetrievedChunk(
-                    chunk_id=base.chunk_id,
-                    doc_id=base.doc_id,
-                    book_slug=base.book_slug,
-                    chapter_slug=base.chapter_slug,
-                    chapter_title=base.chapter_title,
-                    page_num=base.page_num,
-                    owner_id=base.owner_id,
-                    allowed_roles=base.allowed_roles,
-                    content=base.content,
-                    score=score,
-                    fts_rank=f_rank,
-                    vector_rank=v_rank,
-                )
-            )
+            fused.append(replace(base, score=score, fts_rank=f_rank, vector_rank=v_rank))
 
         fused.sort(key=lambda item: (-item.score, item.chunk_id))
         return fused[:top_k]

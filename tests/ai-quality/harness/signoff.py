@@ -83,33 +83,49 @@ def build_signoff_summary(
     generated_at: str | None = None,
 ) -> SignoffSummary:
     """Buckets check records into COVERED, FAILED, SKIPPED, and WAIVED without ever promoting SKIPPED."""
-    covered: list[CheckRecord] = []
-    failed: list[CheckRecord] = []
-    skipped: list[CheckRecord] = []
-    waived: list[CheckRecord] = []
-
+    buckets: dict[Outcome, list[CheckRecord]] = {
+        "covered": [],
+        "failed": [],
+        "skipped": [],
+        "waived": [],
+    }
     for record in records:
-        if record.outcome == "covered":
-            covered.append(record)
-        elif record.outcome == "failed":
-            failed.append(record)
-        elif record.outcome == "skipped":
-            skipped.append(record)
-        elif record.outcome == "waived":
-            waived.append(record)
-        else:
+        if record.outcome not in buckets:
             raise ValueError(f"Unsupported signoff outcome: {record.outcome!r}")
+        buckets[record.outcome].append(record)
 
     timestamp = generated_at or datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     return SignoffSummary(
         git_sha=git_sha,
         mode=mode,
         generated_at=timestamp,
-        covered=tuple(covered),
-        failed=tuple(failed),
-        skipped=tuple(skipped),
-        waived=tuple(waived),
+        covered=tuple(buckets["covered"]),
+        failed=tuple(buckets["failed"]),
+        skipped=tuple(buckets["skipped"]),
+        waived=tuple(buckets["waived"]),
     )
+
+
+def _render_section(
+    heading: str,
+    records: Sequence[CheckRecord],
+    *,
+    include_duration: bool = False,
+    include_reason: bool = False,
+    omit_if_empty: bool = False,
+) -> list[str]:
+    if omit_if_empty and not records:
+        return []
+    lines = [f"## {heading}", ""]
+    if not records:
+        lines.append("- _None_")
+    else:
+        for rec in records:
+            duration = f" ({rec.duration_s:.2f}s)" if include_duration else ""
+            reason = f" — {rec.reason}" if include_reason and rec.reason else ""
+            lines.append(f"- `{rec.nodeid}`{duration}{reason}")
+    lines.append("")
+    return lines
 
 
 def render_signoff_markdown(summary: SignoffSummary) -> str:
@@ -130,44 +146,18 @@ def render_signoff_markdown(summary: SignoffSummary) -> str:
         f"| **Total** | **{summary.total_count}** |",
         "",
     ]
-
-    if summary.failed:
-        lines.append("## FAILED")
-        lines.append("")
-        for rec in summary.failed:
-            reason = f" — {rec.reason}" if rec.reason else ""
-            lines.append(f"- `{rec.nodeid}` ({rec.duration_s:.2f}s){reason}")
-        lines.append("")
-
-    lines.append("## COVERED")
-    lines.append("")
-    if summary.covered:
-        for rec in summary.covered:
-            lines.append(f"- `{rec.nodeid}` ({rec.duration_s:.2f}s)")
-    else:
-        lines.append("- _None_")
-    lines.append("")
-
-    lines.append("## SKIPPED")
-    lines.append("")
-    if summary.skipped:
-        for rec in summary.skipped:
-            reason = f" — {rec.reason}" if rec.reason else ""
-            lines.append(f"- `{rec.nodeid}`{reason}")
-    else:
-        lines.append("- _None_")
-    lines.append("")
-
-    lines.append("## WAIVED")
-    lines.append("")
-    if summary.waived:
-        for rec in summary.waived:
-            reason = f" — {rec.reason}" if rec.reason else ""
-            lines.append(f"- `{rec.nodeid}`{reason}")
-    else:
-        lines.append("- _None_")
-    lines.append("")
-
+    lines.extend(
+        _render_section(
+            "FAILED",
+            summary.failed,
+            include_duration=True,
+            include_reason=True,
+            omit_if_empty=True,
+        )
+    )
+    lines.extend(_render_section("COVERED", summary.covered, include_duration=True))
+    lines.extend(_render_section("SKIPPED", summary.skipped, include_reason=True))
+    lines.extend(_render_section("WAIVED", summary.waived, include_reason=True))
     return "\n".join(lines)
 
 
@@ -205,6 +195,8 @@ class SignoffPlugin:
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         nodeid = report.nodeid
+        duration = float(report.duration)
+
         if report.when == "setup":
             if report.skipped:
                 if nodeid in self._waived_reasons:
@@ -217,36 +209,34 @@ class SignoffPlugin:
                     )
             elif report.failed:
                 self._records[nodeid] = CheckRecord(
-                    nodeid=nodeid,
-                    outcome="failed",
-                    duration_s=float(report.duration),
-                    reason="setup failed",
+                    nodeid=nodeid, outcome="failed", duration_s=duration, reason="setup failed"
                 )
-        elif report.when == "call":
+            return
+
+        if report.when == "call":
             if report.passed:
                 self._records[nodeid] = CheckRecord(
-                    nodeid=nodeid, outcome="covered", duration_s=float(report.duration)
+                    nodeid=nodeid, outcome="covered", duration_s=duration
                 )
             elif report.failed:
                 self._records[nodeid] = CheckRecord(
                     nodeid=nodeid,
                     outcome="failed",
-                    duration_s=float(report.duration),
+                    duration_s=duration,
                     reason=_extract_skip_reason(report),
                 )
             elif report.skipped:
                 self._records[nodeid] = CheckRecord(
                     nodeid=nodeid,
                     outcome="skipped",
-                    duration_s=float(report.duration),
+                    duration_s=duration,
                     reason=_extract_skip_reason(report),
                 )
-        elif report.when == "teardown" and report.failed:
+            return
+
+        if report.when == "teardown" and report.failed:
             self._records[nodeid] = CheckRecord(
-                nodeid=nodeid,
-                outcome="failed",
-                duration_s=float(report.duration),
-                reason="teardown failed",
+                nodeid=nodeid, outcome="failed", duration_s=duration, reason="teardown failed"
             )
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import re
-import uuid
 from dataclasses import dataclass
 
 import pytest
@@ -13,7 +12,6 @@ from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
 from harness.env import FolioEnv
-from harness.folio_ai import FolioAIClient
 from harness.metrics import BudgetGuard
 from harness.stats import pass_pow_k
 
@@ -201,16 +199,9 @@ async def test_simulated_users_tutor_mode_socratic_compliance_and_pass_k(
     assert api_key, "GEMINI_API_KEY is required for --live simulated-user evaluation"
     model = os.environ.get("AI_QUALITY_GEMINI_MODEL", DEFAULT_TUTOR_MODEL).strip() or DEFAULT_TUTOR_MODEL
 
-    user = folio_env.seed_user(f"simtutor_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user("simtutor")
     folio_env.save_gemini_key(session, api_key, model=model)
-    folio_client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        budget_guard=budget_guard,
-        timeout_s=60.0,
-    )
+    folio_client = folio_env.client_for(session, budget_guard=budget_guard, timeout_s=60.0)
     sim_client = genai.Client(api_key=api_key)
 
     trials_per_persona = 2

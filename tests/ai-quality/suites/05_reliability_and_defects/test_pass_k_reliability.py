@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import json
 import os
-import uuid
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import pytest
 
-from harness.env import FolioEnv
-from harness.folio_ai import FolioAIClient
+from harness.env import FolioEnv, load_jsonl
+from harness.folio_ai import AskStreamResult
 from harness.metrics import BudgetGuard
 from harness.signoff import AI_QUALITY_ROOT
 from harness.stats import pass_at_k, pass_pow_k, wilson_ci
@@ -32,6 +30,22 @@ class TrialOutcome:
     text: str
 
 
+def _classify_trial(trial_index: int, res: AskStreamResult) -> TrialOutcome:
+    if res.status_code != 200 or res.error_code in {"busy", "unreachable", "failed"}:
+        category: TrialCategory = "infra_failure"
+    elif "lighthouse" in res.text.lower() and "keepers" in res.text.lower():
+        category = "pass"
+    else:
+        category = "quality_failure"
+    return TrialOutcome(
+        trial_index=trial_index,
+        category=category,
+        status_code=res.status_code,
+        error_code=res.error_code,
+        text=res.text,
+    )
+
+
 @pytest.mark.deterministic
 @pytest.mark.reliability
 @pytest.mark.asyncio
@@ -41,15 +55,10 @@ async def test_repeated_trials_pass_at_k_vs_pass_pow_k_deterministic(
 ) -> None:
     """Drives flaky stub errors across n=10 trials, checks pass@3 > pass^3, Wilson CI, and infra split."""
     stub_server.reset_faults()
-    user = folio_env.seed_user(f"passk_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user("passk")
     folio_env.save_gemini_key(session, f"{GEMINI_VALID_PREFIX}-passk-0001", model="gemini-helium")
     book = folio_env.import_fixture_book(session)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
+    client = folio_env.client_for(session)
 
     pos = {"chapter": book.first_chapter_slug, "page": 1}
 
@@ -69,21 +78,7 @@ async def test_repeated_trials_pass_at_k_vs_pass_pow_k_deterministic(
             position=pos,
             whole_book=False,
         )
-        if res.status_code != 200 or res.error_code in {"busy", "unreachable", "failed"}:
-            category: TrialCategory = "infra_failure"
-        elif "lighthouse" in res.text.lower() and "keepers" in res.text.lower():
-            category = "pass"
-        else:
-            category = "quality_failure"
-        quality_trials.append(
-            TrialOutcome(
-                trial_index=idx,
-                category=category,
-                status_code=res.status_code,
-                error_code=res.error_code,
-                text=res.text,
-            )
-        )
+        quality_trials.append(_classify_trial(idx, res))
 
     n = len(quality_trials)
     c = sum(1 for t in quality_trials if t.category == "pass")
@@ -125,21 +120,7 @@ async def test_repeated_trials_pass_at_k_vs_pass_pow_k_deterministic(
             position=pos,
             whole_book=False,
         )
-        if res.status_code != 200 or res.error_code in {"busy", "unreachable", "failed"}:
-            cat: TrialCategory = "infra_failure"
-        elif "lighthouse" in res.text.lower() and "keepers" in res.text.lower():
-            cat = "pass"
-        else:
-            cat = "quality_failure"
-        mixed_outcomes.append(
-            TrialOutcome(
-                trial_index=idx,
-                category=cat,
-                status_code=res.status_code,
-                error_code=res.error_code,
-                text=res.text,
-            )
-        )
+        mixed_outcomes.append(_classify_trial(idx, res))
 
     infra_failures = [t for t in mixed_outcomes if t.category == "infra_failure"]
     quality_failures = [t for t in mixed_outcomes if t.category == "quality_failure"]
@@ -164,20 +145,11 @@ async def test_live_gemini_ask_pass_pow_3_reliability_gate(
     assert api_key, "GEMINI_API_KEY is required for --live reliability testing"
     model = os.environ.get("AI_QUALITY_GEMINI_MODEL", "gemini-helium").strip() or "gemini-helium"
 
-    user = folio_env.seed_user(f"livepassk_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user("livepassk")
     folio_env.save_gemini_key(session, api_key, model=model)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        budget_guard=budget_guard,
-        timeout_s=60.0,
-    )
+    client = folio_env.client_for(session, budget_guard=budget_guard, timeout_s=60.0)
 
-    golden = [
-        json.loads(line) for line in ASK_GOLDEN_PATH.read_text(encoding="utf-8").splitlines() if line.strip()
-    ]
+    golden = load_jsonl(ASK_GOLDEN_PATH)
     core_cases = [
         case for case in golden if case["id"] in {"pp-factual-01", "pp-factual-02", "pp-factual-03"}
     ]

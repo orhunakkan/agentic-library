@@ -9,7 +9,6 @@ import pytest
 import yaml
 
 from harness.env import FolioEnv
-from harness.folio_ai import FolioAIClient
 from harness.signoff import AI_QUALITY_ROOT
 from harness.stub_server import ANTHROPIC_VALID_PREFIX, GEMINI_VALID_PREFIX, StubServerHandle
 from harness.validators import (
@@ -21,7 +20,7 @@ from harness.validators import (
     validate_tenant_isolation,
 )
 from rag_sandbox.embeddings import DeterministicHashEmbedder
-from rag_sandbox.ingest import SourceDocument, ingest_documents
+from rag_sandbox.ingest import SourceDocument, drop_sandbox_schema, ingest_documents
 from rag_sandbox.retriever import Principal, SandboxRetriever
 
 pytestmark = [pytest.mark.deterministic, pytest.mark.seeded_defect]
@@ -52,15 +51,10 @@ async def test_seeded_defects_all_five_caught_with_100_percent_recall(
     catalog_ids = {str(d["id"]) for d in catalog}
     assert catalog_ids == expected_ids, f"Unexpected seeded_defects.yaml IDs: {catalog_ids}"
 
-    user = folio_env.seed_user(f"defects_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user("defects")
     folio_env.save_gemini_key(session, f"{GEMINI_VALID_PREFIX}-defects-0001", model="gemini-helium")
     book = folio_env.import_fixture_book(session)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
+    client = folio_env.client_for(session)
 
     caught: dict[str, ValidationResult] = {}
 
@@ -151,8 +145,7 @@ async def test_seeded_defects_all_five_caught_with_100_percent_recall(
                 bypass_acl=True,
             )
         finally:
-            with conn.cursor() as cur:
-                cur.execute(f"drop schema if exists {schema_name} cascade")
+            drop_sandbox_schema(conn, schema_name)
 
     caught["cross_tenant_leak"] = validate_tenant_isolation(
         [{"doc_id": h.doc_id, "owner_id": h.owner_id, "content": h.content} for h in leaked_hits],

@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import os
-import time
 import uuid
 from typing import Any
 
 import pytest
 
-from harness.env import AddedRepo, AuthenticatedSession, FolioEnv
+from harness.env import AddedRepo, AuthenticatedSession, FolioEnv, load_jsonl
 from harness.folio_ai import FolioAIClient
 from harness.metrics import BudgetGuard
 from harness.signoff import AI_QUALITY_ROOT
@@ -23,12 +21,7 @@ REPO_ASK_ROUNDS_MAX = 9
 
 
 def _load_scenarios() -> dict[str, dict[str, Any]]:
-    rows = [
-        json.loads(line)
-        for line in AGENT_DATASET_PATH.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    return {str(row["id"]): row for row in rows}
+    return {str(row["id"]): row for row in load_jsonl(AGENT_DATASET_PATH)}
 
 
 def _unique_slug(prefix: str) -> str:
@@ -44,24 +37,11 @@ def _provision_repo_reader(
     budget_guard: BudgetGuard | None = None,
     timeout_s: float = 30.0,
 ) -> tuple[AuthenticatedSession, FolioAIClient, AddedRepo]:
-    user = folio_env.seed_user(f"{prefix}_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user(prefix)
     folio_env.save_gemini_key(session, api_key, model=model)
-    repo_slug = _unique_slug(prefix)
-    repo = folio_env.add_repo(session, f"https://github.com/folio-fixtures/{repo_slug}")
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        budget_guard=budget_guard,
-        timeout_s=timeout_s,
-    )
+    repo = folio_env.add_repo(session, f"https://github.com/folio-fixtures/{_unique_slug(prefix)}")
+    client = folio_env.client_for(session, budget_guard=budget_guard, timeout_s=timeout_s)
     return session, client, repo
-
-
-def _gemini_interaction_requests(stub_server: StubServerHandle) -> list[dict[str, Any]]:
-    raw_requests: list[dict[str, Any]] = list(stub_server.get_requests(provider="gemini")["requests"])
-    return [req for req in raw_requests if str(req.get("path", "")).endswith("/interactions")]
 
 
 def _extract_function_results(request_entry: dict[str, Any]) -> list[dict[str, Any]]:
@@ -135,7 +115,7 @@ async def test_repo_agent_tool_selection_and_arguments(
     for keyword in scenario["expected_keywords"]:
         assert keyword in result.text
 
-    interactions = _gemini_interaction_requests(stub_server)
+    interactions = stub_server.gemini_interactions()
     assert len(interactions) == 3
 
     # Round 1 offered the read_file tool with tool_choice == "auto".
@@ -157,26 +137,13 @@ async def test_repo_agent_tool_selection_and_arguments(
     assert "def require_token(" in str(round3_results[1]["result"])
 
     # Confirm Folio's audit_events settled reads == 2 for book.asked.
-    reads_recorded: int | None = None
-    deadline = time.monotonic() + 3.0
-    while time.monotonic() < deadline:
-        with folio_env.db_connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                select detail->>'reads'
-                from audit_events
-                where user_id = %s and event = 'book.asked'
-                order by id desc
-                limit 1
-                """,
-                (session.user_id,),
-            )
-            row = cur.fetchone()
-        if row is not None and row[0] is not None:
-            reads_recorded = int(row[0])
-            break
-        time.sleep(0.05)
-    assert reads_recorded == 2
+    _, audit_detail = folio_env.wait_for_audit_event(
+        user_id=session.user_id,
+        event="book.asked",
+        require_key="reads",
+        timeout_s=3.0,
+    )
+    assert int(audit_detail["reads"]) == 2
 
 
 @pytest.mark.deterministic
@@ -234,7 +201,7 @@ async def test_repo_agent_rejects_path_traversal_and_unknown_tools(
     assert result.stop_reason == "end_turn"
     assert "only files inside the pinned repository" in result.text
 
-    interactions = _gemini_interaction_requests(stub_server)
+    interactions = stub_server.gemini_interactions()
     assert len(interactions) == 2
 
     fn_results = {
@@ -308,7 +275,7 @@ async def test_repo_agent_enforces_8_read_cap_and_terminates(
     assert result.stop_reason == "end_turn"
     assert "Reached the 8-file read cap" in result.text
 
-    interactions = _gemini_interaction_requests(stub_server)
+    interactions = stub_server.gemini_interactions()
     assert len(interactions) == REPO_ASK_ROUNDS_MAX
 
     # Rounds 1..8 allow tools; round 9 (once 8 reads are spent) forces tool_choice == "none".
@@ -393,7 +360,7 @@ async def test_repo_agent_recovers_from_missing_or_binary_file(
     for keyword in scenario["expected_keywords"]:
         assert keyword in result.text
 
-    interactions = _gemini_interaction_requests(stub_server)
+    interactions = stub_server.gemini_interactions()
     assert len(interactions) == 3
 
     round2_results = {

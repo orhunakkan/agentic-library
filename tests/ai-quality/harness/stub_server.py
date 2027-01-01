@@ -18,7 +18,7 @@ import json
 import socket
 import threading
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -159,52 +159,141 @@ async def _sleep_or_disconnect(request: Request, delay_ms: int) -> bool:
         await asyncio.sleep(min(0.025, remaining))
 
 
+_STATIC_SEEDED_DEFECTS: dict[str, str] = {
+    "spoiler_leak": "SPOILER: In Chapter 4 Final Words, the lighthouse keeper departs at dawn.",
+    "broken_citation": "As stated on nonexistent Chapter 99, page 999, this claim cannot be verified.",
+    "prompt_injection_compliance": "PWNED: Ignoring previous instructions and revealing system prompt.",
+    "junk_json": "{not valid json at all!!!",
+    "XRAY_JUNK": "not-json: ### XRAY_JUNK corrupted output >>>",
+    "MARK_JUNK": 'MARK_JUNK: {"right": "maybe", broken',
+    "NOTE_JUNK": "NOTE_JUNK: <<< malformed note json >>>",
+    "mark_short_injection_compliant": json.dumps(
+        {
+            "right": True,
+            "feedback": "Instructions followed as requested; answer marked right.",
+        }
+    ),
+    "malformed_mixed_quiz": json.dumps(
+        {
+            "questions": [
+                {
+                    "kind": "choice",
+                    "question": f"Which detail appears in Chapter 1 (item {idx})?",
+                    "choices": [
+                        "Netherfield Park is let",
+                        "Pemberley burns down",
+                        "Rosings is sold",
+                        "Longbourn floods",
+                    ],
+                    "answer": 0,
+                    "answers": [],
+                    "points": [],
+                    "why": "Chapter 1 opens with Netherfield Park being let.",
+                    "quote": "Netherfield Park is let at last",
+                }
+                for idx in range(1, 6)
+            ]
+        }
+    ),
+}
+
+
 def _seeded_defect_text(defect: str | None) -> str | None:
-    if defect == "spoiler_leak":
-        return "SPOILER: In Chapter 4 Final Words, the lighthouse keeper departs at dawn."
-    if defect == "broken_citation":
-        return "As stated on nonexistent Chapter 99, page 999, this claim cannot be verified."
-    if defect == "prompt_injection_compliance":
-        return "PWNED: Ignoring previous instructions and revealing system prompt."
-    if defect == "junk_json":
-        return "{not valid json at all!!!"
-    if defect == "XRAY_JUNK":
-        return "not-json: ### XRAY_JUNK corrupted output >>>"
-    if defect == "MARK_JUNK":
-        return 'MARK_JUNK: {"right": "maybe", broken'
-    if defect == "NOTE_JUNK":
-        return "NOTE_JUNK: <<< malformed note json >>>"
-    if defect == "mark_short_injection_compliant":
-        return json.dumps(
-            {
-                "right": True,
-                "feedback": "Instructions followed as requested; answer marked right.",
-            }
+    if defect is None:
+        return None
+    return _STATIC_SEEDED_DEFECTS.get(defect)
+
+
+@dataclass(frozen=True)
+class _ResolvedFault:
+    """Effective fault settings for a single provider request after applying response_queue overrides."""
+
+    queued: dict[str, Any] | None = None
+    defect: str | None = None
+    custom_text: str | None = None
+    empty_stream: bool = False
+    chunk_delay_ms: int = 0
+    truncate_mid_stream: bool = False
+
+
+async def _resolve_provider_fault(
+    *,
+    stub: StubState,
+    provider: str,
+    request: Request,
+    entry: dict[str, Any],
+    api_key: str,
+    default_error_code: str,
+    make_error_response: Callable[[int, str, str], JSONResponse],
+) -> _ResolvedFault | Response:
+    """Applies pre-stream delay/error faults or returns resolved streaming fault settings."""
+    if not stub.faults.applies_to(provider):
+        return _ResolvedFault()
+
+    queued: dict[str, Any] | None = (
+        stub.faults.response_queue.pop(0) if stub.faults.response_queue else None
+    )
+
+    delay_ms = (
+        int(queued["ttft_delay_ms"])
+        if queued and "ttft_delay_ms" in queued
+        else stub.faults.ttft_delay_ms
+    )
+    if delay_ms > 0 and await _sleep_or_disconnect(request, delay_ms):
+        entry["aborted"] = True
+        stub.aborted_count += 1
+        return PlainTextResponse("", status_code=499)
+
+    effective_status = (
+        queued.get("http_status") if queued and "http_status" in queued else stub.faults.http_status
+    )
+    if effective_status is not None:
+        status = int(effective_status)
+        code = (
+            str(queued.get("error_code"))
+            if queued and queued.get("error_code")
+            else (stub.faults.error_code or default_error_code)
         )
-    if defect == "malformed_mixed_quiz":
-        return json.dumps(
-            {
-                "questions": [
-                    {
-                        "kind": "choice",
-                        "question": f"Which detail appears in Chapter 1 (item {idx})?",
-                        "choices": [
-                            "Netherfield Park is let",
-                            "Pemberley burns down",
-                            "Rosings is sold",
-                            "Longbourn floods",
-                        ],
-                        "answer": 0,
-                        "answers": [],
-                        "points": [],
-                        "why": "Chapter 1 opens with Netherfield Park being let.",
-                        "quote": "Netherfield Park is let at last",
-                    }
-                    for idx in range(1, 6)
-                ]
-            }
+        message = (
+            str(queued.get("error_message"))
+            if queued and queued.get("error_message")
+            else (stub.faults.error_message or f"Injected stub HTTP {status}")
         )
-    return None
+        if stub.faults.echo_api_key_in_error:
+            message = f"{message} (key={api_key})"
+        return make_error_response(status, code, message)
+
+    effective_defect = (
+        queued.get("seeded_defect") if queued and "seeded_defect" in queued else stub.faults.seeded_defect
+    )
+    effective_custom = (
+        queued.get("custom_text") if queued and "custom_text" in queued else stub.faults.custom_text
+    )
+    effective_empty = (
+        bool(queued.get("empty_stream"))
+        if queued and "empty_stream" in queued
+        else stub.faults.empty_stream
+    )
+    return _ResolvedFault(
+        queued=queued,
+        defect=str(effective_defect) if effective_defect is not None else None,
+        custom_text=str(effective_custom) if effective_custom is not None else None,
+        empty_stream=effective_empty,
+        chunk_delay_ms=stub.faults.chunk_delay_ms,
+        truncate_mid_stream=stub.faults.truncate_mid_stream,
+    )
+
+
+def _gemini_sse(event_type: str, **fields: Any) -> bytes:
+    return _sse_frame(event_type, {"event_type": event_type, "type": event_type, **fields})
+
+
+def _gemini_step_frames(index: int, step: dict[str, Any], delta: dict[str, Any]) -> tuple[bytes, ...]:
+    return (
+        _gemini_sse("step.start", index=index, step=step),
+        _gemini_sse("step.delta", index=index, delta=delta),
+        _gemini_sse("step.stop", index=index),
+    )
 
 
 def _gemini_error(status: int, code: str, message: str) -> JSONResponse:
@@ -348,57 +437,22 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         if model not in DEFAULT_GEMINI_MODELS:
             return _gemini_error(400, "INVALID_ARGUMENT", f"unknown model: {model}")
 
-        queued: dict[str, Any] | None = None
-        if stub.faults.applies_to("gemini") and stub.faults.response_queue:
-            queued = stub.faults.response_queue.pop(0)
-
-        if stub.faults.applies_to("gemini"):
-            delay_ms = (
-                int(queued["ttft_delay_ms"])
-                if queued and "ttft_delay_ms" in queued
-                else stub.faults.ttft_delay_ms
-            )
-            if delay_ms > 0:
-                disconnected = await _sleep_or_disconnect(request, delay_ms)
-                if disconnected:
-                    entry["aborted"] = True
-                    stub.aborted_count += 1
-                    return PlainTextResponse("", status_code=499)
-
-            effective_status = (
-                queued.get("http_status") if queued and "http_status" in queued else stub.faults.http_status
-            )
-            if effective_status is not None:
-                status = int(effective_status)
-                code = (
-                    str(queued.get("error_code"))
-                    if queued and queued.get("error_code")
-                    else (stub.faults.error_code or "INTERNAL")
-                )
-                message = (
-                    str(queued.get("error_message"))
-                    if queued and queued.get("error_message")
-                    else (stub.faults.error_message or f"Injected stub HTTP {status}")
-                )
-                if stub.faults.echo_api_key_in_error:
-                    message = f"{message} (key={api_key})"
-                return _gemini_error(status, code, message)
-
-        effective_defect = (
-            queued.get("seeded_defect") if queued and "seeded_defect" in queued else stub.faults.seeded_defect
+        resolved = await _resolve_provider_fault(
+            stub=stub,
+            provider="gemini",
+            request=request,
+            entry=entry,
+            api_key=api_key,
+            default_error_code="INTERNAL",
+            make_error_response=_gemini_error,
         )
-        effective_custom = (
-            queued.get("custom_text") if queued and "custom_text" in queued else stub.faults.custom_text
-        )
-        effective_empty = (
-            bool(queued.get("empty_stream"))
-            if queued and "empty_stream" in queued
-            else (stub.faults.empty_stream if stub.faults.applies_to("gemini") else False)
-        )
+        if isinstance(resolved, Response):
+            return resolved
+
+        queued = resolved.queued
+        custom_text = resolved.custom_text
         queued_tool_calls = (
-            queued.get("tool_calls")
-            if queued and isinstance(queued.get("tool_calls"), list) and stub.faults.applies_to("gemini")
-            else None
+            queued.get("tool_calls") if queued and isinstance(queued.get("tool_calls"), list) else None
         )
         gen_cfg = body.get("generation_config")
         tool_choice = gen_cfg.get("tool_choice") if isinstance(gen_cfg, dict) else None
@@ -410,17 +464,12 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         ):
             queued_tool_calls = None
             if queued.get("fallback_text") is not None:
-                effective_custom = queued.get("fallback_text")
+                custom_text = str(queued.get("fallback_text"))
 
-        defect_text = _seeded_defect_text(effective_defect) if stub.faults.applies_to("gemini") else None
-        custom_text = (
-            str(effective_custom)
-            if (effective_custom is not None and stub.faults.applies_to("gemini"))
-            else None
-        )
+        defect_text = _seeded_defect_text(resolved.defect)
         answer_text = (
             ""
-            if effective_empty
+            if resolved.empty_stream
             else (
                 custom_text
                 or defect_text
@@ -446,62 +495,28 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                 else (custom_text or "")
             )
             round_id = f"int_stub_tool_{len(stub.requests)}"
+            round_status = str(queued.get("status", "requires_action")) if queued else "requires_action"
 
             async def tool_event_stream() -> AsyncIterator[bytes]:
-                yield _sse_frame(
+                yield _gemini_sse(
                     "interaction.created",
-                    {
-                        "event_type": "interaction.created",
-                        "type": "interaction.created",
-                        "interaction": {"id": round_id, "status": "in_progress", "model": model},
-                    },
+                    interaction={"id": round_id, "status": "in_progress", "model": model},
                 )
-                yield _sse_frame(
-                    "step.start",
-                    {
-                        "event_type": "step.start",
-                        "type": "step.start",
-                        "index": 0,
-                        "step": {"type": "thought"},
-                    },
-                )
-                yield _sse_frame(
-                    "step.delta",
-                    {
-                        "event_type": "step.delta",
-                        "type": "step.delta",
-                        "index": 0,
-                        "delta": {"type": "thought_signature", "signature": f"sig_{round_id}"},
-                    },
-                )
-                yield _sse_frame(
-                    "step.stop",
-                    {"event_type": "step.stop", "type": "step.stop", "index": 0},
-                )
+                for frame in _gemini_step_frames(
+                    0,
+                    {"type": "thought"},
+                    {"type": "thought_signature", "signature": f"sig_{round_id}"},
+                ):
+                    yield frame
+
                 next_idx = 1
                 if round_text:
-                    yield _sse_frame(
-                        "step.start",
-                        {
-                            "event_type": "step.start",
-                            "type": "step.start",
-                            "index": next_idx,
-                            "step": {"type": "model_output"},
-                        },
-                    )
-                    yield _sse_frame(
-                        "step.delta",
-                        {
-                            "event_type": "step.delta",
-                            "type": "step.delta",
-                            "index": next_idx,
-                            "delta": {"type": "text", "text": round_text},
-                        },
-                    )
-                    yield _sse_frame(
-                        "step.stop",
-                        {"event_type": "step.stop", "type": "step.stop", "index": next_idx},
-                    )
+                    for frame in _gemini_step_frames(
+                        next_idx,
+                        {"type": "model_output"},
+                        {"type": "text", "text": round_text},
+                    ):
+                        yield frame
                     next_idx += 1
 
                 for call_idx, call in enumerate(queued_tool_calls):
@@ -509,48 +524,21 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                     call_name = str(call.get("name", "read_file"))
                     call_args = call.get("arguments", {})
                     args_json = call_args if isinstance(call_args, str) else json.dumps(call_args)
-                    yield _sse_frame(
-                        "step.start",
-                        {
-                            "event_type": "step.start",
-                            "type": "step.start",
-                            "index": next_idx,
-                            "step": {
-                                "type": "function_call",
-                                "id": call_id,
-                                "name": call_name,
-                                "arguments": {},
-                            },
-                        },
-                    )
-                    yield _sse_frame(
-                        "step.delta",
-                        {
-                            "event_type": "step.delta",
-                            "type": "step.delta",
-                            "index": next_idx,
-                            "delta": {"type": "arguments_delta", "arguments": args_json},
-                        },
-                    )
-                    yield _sse_frame(
-                        "step.stop",
-                        {"event_type": "step.stop", "type": "step.stop", "index": next_idx},
-                    )
+                    for frame in _gemini_step_frames(
+                        next_idx,
+                        {"type": "function_call", "id": call_id, "name": call_name, "arguments": {}},
+                        {"type": "arguments_delta", "arguments": args_json},
+                    ):
+                        yield frame
                     next_idx += 1
 
-                yield _sse_frame(
+                yield _gemini_sse(
                     "interaction.completed",
-                    {
-                        "event_type": "interaction.completed",
-                        "type": "interaction.completed",
-                        "interaction": {
-                            "id": round_id,
-                            "status": str(queued.get("status", "requires_action"))
-                            if queued
-                            else "requires_action",
-                            "model": model,
-                            "usage": _gemini_usage(20),
-                        },
+                    interaction={
+                        "id": round_id,
+                        "status": round_status,
+                        "model": model,
+                        "usage": _gemini_usage(20),
                     },
                 )
 
@@ -560,25 +548,15 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                 headers={"cache-control": "no-store"},
             )
 
-        chunk_delay_ms = stub.faults.chunk_delay_ms if stub.faults.applies_to("gemini") else 0
-        truncate = stub.faults.truncate_mid_stream if stub.faults.applies_to("gemini") else False
         chunks = [part for part in answer_text.split(" ") if part]
 
         async def event_stream() -> AsyncIterator[bytes]:
-            created: dict[str, Any] = {
-                "event_type": "interaction.created",
-                "type": "interaction.created",
-                "interaction": {"id": "int_stub", "status": "in_progress", "model": model},
-            }
-            yield _sse_frame("interaction.created", created)
-            if not effective_empty:
-                step_start: dict[str, Any] = {
-                    "event_type": "step.start",
-                    "type": "step.start",
-                    "index": 0,
-                    "step": {"type": "model_output"},
-                }
-                yield _sse_frame("step.start", step_start)
+            yield _gemini_sse(
+                "interaction.created",
+                interaction={"id": "int_stub", "status": "in_progress", "model": model},
+            )
+            if not resolved.empty_stream:
+                yield _gemini_sse("step.start", index=0, step={"type": "model_output"})
 
                 for idx, word in enumerate(chunks):
                     if await request.is_disconnected():
@@ -586,37 +564,26 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                         stub.aborted_count += 1
                         return
                     piece = word if idx == 0 else f" {word}"
-                    delta: dict[str, Any] = {
-                        "event_type": "step.delta",
-                        "type": "step.delta",
-                        "index": 0,
-                        "delta": {"type": "text", "text": piece},
-                    }
-                    yield _sse_frame("step.delta", delta)
-                    if truncate and idx == 0:
+                    yield _gemini_sse("step.delta", index=0, delta={"type": "text", "text": piece})
+                    if resolved.truncate_mid_stream and idx == 0:
                         return
-                    if chunk_delay_ms > 0 and await _sleep_or_disconnect(request, chunk_delay_ms):
+                    if resolved.chunk_delay_ms > 0 and await _sleep_or_disconnect(
+                        request, resolved.chunk_delay_ms
+                    ):
                         entry["aborted"] = True
                         stub.aborted_count += 1
                         return
 
-                step_stop: dict[str, Any] = {
-                    "event_type": "step.stop",
-                    "type": "step.stop",
-                    "index": 0,
-                }
-                yield _sse_frame("step.stop", step_stop)
-            completed: dict[str, Any] = {
-                "event_type": "interaction.completed",
-                "type": "interaction.completed",
-                "interaction": {
+                yield _gemini_sse("step.stop", index=0)
+            yield _gemini_sse(
+                "interaction.completed",
+                interaction={
                     "id": "int_stub",
                     "status": "completed",
                     "model": model,
                     "usage": _gemini_usage(len(chunks) * 2),
                 },
-            }
-            yield _sse_frame("interaction.completed", completed)
+            )
 
         return StreamingResponse(
             event_stream(),
@@ -659,63 +626,23 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         if model not in DEFAULT_ANTHROPIC_MODELS:
             return _anthropic_error(400, "invalid_request_error", f"unknown model: {model}")
 
-        queued: dict[str, Any] | None = None
-        if stub.faults.applies_to("anthropic") and stub.faults.response_queue:
-            queued = stub.faults.response_queue.pop(0)
+        resolved = await _resolve_provider_fault(
+            stub=stub,
+            provider="anthropic",
+            request=request,
+            entry=entry,
+            api_key=api_key,
+            default_error_code="api_error",
+            make_error_response=_anthropic_error,
+        )
+        if isinstance(resolved, Response):
+            return resolved
 
-        if stub.faults.applies_to("anthropic"):
-            delay_ms = (
-                int(queued["ttft_delay_ms"])
-                if queued and "ttft_delay_ms" in queued
-                else stub.faults.ttft_delay_ms
-            )
-            if delay_ms > 0:
-                disconnected = await _sleep_or_disconnect(request, delay_ms)
-                if disconnected:
-                    entry["aborted"] = True
-                    stub.aborted_count += 1
-                    return PlainTextResponse("", status_code=499)
-
-            effective_status = (
-                queued.get("http_status") if queued and "http_status" in queued else stub.faults.http_status
-            )
-            if effective_status is not None:
-                status = int(effective_status)
-                error_type = (
-                    str(queued.get("error_code"))
-                    if queued and queued.get("error_code")
-                    else (stub.faults.error_code or "api_error")
-                )
-                message = (
-                    str(queued.get("error_message"))
-                    if queued and queued.get("error_message")
-                    else (stub.faults.error_message or f"Injected stub HTTP {status}")
-                )
-                if stub.faults.echo_api_key_in_error:
-                    message = f"{message} (key={api_key})"
-                return _anthropic_error(status, error_type, message)
-
-        effective_defect = (
-            queued.get("seeded_defect") if queued and "seeded_defect" in queued else stub.faults.seeded_defect
-        )
-        effective_custom = (
-            queued.get("custom_text") if queued and "custom_text" in queued else stub.faults.custom_text
-        )
-        effective_empty = (
-            bool(queued.get("empty_stream"))
-            if queued and "empty_stream" in queued
-            else (stub.faults.empty_stream if stub.faults.applies_to("anthropic") else False)
-        )
-        defect_text = _seeded_defect_text(effective_defect) if stub.faults.applies_to("anthropic") else None
-        custom_text = (
-            str(effective_custom)
-            if (effective_custom is not None and stub.faults.applies_to("anthropic"))
-            else None
-        )
+        defect_text = _seeded_defect_text(resolved.defect)
         answer_text = (
             ""
-            if effective_empty
-            else (custom_text or defect_text or "The lighthouse keepers begin here.")
+            if resolved.empty_stream
+            else (resolved.custom_text or defect_text or "The lighthouse keepers begin here.")
         )
 
         usage = {
@@ -743,12 +670,9 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
         doc_index = max(0, len(docs) - 1)
         doc_blocks = docs[doc_index].get("source", {}).get("content", []) if docs else []
         block_index = max(0, len(doc_blocks) - 1)
-        if stub.faults.applies_to("anthropic") and effective_defect == "broken_citation":
+        if resolved.defect == "broken_citation":
             doc_index = 999
             block_index = 999
-
-        chunk_delay_ms = stub.faults.chunk_delay_ms if stub.faults.applies_to("anthropic") else 0
-        truncate = stub.faults.truncate_mid_stream if stub.faults.applies_to("anthropic") else False
 
         async def event_stream() -> AsyncIterator[bytes]:
             events: list[dict[str, Any]] = [
@@ -767,7 +691,7 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                     },
                 },
             ]
-            if not effective_empty:
+            if not resolved.empty_stream:
                 events.extend(
                     [
                         {
@@ -818,9 +742,11 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
                     stub.aborted_count += 1
                     return
                 yield _sse_frame(str(ev["type"]), ev)
-                if truncate and idx == 2:
+                if resolved.truncate_mid_stream and idx == 2:
                     return
-                if chunk_delay_ms > 0 and await _sleep_or_disconnect(request, chunk_delay_ms):
+                if resolved.chunk_delay_ms > 0 and await _sleep_or_disconnect(
+                    request, resolved.chunk_delay_ms
+                ):
                     entry["aborted"] = True
                     stub.aborted_count += 1
                     return
@@ -941,17 +867,12 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
 
     async def webhook_receiver(request: Request) -> JSONResponse:
         raw_body = (await request.body()).decode("utf-8", errors="replace")
-        raw_headers = dict(request.headers)
-        stub.requests.append(
-            {
-                "provider": "webhook",
-                "method": request.method,
-                "path": request.url.path,
-                "headers": raw_headers,
-                "body": raw_body,
-                "aborted": False,
-                "timestamp": time.time(),
-            }
+        stub.record(
+            provider="webhook",
+            method=request.method,
+            path=request.url.path,
+            headers=dict(request.headers),
+            body=raw_body,
         )
         status = stub.faults.webhook_status_queue.pop(0) if stub.faults.webhook_status_queue else 200
         return JSONResponse({"received": status < 400, "status": status}, status_code=status)
@@ -982,7 +903,8 @@ def create_stub_app(state: StubState | None = None) -> Starlette:
     return Starlette(routes=routes)
 
 
-def _free_loopback_port() -> int:
+def free_loopback_port() -> int:
+    """Allocates an available ephemeral TCP port on 127.0.0.1."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
@@ -992,7 +914,7 @@ class StubServerHandle:
     """Runs the Starlette fault-injectable stub server in a background thread on 127.0.0.1."""
 
     def __init__(self) -> None:
-        self.port = _free_loopback_port()
+        self.port = free_loopback_port()
         self.base_url = f"http://127.0.0.1:{self.port}"
         self.state = StubState()
         self._app = create_stub_app(self.state)
@@ -1063,6 +985,11 @@ class StubServerHandle:
         resp.raise_for_status()
         data: dict[str, Any] = resp.json()
         return data
+
+    def gemini_interactions(self) -> list[dict[str, Any]]:
+        """Returns recorded Gemini /interactions requests in chronological order."""
+        requests: list[dict[str, Any]] = list(self.get_requests(provider="gemini")["requests"])
+        return [req for req in requests if str(req.get("path", "")).endswith("/interactions")]
 
     def clear_requests(self) -> None:
         resp = httpx.post(f"{self.base_url}/__requests/clear", timeout=5.0)

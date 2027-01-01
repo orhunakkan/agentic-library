@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +15,6 @@ from harness.dual_validator import (
     validate_evidence_file,
 )
 from harness.env import FolioEnv
-from harness.folio_ai import FolioAIClient
 from harness.signoff import current_git_sha
 from harness.stub_server import GEMINI_VALID_PREFIX, StubServerHandle
 from harness.validators import (
@@ -102,15 +100,10 @@ async def test_dual_validator_evidence_pinned(
     evidence_path = default_evidence_path(git_sha)
     recorder = EvidenceRecorder(git_sha=git_sha, path=evidence_path)
 
-    user = folio_env.seed_user(f"dualval_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user("dualval")
     folio_env.save_gemini_key(session, f"{GEMINI_VALID_PREFIX}-dualval-0001", model="gemini-helium")
     book = folio_env.import_fixture_book(session)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
+    client = folio_env.client_for(session)
 
     # Record 1: Passing mixed-quiz run through Folio.
     valid_pp_hrefs = [

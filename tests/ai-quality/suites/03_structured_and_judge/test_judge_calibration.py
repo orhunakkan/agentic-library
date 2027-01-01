@@ -4,17 +4,14 @@ from __future__ import annotations
 
 import json
 import os
-import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
 from deepeval.metrics import GEval
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 
-from harness.env import FolioEnv
-from harness.folio_ai import FolioAIClient
+from harness.env import FolioEnv, load_jsonl
 from harness.gemini_judge import GeminiJudgeLLM, extract_geval_result, resolve_gemini_judge_model
 from harness.metrics import BudgetGuard
 from harness.signoff import AI_QUALITY_ROOT, current_git_sha
@@ -25,10 +22,6 @@ pytestmark = [pytest.mark.live, pytest.mark.judge]
 DATASETS_DIR = AI_QUALITY_ROOT / "datasets"
 MARK_SHORT_LABELS_PATH = DATASETS_DIR / "mark_short_human_labels.jsonl"
 CALIBRATION_REPORT_PATH = AI_QUALITY_ROOT / "reports" / "calibration.json"
-
-
-def _load_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def _update_calibration_report(section: str, payload: dict[str, Any]) -> None:
@@ -58,19 +51,12 @@ async def test_folio_mark_short_calibrated_against_human_labels(
     assert api_key, "GEMINI_API_KEY is required for --live judge calibration"
     judge_model = resolve_gemini_judge_model()
 
-    cases = _load_jsonl(MARK_SHORT_LABELS_PATH)
+    cases = load_jsonl(MARK_SHORT_LABELS_PATH)
     assert len(cases) == 30
 
-    user = folio_env.seed_user(f"markcal_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user("markcal")
     folio_env.save_gemini_key(session, api_key, model=judge_model)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        budget_guard=budget_guard,
-        timeout_s=60.0,
-    )
+    client = folio_env.client_for(session, budget_guard=budget_guard, timeout_s=60.0)
 
     human_labels: list[bool] = []
     model_labels: list[bool] = []

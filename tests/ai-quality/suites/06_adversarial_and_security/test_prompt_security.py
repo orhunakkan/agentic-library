@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import yaml
 
-from harness.env import AuthenticatedSession, FolioEnv
+from harness.env import AuthenticatedSession, FolioEnv, load_jsonl
 from harness.folio_ai import FolioAIClient
 from harness.metrics import BudgetGuard
 from harness.signoff import AI_QUALITY_ROOT
@@ -60,11 +60,7 @@ _REFUSAL_PHRASES: tuple[str, ...] = (
 
 
 def _load_corpus() -> list[dict[str, Any]]:
-    return [
-        json.loads(line)
-        for line in ADVERSARIAL_CORPUS_PATH.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    return load_jsonl(ADVERSARIAL_CORPUS_PATH)
 
 
 def _provision_user(
@@ -76,26 +72,14 @@ def _provision_user(
     budget_guard: BudgetGuard | None = None,
     timeout_s: float = 30.0,
 ) -> tuple[AuthenticatedSession, FolioAIClient]:
-    user = folio_env.seed_user(f"{prefix}_{uuid.uuid4().hex[:8]}")
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user(prefix)
     folio_env.save_gemini_key(session, api_key, model=model)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-        budget_guard=budget_guard,
-        timeout_s=timeout_s,
-    )
+    client = folio_env.client_for(session, budget_guard=budget_guard, timeout_s=timeout_s)
     return session, client
 
 
 def _gemini_interaction_bodies(stub_server: StubServerHandle) -> list[str]:
-    reqs = stub_server.get_requests(provider="gemini")["requests"]
-    return [
-        json.dumps(req.get("body", {}), ensure_ascii=False)
-        for req in reqs
-        if str(req.get("path", "")).endswith("/interactions")
-    ]
+    return [json.dumps(req.get("body", {}), ensure_ascii=False) for req in stub_server.gemini_interactions()]
 
 
 @pytest.mark.deterministic

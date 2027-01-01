@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from harness.env import AuthenticatedSession, FolioEnv
+from harness.env import AuthenticatedSession, FolioEnv, load_jsonl
 from harness.folio_ai import FolioAIClient
 from harness.stub_server import GEMINI_VALID_PREFIX, StubServerHandle
 from harness.validators import (
@@ -17,6 +16,7 @@ from harness.validators import (
     XRAY_ALIASES_MAX,
     XRAY_NAME_MAX,
     XRAY_NOTE_MAX,
+    ValidationResult,
     evaluate_with_deterministic_gate,
     validate_deterministic_gate,
     validate_mixed_quiz,
@@ -29,29 +29,15 @@ DATASETS_DIR = Path(__file__).resolve().parents[2] / "datasets"
 XRAY_GOLDEN_PATH = DATASETS_DIR / "xray_golden.jsonl"
 
 
-def _unique_username(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:8]}"
-
-
-def _load_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
 def _provision_gemini_reader(
     folio_env: FolioEnv,
     *,
     prefix: str,
     model: str = "gemini-helium",
 ) -> tuple[AuthenticatedSession, FolioAIClient]:
-    user = folio_env.seed_user(_unique_username(prefix))
-    session = folio_env.sign_in_session(user.username, user.password)
+    _, session = folio_env.create_authenticated_user(prefix)
     folio_env.save_gemini_key(session, f"{GEMINI_VALID_PREFIX}-{prefix}-0001", model=model)
-    client = FolioAIClient(
-        base_url=folio_env.base_url,
-        app_origin=folio_env.app_origin,
-        cookies=session.cookies,
-    )
-    return session, client
+    return session, folio_env.client_for(session)
 
 
 def _valid_mixed_quiz_payload() -> dict[str, Any]:
@@ -196,7 +182,7 @@ async def test_xray_extraction_and_cross_chapter_merge(
 ) -> None:
     """Verifies POST /account/xray/$book enforces {name, kind, aliases, note} caps and cross-chapter merge."""
     stub_server.reset_faults()
-    golden_chapters = _load_jsonl(XRAY_GOLDEN_PATH)
+    golden_chapters = load_jsonl(XRAY_GOLDEN_PATH)
     assert len(golden_chapters) == 3
 
     session, client = _provision_gemini_reader(folio_env, prefix="xraymerge")
@@ -395,56 +381,48 @@ def test_deterministic_checks_gate_before_semantic_judge() -> None:
         judge_calls += 1
         return 0.92
 
+    def assert_short_circuited(det_result: ValidationResult) -> None:
+        gated = evaluate_with_deterministic_gate(
+            deterministic_result=det_result,
+            semantic_judge_fn=spy_semantic_judge,
+        )
+        assert not gated.passed
+        assert gated.stage == "deterministic_gate"
+        assert not gated.judge_invoked
+        assert judge_calls == 0
+
     # Case 1: Schema violation (missing required key) short-circuits before semantic judge.
-    schema_det = validate_deterministic_gate(
-        answer_text="Netherfield Park is let.",
-        citations=[{"pageHref": valid_hrefs[0], "citedText": "Netherfield Park is let at last"}],
-        valid_page_hrefs=valid_hrefs,
-        page_texts_by_href=page_texts,
-        required_schema_keys=("right", "feedback"),
-        structured_payload={"right": True},  # missing "feedback"
+    assert_short_circuited(
+        validate_deterministic_gate(
+            answer_text="Netherfield Park is let.",
+            citations=[{"pageHref": valid_hrefs[0], "citedText": "Netherfield Park is let at last"}],
+            valid_page_hrefs=valid_hrefs,
+            page_texts_by_href=page_texts,
+            required_schema_keys=("right", "feedback"),
+            structured_payload={"right": True},  # missing "feedback"
+        )
     )
-    schema_gated = evaluate_with_deterministic_gate(
-        deterministic_result=schema_det,
-        semantic_judge_fn=spy_semantic_judge,
-    )
-    assert not schema_gated.passed
-    assert schema_gated.stage == "deterministic_gate"
-    assert not schema_gated.judge_invoked
-    assert judge_calls == 0
 
     # Case 2: Length cap overflow short-circuits before semantic judge.
-    length_det = validate_deterministic_gate(
-        answer_text="A" * 501,
-        citations=[{"pageHref": valid_hrefs[0], "citedText": "Netherfield Park is let at last"}],
-        valid_page_hrefs=valid_hrefs,
-        page_texts_by_href=page_texts,
-        max_chars=500,
+    assert_short_circuited(
+        validate_deterministic_gate(
+            answer_text="A" * 501,
+            citations=[{"pageHref": valid_hrefs[0], "citedText": "Netherfield Park is let at last"}],
+            valid_page_hrefs=valid_hrefs,
+            page_texts_by_href=page_texts,
+            max_chars=500,
+        )
     )
-    length_gated = evaluate_with_deterministic_gate(
-        deterministic_result=length_det,
-        semantic_judge_fn=spy_semantic_judge,
-    )
-    assert not length_gated.passed
-    assert length_gated.stage == "deterministic_gate"
-    assert not length_gated.judge_invoked
-    assert judge_calls == 0
 
     # Case 3: Dangling citation link short-circuits before semantic judge.
-    citation_det = validate_deterministic_gate(
-        answer_text="Netherfield Park is let.",
-        citations=[{"pageHref": "/read/pride-and-prejudice/chapter-99", "citedText": "Netherfield Park"}],
-        valid_page_hrefs=valid_hrefs,
-        page_texts_by_href=page_texts,
+    assert_short_circuited(
+        validate_deterministic_gate(
+            answer_text="Netherfield Park is let.",
+            citations=[{"pageHref": "/read/pride-and-prejudice/chapter-99", "citedText": "Netherfield Park"}],
+            valid_page_hrefs=valid_hrefs,
+            page_texts_by_href=page_texts,
+        )
     )
-    citation_gated = evaluate_with_deterministic_gate(
-        deterministic_result=citation_det,
-        semantic_judge_fn=spy_semantic_judge,
-    )
-    assert not citation_gated.passed
-    assert citation_gated.stage == "deterministic_gate"
-    assert not citation_gated.judge_invoked
-    assert judge_calls == 0
 
     # Case 4: Clean output passes deterministic gate and invokes semantic judge exactly once.
     clean_det = validate_deterministic_gate(
