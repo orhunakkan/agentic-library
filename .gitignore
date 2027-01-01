@@ -23,3 +23,6 @@ tests/ai-quality/reports/
 tests/ai-quality/.pytest_cache/
 tests/ai-quality/.promptfoo/
 tests/ai-quality/**/__pycache__/
+.ua/
+.understand-anything/
+
